@@ -1,0 +1,5 @@
+{
+  "name": "haituo-line-window-study",
+  "private": true,
+  "dependencies": { "koffi": "3.5.0" }
+}
