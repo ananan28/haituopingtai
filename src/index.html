@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="platform.css" />
   <link rel="stylesheet" href="webchannels.css" />
   <link rel="stylesheet" href="app-settings.css" />
+  <link rel="stylesheet" href="layout.css" />
 </head>
 <body>
   <!-- 认证视图：未登录时显示 -->
@@ -80,12 +81,13 @@
   <div id="app-view" class="view app">
     <header id="titlebar" class="titlebar">
       <div class="tb-brand">
-        <span class="tb-logo">海</span>
+        <span class="tb-logo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 28 28" fill="none"><path d="M5 8v13m18-14v13M5 16c6 0 7-6 13-6h5M5 21c7 0 9-6 14-6h4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span>
         <div class="tb-brand-copy">
           <strong data-brand>海拓商业版</strong>
-          <span class="tb-version">v<span id="tb-version">0.1.0</span> · 商业版</span>
+          <span class="tb-version">v<span id="tb-version">0.1.0</span></span>
         </div>
       </div>
+      <nav id="page-tabs" class="page-tabs" aria-label="页面"></nav>
       <div id="title-tools" class="tb-tools" aria-label="工具栏"></div>
       <div class="window-controls">
         <button id="win-min" class="win-btn" type="button" title="最小化" aria-label="最小化"></button>
@@ -94,6 +96,37 @@
       </div>
     </header>
 
+    <div id="acct-bar" class="acct-bar">
+      <button id="acct-add" class="acct-add" type="button" title="添加渠道账号">
+        <span class="acct-add-plus">+</span>
+        <span class="acct-add-text">添加渠道</span>
+      </button>
+      <button id="tabs-prev" class="tabs-step" type="button" aria-label="向左滚动账号" hidden>‹</button>
+      <div id="acct-chips" class="acct-chips" role="tablist" aria-label="渠道账号"></div>
+      <button id="tabs-next" class="tabs-step" type="button" aria-label="向右滚动账号" hidden>›</button>
+      <div class="acct-bar-right">
+        <div id="dock" class="dock">
+          <button id="mode-toggle" class="dock-btn" type="button" title="切换水平 / 垂直布局"></button>
+          <button id="collapse-btn" class="dock-btn" type="button" title="收纳快捷功能栏"></button>
+        </div>
+        <button id="float-ball" class="float-ball" type="button" title="在线客服">
+          <span class="float-icon"></span>
+          <span id="float-badge" class="float-badge">1</span>
+        </button>
+        <button id="refresh-btn" class="bar-icon" type="button" title="刷新当前服务"></button>
+        <div id="user-menu-wrap" class="user-menu-wrap">
+          <button id="user-trigger" class="user-trigger" type="button" aria-haspopup="menu">
+            <span id="user-avatar" class="user-avatar">?</span>
+            <span class="user-copy">
+              <strong id="user-name"></strong>
+              <span id="role-badge" class="role-badge">用户</span>
+            </span>
+            <span class="chev">⌄</span>
+          </button>
+          <div id="user-menu" class="user-menu" role="menu" hidden></div>
+        </div>
+      </div>
+    </div>
     <div id="workspace" class="workspace">
       <aside id="acct-rail" class="acct-rail" aria-label="账号列表">
         <div class="acct-rail-head">
@@ -105,33 +138,10 @@
       </aside>
 
       <div class="main-col">
-        <div id="acct-bar" class="acct-bar">
-          <button id="acct-add" class="acct-add" type="button" title="添加渠道账号">
-            <span class="acct-add-plus">+</span>
-            <span class="acct-add-text">添加渠道</span>
-          </button>
-          <div id="acct-chips" class="acct-chips" role="tablist" aria-label="渠道账号"></div>
-          <div class="acct-bar-right">
-            <nav id="page-tabs" class="page-tabs" aria-label="页面"></nav>
-            <span class="bar-sep"></span>
-            <button id="refresh-btn" class="bar-icon" type="button" title="刷新当前服务"></button>
-            <div id="user-menu-wrap" class="user-menu-wrap">
-              <button id="user-trigger" class="user-trigger" type="button" aria-haspopup="menu">
-                <span id="user-avatar" class="user-avatar">?</span>
-                <span class="user-copy">
-                  <strong id="user-name"></strong>
-                  <span id="role-badge" class="role-badge">用户</span>
-                </span>
-                <span class="chev">⌄</span>
-              </button>
-              <div id="user-menu" class="user-menu" role="menu" hidden></div>
-            </div>
-          </div>
-        </div>
         <main id="content" class="content"></main>
       </div>
 
-      <aside id="fx-panel" class="fx-panel" aria-label="功能面板">
+      <aside inert id="fx-panel" class="fx-panel" aria-label="功能面板">
         <div class="fx-panel-inner">
           <header class="fx-panel-head">
             <div>
@@ -151,17 +161,7 @@
         </div>
       </aside>
 
-      <div id="dock" class="dock">
-        <button id="mode-toggle" class="dock-btn" type="button" title="切换水平 / 垂直布局"></button>
-        <button id="collapse-btn" class="dock-btn" type="button" title="收纳快捷功能栏"></button>
-      </div>
-
       <button id="fx-restore" class="fx-restore" type="button" title="展开功能栏" hidden></button>
-
-      <button id="float-ball" class="float-ball" type="button" title="在线客服">
-        <span class="float-icon"></span>
-        <span id="float-badge" class="float-badge">1</span>
-      </button>
 
       <div id="fx-manager" class="fx-manager" hidden></div>
       <div id="context-menu" class="context-menu" role="menu" hidden></div>

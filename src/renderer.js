@@ -35,7 +35,7 @@ const CHANNEL_ALIASES = {
 };
 
 const STORAGE = {
-  mode: 'haituo.workspace.mode',
+  mode: 'haituo.workspace.layout.v2',
   hidden: 'haituo.workspace.hiddenFeatures',
   drafts: 'haituo.channelDrafts'
 };
@@ -502,10 +502,44 @@ function railAccountHtml(acc) {
   </button>`;
 }
 
+const prevTab = document.getElementById('tabs-prev');
+const nextTab = document.getElementById('tabs-next');
+function syncTabScroll() {
+  const max = acctChips.scrollWidth - acctChips.clientWidth;
+  const occupied = (prevTab.hidden ? 0 : prevTab.offsetWidth + nextTab.offsetWidth +
+    2 * parseFloat(getComputedStyle(acctChips.parentNode).columnGap || 0));
+  const overflow = state.mode === 'horizontal' && max > occupied + 1;
+  prevTab.hidden = nextTab.hidden = !overflow;
+  prevTab.disabled = acctChips.scrollLeft < 1;
+  nextTab.disabled = acctChips.scrollLeft >= max - 1;
+}
+for (const [button, dir] of [[prevTab,-1],[nextTab,1]]) {
+  button.onclick = () => acctChips.scrollBy({left: dir * Math.max(140,acctChips.clientWidth * .7),behavior:'smooth'});
+}
+acctChips.addEventListener('scroll',syncTabScroll);
+new ResizeObserver(syncTabScroll).observe(acctChips);
+acctChips.addEventListener('wheel', event => {
+  if (event.ctrlKey || event.deltaX || acctChips.scrollWidth <= acctChips.clientWidth) return;
+  event.preventDefault();
+  acctChips.scrollLeft += event.deltaY;
+}, { passive:false });
+acctChips.addEventListener('keydown', event => {
+  if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
+  const chips = [...acctChips.querySelectorAll('[role=tab]')];
+  if (!chips.length) return;
+  event.preventDefault();
+  const index = chips.indexOf(event.target);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? chips.length - 1 :
+    (index + (event.key === 'ArrowLeft' ? -1 : 1) + chips.length) % chips.length;
+  chips[next].focus();
+});
 function revealActiveChip() {
+  requestAnimationFrame(syncTabScroll);
   const chip = acctChips.querySelector('.acct-chip.is-active');
   if (chip) {
-    requestAnimationFrame(() => chip.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    requestAnimationFrame(() => {
+      if (chip.isConnected) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
   }
 }
 
@@ -1137,9 +1171,15 @@ function visibleFeatures() {
   return FEATURES.filter((f) => Access.can(f.id) && !state.hiddenFx.includes(f.id));
 }
 
+const toolLabels = {
+  'basic-translate': '语言', 'advanced-translate': '偏好', translate: '翻译',
+  screenshot: '截屏', writing: '写作', proxy: '代理', fingerprint: '环境',
+  'quick-reply': '快回', customer: '客户', broadcast: '群发', fans: '统计'
+};
 function featureButtonHtml(feature, compact) {
   return `<button class="fx-rail-btn${compact ? ' is-compact' : ''}" type="button" data-feature="${escapeHtml(feature.id)}" title="${escapeHtml(feature.name)} · ${escapeHtml(feature.desc)}" aria-label="${escapeHtml(feature.name)}">
     ${FEATURE_ICONS[feature.id] || ICONS.more}
+      ${compact ? '' : '<span class="tool-caption">' + escapeHtml(toolLabels[feature.id] || feature.name.slice(0, 2)) + '</span>'}
     ${feature.id === 'screenshot' ? '<span class="fx-hotkey-dot"></span>' : ''}
   </button>`;
 }
@@ -1153,8 +1193,11 @@ function renderRailFeatures() {
 }
 
 function syncRailActive() {
+  document.getElementById('fx-panel').inert = !state.fxOpen;
   document.querySelectorAll('[data-feature]').forEach((btn) => {
     btn.classList.toggle('is-active', state.fxOpen && btn.dataset.feature === state.fxId);
+    btn.setAttribute('aria-controls', 'fx-panel');
+    btn.setAttribute('aria-pressed', String(state.fxOpen && btn.dataset.feature === state.fxId));
   });
 }
 
@@ -1178,6 +1221,9 @@ function toggleFeature(id) {
     closePanel();
     return;
   }
+  const bodyScroll = content.querySelector('.em-body');
+  const atBottom = bodyScroll && bodyScroll.scrollHeight - bodyScroll.scrollTop - bodyScroll.clientHeight < 12;
+  if (atBottom) requestAnimationFrame(() => { bodyScroll.scrollTop = bodyScroll.scrollHeight; });
   state.fxOpen = true;
   state.fxId = id;
   appView.classList.add('fx-open');
@@ -1982,7 +2028,7 @@ function handleTitleTool(tool) {
   if (tool === 'support') {
     floatBall.classList.add('is-pulse');
     setTimeout(() => floatBall.classList.remove('is-pulse'), 1200);
-    showGlobalToast('客服会话接入中，可点击右下角悬浮球');
+    showGlobalToast('客服会话接入中，可在系统消息中查看回复');
     return;
   }
   if (tool === 'moon') return selectPage('appearance');
@@ -2010,6 +2056,7 @@ async function doLogout() {
 
 function applyMode(mode, notify) {
   state.mode = mode;
+  requestAnimationFrame(syncTabScroll);
   writeStorage(STORAGE.mode, mode);
   appView.classList.toggle('mode-vertical', mode === 'vertical');
   modeToggle.innerHTML = mode === 'vertical' ? ICONS.layoutH : ICONS.layoutV;

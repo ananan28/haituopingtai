@@ -1,0 +1,160 @@
+/* The account strip is outside the split workspace. Opening a tool only resizes the chat. */
+#app-view {
+  --bar:#171b25; --embed:#10131b; --rail:#151922; --bg-panel:#1c212d;
+  --border:#2a303e; --text:#edf0f8; --text-dim:#9aa7bd;
+  --accent:#7566f6; --accent-soft:#292647; --tint:#b6adff;
+  --acct:var(--tint); --acct-soft:var(--accent-soft); --acct-line:#665ad7;
+  --panel-size:clamp(304px,25vw,370px);
+}
+html[data-theme="light"] #app-view {
+  --bar:#fff; --rail:#f8f9fd; --embed:#f1f4fa; --bg-panel:#fff;
+  --border:#dde2ed; --text:#20283b; --text-dim:#58657e;
+  --accent:#6251df; --accent-soft:#eae7ff; --tint:#5041ba;
+}
+#app-view :focus-visible {outline:2px solid var(--tint);outline-offset:-2px}
+#app-view .titlebar {height:50px; background:var(--rail); padding-left:18px; gap:20px}
+.tb-brand-copy strong {font-size:14px}
+.tb-brand-copy .tb-version {font-size:10px;color:var(--text-dim)}
+.tb-brand .tb-logo {width:31px;height:31px;border-radius:10px;box-shadow:none;background:linear-gradient(135deg,#897bff,#5544d5)}
+.titlebar .page-tabs {height:100%;padding:0 0 0 10px;gap:4px;flex-shrink:0;border:none;background:none;-webkit-app-region:no-drag}
+.titlebar .page-tab {height:100%;border-radius:0;position:relative;background:none;color:var(--text-dim);padding:0 14px;font-size:13px}
+.titlebar .page-tab:is(:hover,.is-active) {color:var(--text);background:none}
+.page-tab.is-active::after {content:"";position:absolute;bottom:0;left:10px;right:10px;height:3px;border-radius:4px 4px 0 0;background:var(--accent)}
+.titlebar .page-tab-badge {background:var(--accent-soft);color:var(--tint)}
+.titlebar .tb-tool {color:var(--text-dim)}
+.titlebar .tb-tool:hover,.acct-bar .dock-btn:hover {color:var(--text);background:var(--accent-soft)}
+#app-view .acct-bar {background:var(--bar);height:70px;padding:0 16px;gap:10px}
+#app-view .acct-bar-right {gap:6px}
+#app-view .acct-add,.tabs-step {justify-content:center; align-items:center; background:var(--accent-soft); color:var(--tint);border:0;border-radius:9px;height:36px;width:36px;flex:0 0 36px;padding:0;cursor:pointer}
+.acct-add .acct-add-text {display:none}
+#app-view .acct-add-plus {font-size:22px}
+#app-view .acct-chips {gap:8px;overflow-y:hidden}
+#app-view .acct-chip {background:transparent;border:1px solid transparent;border-radius:10px;gap:9px;min-width:156px;max-width:222px;padding:7px 10px}
+#app-view .acct-chip:hover {background:var(--bg-panel);border-color:var(--border)}
+#app-view .acct-chip.is-active {background:var(--accent-soft);border-color:var(--acct-line);box-shadow:none}
+#app-view .acct-chip .acct-avatar {position:relative;box-shadow:none;background:none}
+#app-view .acct-meta {flex:1;min-width:0;gap:3px}
+#app-view .acct-chip.fs-md .acct-name {font-size:13px;font-weight:600;color:var(--text)}
+#app-view .acct-chip .acct-sub {font-size:10.5px;color:var(--text-dim)}
+#app-view .acct-chip .acct-badge {font-size:10px;min-width:17px;height:17px;color:white;background:#7158ec}
+#app-view .acct-chip:not(:hover,.is-active) .acct-more {opacity:0}
+#app-view .acct-chip .acct-presence {right:-1px;bottom:-1px;background:#43c69d;border-color:var(--bar)}
+#app-view .acct-chip.is-sleeping .acct-presence {background:var(--text-dim)}
+.tabs-step {width:24px;flex-basis:24px;display:flex;font-size:21px}
+.tabs-step:disabled {opacity:.38}
+#app-view.mode-vertical .tabs-step {display:none}
+#app-view #dock {position:static;border:0;box-shadow:none;background:none;backdrop-filter:none;padding:0;gap:2px}
+#app-view #float-ball {position:relative;inset:auto;width:30px;height:30px;border:0;background:transparent;box-shadow:none;color:var(--text-dim);transform:none}
+#float-ball .float-icon svg {width:17px;height:17px}
+#float-ball .float-badge {top:-2px;right:-1px;min-width:13px;height:13px;font-size:9px;background:var(--accent);color:white}
+#app-view .dock-btn,#app-view .acct-bar .bar-icon {color:var(--text-dim)}
+#app-view .user-trigger {border-left:1px solid var(--border);padding-left:14px;border-radius:0}
+#app-view .user-trigger .user-avatar {background:var(--accent-soft);color:var(--tint);height:31px;width:31px}
+#app-view .user-copy .role-badge {font-size:11px;background:none;color:var(--text-dim);padding:0}
+#app-view .user-copy strong {color:var(--text);font-size:12px}
+#app-view .fx-rail {width:68px;background:var(--rail);padding:10px 0}
+#app-view .fx-rail-top {gap:5px}
+#app-view .fx-rail .fx-rail-btn {width:52px;height:53px;flex-direction:column;gap:5px;color:var(--text-dim);border:0}
+#app-view .fx-rail-btn svg {width:19px;height:19px}
+#app-view .fx-rail .fx-rail-btn:is(:hover,.is-active) {background:var(--accent-soft);color:var(--tint)}
+.tool-caption {font-size:11px;line-height:14px;font-weight:500}
+#app-view .fx-rail-bottom {border-color:var(--border);padding-top:5px}
+#app-view .fx-rail-bottom .fx-rail-btn {height:35px}
+#app-view .fx-panel {background:var(--bar);transition:none}
+#app-view.fx-open .fx-panel,#app-view .fx-panel-inner {width:var(--panel-size)}
+#app-view .fx-panel-head {height:64px;padding:0 20px}
+#app-view .fx-panel-body {padding:18px}
+#app-view .fx-panel-title,#app-view .fx-panel-head h2 {font-size:15px}
+#app-view .fx-panel-body :is(label,select,button,input,p,small) {font-size:12px}
+#app-view .em {background:var(--embed)}
+#app-view .em-head {background:var(--bar);padding:0 24px;height:64px;flex-shrink:0;border-color:var(--border)}
+#app-view .em-title strong {font-size:15px;color:var(--text)}
+#app-view .em-title small,#app-view .em-embed-note {font-size:11px;color:var(--text-dim)}
+#app-view .em-partition {display:none}
+#app-view .em-status {color:var(--tint);background:var(--accent-soft);border:0;padding:3px 7px;font-size:10px}
+#app-view .em-body {background:var(--embed);padding:20px clamp(24px,4vw,66px)}
+#app-view .em-messages {gap:22px;max-width:1120px}
+#app-view .em-msg-avatar {width:34px;height:34px;background:var(--bg-panel);color:var(--text);border:1px solid var(--border)}
+#app-view .em-msg-avatar.is-me {background:var(--accent-soft);color:var(--tint)}
+#app-view .em-msg-meta,#app-view .em-date {font-size:11px;color:var(--text-dim)}
+#app-view .em-msg-main {gap:6px;max-width:calc(100% - 44px)}
+#app-view .em-bubble {border:1px solid var(--border);background:var(--bg-panel);color:var(--text);padding:10px 15px;border-radius:4px 15px 15px 15px}
+#app-view .em-msg.is-out .em-bubble {background:#6453dd;border-color:transparent;color:white;border-radius:15px 4px 15px 15px}
+#app-view .em-tr {border:0;background:none;padding:2px 1px;color:var(--text-dim);line-height:1.65}
+#app-view .em-tr-tag {color:var(--tint);border:none;background:var(--accent-soft);padding:2px 4px}
+#app-view .em-composer {border:0;background:var(--embed);padding:8px clamp(20px,3vw,52px) 16px}
+#app-view .em-composer-box {border:1px solid var(--border);border-radius:16px;padding:12px;background:var(--bg-panel);min-height:64px}
+#app-view .em-composer-box:focus-within {border-color:var(--accent)}
+#app-view .em-composer textarea {color:var(--text)}
+#app-view .em-send {background:var(--accent);color:white;padding:9px 18px;border-radius:10px}
+#app-view .em-send:disabled {opacity:.6}
+#app-view .em-composer-meta {font-size:11px;color:var(--text-dim)}
+@media(max-width:1190px) {
+ #app-view .titlebar {gap:9px;padding-left:12px}
+ .titlebar .page-tab {padding:0 9px}
+ #app-view .tb-tool {width:26px}
+ #app-view .window-controls .win-btn {width:34px}
+ #app-view .user-copy {display:none}
+ #app-view .acct-bar {padding:0 10px;gap:6px}
+ #app-view .acct-chip {min-width:146px}
+ #app-view .em-embed-note {display:none}
+}
+@media(max-height:720px) {
+ #app-view .titlebar {height:43px}
+ #app-view .acct-bar {height:62px}
+ #app-view .em-head {height:53px}
+ #app-view .em-messages {gap:13px}
+ #app-view .em-composer-box {min-height:48px;padding:6px 10px}
+}
+/* Keep the user's conversation colours, including the appearance editor preview. */
+#app-view .em:is([data-custom-chat],.platform-chat-preview) .em-bubble {background:var(--chat-incoming);color:var(--chat-text)}
+#app-view .em:is([data-custom-chat],.platform-chat-preview) .is-out .em-bubble {background:var(--chat-outgoing)}
+#app-view .em:is([data-custom-chat],.platform-chat-preview) .em-tr {color:var(--chat-translation)}
+#app-view .em-msg {max-width:84%;width:100%}
+#app-view .em-composer-box {align-items:center}
+#app-view .acct-chip:is(:hover,.is-active) .acct-more {opacity:1}
+#app-view #fx-restore {display:none}
+#app-view .titlebar :is([data-tool="support"],[data-tool="home"],[data-tool="add"]) {display:none}
+#app-view .acct-bar-right {padding-left:6px}
+#app-view .acct-bar-right #float-ball {order:-1}
+#app-view .fx-panel-body :is(select,textarea,input:not([type=checkbox])) {background:var(--embed);border-color:var(--border);color:var(--text)}
+#app-view .fx-panel-head,#app-view .em-head {border-color:var(--border)}
+#app-view .fx-panel-head h2 {font-size:15px}
+#app-view .local-channels {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-bottom:24px}
+#app-view .local-channel {display:grid;grid-template-columns:42px minmax(0,1fr) 20px;grid-template-rows:auto auto;align-items:center;gap:5px 14px;text-align:left;padding:19px;color:var(--text);background:var(--bg-panel);border:1px solid var(--border);border-radius:14px;cursor:pointer}
+.local-channel .ch-tile {grid-row:1/3;width:42px;height:42px}
+.local-channel strong {font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.local-channel small {grid-row:2;color:var(--text-dim);font-size:12px}
+.local-channel>span:last-child {grid-row:1/3;grid-column:3;color:var(--text-dim);font-size:23px}
+#app-view .local-channel:hover {border-color:var(--accent);background:var(--accent-soft)}
+#app-view .platform-card,#app-view .platform-metrics section {background:var(--bg-panel);border-color:var(--border)}
+#app-view .platform-metrics section {padding:16px 20px}
+#app-view .platform-columns .platform-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:10px}
+#app-view .platform-columns .platform-links button {min-height:52px}
+#app-view .platform-page .hp-ghost {background:var(--bar);border-color:var(--border);color:var(--text)}
+#app-view .platform-page .hp-ghost:hover {border-color:var(--accent)}
+html[data-theme="light"] #app-view :is(.em-tile,.acct-avatar,.local-channel .ch-tile)[data-channel="signal"] {background:#467adf;border-radius:50%}
+html[data-theme="light"] #app-view :is(.fx-panel,.platform-page) :is(.fx-select,.fx-input,.fx-textarea,.hp-ghost,.fx-field select) {background:var(--bar);border-color:var(--border);color:var(--text)}
+html[data-theme="light"] #app-view .platform-metrics :is(strong,span,small) {color:var(--text)}
+html[data-theme="light"] #app-view .fx-panel :is(.fx-form-section,.fx-section,.fx-switch-row) {border-color:var(--border)}
+html[data-theme="light"] #app-view .fx-panel :is(.fx-label,.fx-value,.fx-field,.fx-panel-head,.fx-field-label) {color:var(--text)}
+#app-view .fx-panel[inert] {visibility:hidden}
+#app-view .em-body,#app-view .fx-panel-body {scrollbar-color:var(--border) transparent}
+#app-view.mode-vertical .acct-bar {height:44px}
+@media (max-width:1100px) {
+ #app-view .acct-bar-right {gap:1px}
+ #app-view .em-msg {max-width:96%}
+ #app-view .em-body {padding-inline:22px}
+ #app-view .em-head {padding-inline:16px}
+}
+
+#app-view .local-channels + .platform-links {margin-bottom:18px}
+#app-view .fx-panel-body .fx-field {min-width:0}
+#app-view .fx-rail-top {scrollbar-width:thin}
+#app-view .acct-chip:hover .acct-more {color:var(--tint)}
+#app-view .em-msg .em-tr {text-wrap:pretty}
+#app-view .em-msg .em-tr-tag {flex-shrink:0}
+#app-view .titlebar .page-tabs {max-width:45vw}
+#app-view .acct-bar .dock-btn:focus-visible {outline-offset:0}
+#app-view .acct-chip.is-sleeping {opacity:.78}
+#app-view .fx-panel-body option {background:var(--bg-panel);color:var(--text)}

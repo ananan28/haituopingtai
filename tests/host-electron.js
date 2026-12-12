@@ -23,6 +23,8 @@ async function until(check, label) {
 async function run() {
   assert.equal(await js('haituo.signalState'), core ? 'absent' : 'ready');
   await js('(async()=>{ const r=await HaituoAccess.enterLocal(); if(!r.ok) throw Error(r.error); showApp(); })()');
+  assert.ok(await js("document.querySelector('#acct-bar').getBoundingClientRect().bottom <= document.querySelector('#content').getBoundingClientRect().top"));
+  assert.ok(await js("document.querySelector('#fx-panel').inert && document.querySelector('#fx-panel').offsetWidth === 0"));
   const count = () => js("state.accounts.filter(a => a.channel === 'signal').length");
   assert.equal(await count(), core ? 0 : 2);
   assert.ok(await js("state.accounts.some(a => a.channel === 'whatsapp')"));
@@ -54,7 +56,18 @@ async function run() {
     let contents = view.webContents;
     await until(() => contents.executeJavaScript("!document.querySelector('.app-loading-screen--before-app-load') && !!document.body.innerText.trim()"), 'real Signal content');
     assert.equal((await js("haituo.signal.open('local:whatsapp-1')")).ok, false);
-    assert.ok(view.getBounds().width > 0);
+    const before = view.getBounds();
+    assert.ok(before.width > 0);
+    const stripWidth = await js("document.querySelector('#acct-bar').offsetWidth");
+    await js("document.querySelector('#fx-rail-top [data-feature=other]').click()");
+    await until(() => view.getBounds().width < before.width - 250, 'resize embedded view for tools');
+    assert.equal(stripWidth, await js("document.querySelector('#acct-bar').offsetWidth"));
+    assert.ok(view.getBounds().x + view.getBounds().width <=
+      await js("Math.round(document.querySelector('#fx-panel').getBoundingClientRect().left)"));
+    await js("document.querySelector('#fx-panel-close').click()");
+    await until(() => view.getBounds().width === before.width, 'restore width without reopening');
+    assert.equal(view.webContents, contents);
+    console.log('PASS fixed account strip and inline tool resizing');
     await js("selectPage('home')");
     await until(() => !view.getVisible(), 'hide when switching away');
     await js("selectAccount('local:signal-1')");

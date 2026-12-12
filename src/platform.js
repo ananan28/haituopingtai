@@ -21,7 +21,7 @@
   function node(title, subtitle, html) {
     const root = document.createElement('div');
     root.className = 'platform-page';
-    root.innerHTML = `<header class="platform-head"><div><span class="platform-eyebrow">HAITUO WORKSPACE</span><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><span class="demo-badge">${access.get()?.demo ? '离线演示 · 不连接业务服务器' : '服务器身份 · 服务端核验'}</span></header>${html}`;
+    root.innerHTML = `<header class="platform-head"><div><span class="platform-eyebrow">HAITUO WORKSPACE</span><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><span class="demo-badge">${access.get()?.local ? '本机工作区' : access.get()?.demo ? '离线演示 · 不连接业务服务器' : '服务器身份 · 服务端核验'}</span></header>${html}`;
     return root;
   }
   function denied() { return node('无法访问', '当前身份未获此项授权', note('隐藏入口同样受权限校验；请返回首页。')); }
@@ -57,9 +57,10 @@
     if (!access.can('home')) return denied();
     const user = access.get();
     const role = user.role;
-    if (user.local) return node('本机渠道工作区', '连接本机聊天渠道；未登录服务器，没有资金或后台管理权限。',
-      card('选择渠道', accounts.map(a => `<button class="platform-account hp-ghost" type="button" data-platform-account="${esc(a.id)}"><strong>${esc(a.name)}</strong><small>独立登录态与本地资料</small></button>`).join('')) +
-      card('当前范围', '<p>WhatsApp、Telegram 使用官方网页；Signal 使用平台内部的独立账号视图。请在渠道内完成扫码登录。</p><p>真实 AI 翻译与字符计费尚未接入，本工作区不展示虚构余额。</p>') + go('appearance', '外观设置'));
+    if (user.local) return node('选择聊天账号', '点击上方账号或下方列表进入会话，首次使用请在聊天区扫码登录。',
+      '<div class="local-channels">' + (accounts.map(a => `<button class="local-channel" type="button" data-platform-account="${esc(a.id)}"><span class="ch-tile" data-channel="${esc(a.channel)}">${window.HaituoChannelIcons.html(a.channel,a.avatar)}</span><strong>${esc(a.name)}</strong><small>${a.channel === 'signal' ? '内嵌客户端' : '官方网页版'}</small><span aria-hidden="true">›</span></button>`).join('') || '<p>暂无可用渠道，请在应用设置中启用。</p>') + '</div>' +
+      '<div class="platform-links">' + go('appearance', '外观设置') + '<button class="hp-ghost" type="button" data-platform-page="appsettings">管理渠道</button></div>' +
+      note('本机工作区仅使用本机渠道，未连接服务器账号、AI 翻译或计费服务。'));
     const descriptions = {
       owner: '平台管理与配置预览；运营管理和个人消费分开。',
       admin: '公告、定价与子账号管理；不含角色管理与财务提现。',
@@ -375,6 +376,7 @@
   function appearance(accountId) { return validAppearance(read('appearance', defaults, accountId)); }
   function applyAppearance(root, accountId) {
     const config = appearance(accountId);
+    root.toggleAttribute('data-custom-chat', Boolean(read('appearance', null, accountId)));
     root.style.setProperty('--chat-font', config.font === 'system-ui' ? 'system-ui' : '"' + config.font + '"');
     root.style.setProperty('--chat-size', config.size + 'px');
     for (const key of ['incoming', 'outgoing', 'text', 'translation']) root.style.setProperty('--chat-' + key, config[key]);
