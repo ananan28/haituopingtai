@@ -152,7 +152,7 @@
 
     active = { acc, host, ro, onWinResize, unsub, statusEl, loadingEl, opened: false, failed: false };
 
-    api.open(acc.id, acc.channel).then((res) => {
+    api.open(acc.id, acc.channel, window.HaituoPlatform.read('incoming-display', {}, acc.id)).then((res) => {
       if (!active || active.acc !== acc || !root.isConnected) return;
       if (res && res.ok) {
         active.opened = true;

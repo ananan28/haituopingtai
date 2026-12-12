@@ -8,7 +8,7 @@
       <span class="em-msg-avatar${record.direction === 'out' ? ' is-me' : ''}">${escape(record.avatar)}</span>
       <div class="em-msg-main"><div class="em-msg-meta"><span>${escape(record.sender)}</span><span>${escape(record.displayTime)}</span></div>
         <div class="em-bubble">${escape(record.body)}</div>
-        ${record.translation ? `<div class="em-tr"><span class="em-tr-tag">译</span><span>${escape(record.translation.text)}</span></div>` : ''}
+        ${record.translation?.text?.trim() ? `<div class="em-tr"><span class="em-tr-tag">译</span><span>${escape(record.translation.text)}</span></div>` : ''}
       </div></div>`;
   }
 

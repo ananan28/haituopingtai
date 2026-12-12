@@ -86,6 +86,15 @@ app.whenReady().then(async()=>{
   })()`);
   assert.equal(modelCalls,0,'Cached 1000-message traversal must never call translation');
   fs.writeFileSync(path.join(out,'cached-bubbles.png'),(await a.capturePage()).toPNG());
+  const sourceVisible = () => a.executeJavaScript(`getComputedStyle(document.querySelector('.message-in .selectable-text')).display !== 'none'`);
+  assert.ok(await sourceVisible());
+  a.send('translation:incoming',{mode:'translation',lang:'zh-CN'});
+  await wait(a,`getComputedStyle(document.querySelector('.message-in .selectable-text')).display === 'none'`);
+  assert.ok(await a.executeJavaScript(`document.querySelector('.message-in [data-ht-slot]').getBoundingClientRect().height > 0`));
+  a.send('translation:incoming',{mode:'both',lang:'zh-CN'});
+  await wait(a,`!document.documentElement.hasAttribute('data-ht-translation-only')`);
+  assert.ok(await sourceVisible());
+  assert.equal(modelCalls,0);
   const copy=await a.executeJavaScript(`(()=>{const node=document.querySelector('.message-in');const r=document.createRange();r.selectNodeContents(node);const s=getSelection();s.removeAllRanges();s.addRange(r);const data=new DataTransfer();const e=new ClipboardEvent('copy',{bubbles:true,cancelable:true,clipboardData:data});node.dispatchEvent(e);return data.getData('text/plain');})()`);
   assert.ok(copy.includes('Message'));assert.ok(!copy.includes('译文：'));
   await a.executeJavaScript(`document.querySelector('#main').replaceChildren(make('Fresh source','new'));`);
@@ -100,6 +109,19 @@ app.whenReady().then(async()=>{
   assert.equal(await a.executeJavaScript('window.syncInitial'),'译文：Message 0');assert.equal(modelCalls,1);
   await a.executeJavaScript(`document.querySelector('#main').replaceChildren(make('Fresh source','reopened'));`);
   await wait(a,`document.querySelector('[data-ht-slot]')?.textContent === '首次译文：Fresh source'`);assert.equal(modelCalls,1);
+  store.put({...address('port:a'),lang:'en',sourceText:'你好',sourceRevision:sourceHash('你好'),answer:'Hello'});store.flush();
+  await a.executeJavaScript(`document.querySelector('#main').replaceChildren()`);
+  a.send('translation:incoming',{mode:'translation',lang:'en'});
+  await wait(a,`document.documentElement.hasAttribute('data-ht-translation-only')`);
+  await a.executeJavaScript(`document.querySelector('#main').replaceChildren(make('你好','zh'),make('Already sent English','out','out'));`);
+  await wait(a,`document.querySelector('.message-in [data-ht-slot]')?.textContent==='Hello'`);
+  assert.equal(await sourceVisible(),false);
+  assert.ok(await a.executeJavaScript(`getComputedStyle(document.querySelector('.message-out .selectable-text')).display!=='none'`));
+  a.send('translation:incoming',{mode:'both',lang:'en'});
+  await wait(a,`!document.documentElement.hasAttribute('data-ht-translation-only')`);
+  assert.ok(await sourceVisible());
+  assert.equal(await a.executeJavaScript(`document.querySelector('.message-in .selectable-text').textContent`),'你好');
+  assert.equal(modelCalls,1);
   assert.deepEqual(preloadErrors,[]);
   const trace=await contentTracing.stopRecording(path.join(out,'before-paint-trace.json'));
   const evidence={environment:'LOCAL FIXTURE, NOT REAL WHATSAPP ACCOUNT',electron:process.versions.electron,methods,samples,modelCalls,

@@ -728,7 +728,26 @@ function pageWrap(node) {
   return wrap;
 }
 
+function refreshIncomingSettings(panel) {
+  const mode = panel?.querySelector('#incoming-mode');
+  if (!mode) return;
+  const acc = activeAccount();
+  const lang = panel.querySelector('#incoming-lang');
+  const settings = acc && Platform.read('incoming-display', {}, acc.id);
+  const wa = acc?.channel.startsWith('whatsapp') && !acc.demo;
+  mode.disabled = !(acc?.demo || wa);
+  lang.disabled = !wa;
+  mode.value = settings?.mode === 'translation' ? 'translation' : 'both';
+  lang.value = settings?.lang || 'zh-CN';
+  if (!lang.value) lang.value = 'zh-CN';
+  panel.querySelector('#incoming-help').textContent = mode.disabled
+    ? '请先选择 WhatsApp 或演示账号。'
+    : acc.name + ' · ' + (acc.demo ? '演示消息使用预置译文。' : acc.local ? '本机模式仅显示已有译文。' : '切换目标语言可能消耗翻译额度。') + ' 无译文时保留原文。';
+}
+
 function renderContent() {
+  refreshIncomingSettings(panelCache.get('basic-translate'));
+  content.dataset.incoming = Platform.read('incoming-display', {}, activeAccount()?.id)?.mode === 'translation' ? 'translation' : 'both';
   if (window.HaituoWebChannels) window.HaituoWebChannels.onBeforeRender();
   if (window.HaituoSignal) window.HaituoSignal.onBeforeRender();
   content.innerHTML = '';
@@ -1339,6 +1358,7 @@ function toggleFeature(id, direct = false) {
     bindPanelEvents(body);
     panelCache.set(id, body);
   }
+  if (id === 'basic-translate') refreshIncomingSettings(body);
   fxPanelBody.replaceChildren(body);
   fxPanelBody.scrollTop = 0;
   syncRailActive();
@@ -1461,7 +1481,9 @@ function buildFeaturePanel(id) {
       </div>`;
   } else if (id === 'basic-translate') {
     wrap.innerHTML = `<div class="fx-block">
-        ${fxField('目标语言', `<select class="fx-select"><option>中文（简体）</option><option>English</option><option>Français</option></select>`)}
+        ${fxField('接收目标语言', `<select id="incoming-lang" class="fx-select"><option value="zh-CN">中文（简体）</option><option value="en">English</option><option value="fr">Français</option></select>`)}
+        ${fxField('收到的消息', '<select class="fx-select" id="incoming-mode"><option value="both">双语 · 原文＋译文</option><option value="translation">单语 · 仅译文</option></select>')}
+        <p class="fx-note" id="incoming-help"></p>
         ${fxField('翻译模式', `<select class="fx-select"><option>自动翻译收到的消息</option><option>仅手动触发</option></select>`)}
       </div>
       <div class="fx-block">
@@ -1735,6 +1757,22 @@ function buildFeaturePanel(id) {
 }
 
 function bindPanelEvents(root) {
+  root.addEventListener('change', event => {
+    if (!event.target.matches('#incoming-mode, #incoming-lang')) return;
+    const acc = activeAccount();
+    if (!acc || !Access.can('basic-translate') || event.target.disabled) return;
+    const prefs = {mode:root.querySelector('#incoming-mode').value, lang:root.querySelector('#incoming-lang').value};
+    if (!Platform.write('incoming-display', prefs, acc.id)) {
+      refreshIncomingSettings(root);
+      return showGlobalToast('无法保存显示设置');
+    }
+    content.dataset.incoming = prefs.mode;
+    if (!acc.demo && acc.channel.startsWith('whatsapp')) {
+      window.haituo.webchannels.incoming(acc.id, prefs).then(result => {
+        if (!result.ok) showGlobalToast('设置已保存，重新打开账号后生效');
+      }).catch(() => showGlobalToast('设置已保存，重新打开账号后生效'));
+    }
+  });
   root.addEventListener('click', (e) => {
     if (!requirePermission(root.dataset.featurePermission)) return;
     const seg = e.target.closest('[data-seg]');

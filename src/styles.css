@@ -2347,3 +2347,5 @@ button {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+#content[data-incoming="translation"] .em-msg:not(.is-out) .em-bubble:has(+ .em-tr) { display: none; }

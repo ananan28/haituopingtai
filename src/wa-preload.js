@@ -8,6 +8,10 @@ const hash=s=>createHash('sha256').update(norm(s)).digest('hex');
 const translatable=s=>Boolean(s&&s.length<=100000&&/\p{L}/u.test(s));
 function install({document,window,MutationObserver,invoke,send,bootstrap={ok:true,rows:[],sent:[]},memory=new PortMemory()}){
   let root=null,chat=null,language=bootstrap.lang||'zh-CN',generation=0,busy=false,stopped=false;
+  function setMode(mode){
+    document.documentElement?.toggleAttribute('data-ht-translation-only',mode==='translation');
+  }
+  let displayMode=bootstrap.mode;
   const pending=new Map(),failures=new Map(),timers=new Set(),chatLoads=new Set(),knownMissing=new Set(),sentMissing=new Set();
   function remember(snapshot){
     for(const r of snapshot.rows||[])memory.set(keyFor(r.chatId,r.lang,r.sourceHash),r);
@@ -23,11 +27,15 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
   remember(bootstrap);
   function style(){
     if(!document.documentElement||document.getElementById('ht-wa-cache-style'))return;
+    setMode(displayMode);
     const el=document.createElement('style');el.id='ht-wa-cache-style';el.textContent=`
       @keyframes ht-spin{to{transform:rotate(360deg)}}
       .ht-translation-slot{display:block;text-align:right;color:inherit;user-select:none;white-space:pre-wrap;overflow-wrap:anywhere;
         margin-top:4px;padding-top:4px;border-top:1px solid #7c5cf044;font-size:14px;line-height:1.4;visibility:visible}
       .ht-translation-slot[data-ht-state="empty"]{display:none}
+      html[data-ht-translation-only] #main .message-in [data-pre-plain-text]:has(> [data-ht-slot][data-ht-state="hit"]) .selectable-text:not([data-testid="quoted-message"] *){display:none!important}
+      html[data-ht-translation-only] #main .message-in [data-ht-slot][data-ht-state="hit"]{
+        border:0;margin:0;padding:0;text-align:start;user-select:text;cursor:text}
       .ht-translation-slot svg{width:20px;height:20px;animation:ht-spin 1s linear infinite;vertical-align:middle}
       .ht-translation-slot button{color:inherit;font:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;cursor:pointer}
       [data-ht-cache-check="1"] .selectable-text{visibility:hidden}
@@ -64,7 +72,7 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
   }
   function show(slot,record,key,sent=false){
     const value=sent?'原文：'+record.sourceText:record.answer;
-    const target=value?'hit':'empty';
+    const target=value?.trim()?'hit':'empty';
     if(slot.dataset.htState!==target||slot.dataset.htKey!==key||slot.textContent!==value){
       state(slot,target,key);slot.classList.toggle('translationCacheHit',target==='hit');
       const text=document.createElement('span');text.textContent=value;slot.replaceChildren(...(value?[text]:[]));
@@ -83,9 +91,11 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
       event.preventDefault();event.stopPropagation();failures.delete(key);knownMissing.delete(key);slot.removeAttribute('data-ht-error');scan();
     });slot.replaceChildren(label,button);
   }
+  // Incoming language preferences must not retarget outgoing history.
+  const languageFor = item => item.out ? 'zh-CN' : language;
   function lookup(item,key){
     if(pending.has(key))return;
-    const epoch=generation,chatId=chat,lang=language;
+    const epoch=generation,chatId=chat,lang=languageFor(item);
     const job=(async()=>{
       if(item.out&&!sentMissing.has(key)){
         const sent=await invoke('translation:sent:get',{chatId,sentKey:norm(item.source)});
@@ -128,10 +138,10 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
       const nodes=[...root.querySelectorAll('.message-in,.message-out')],id=chatFor(nodes);
       if(id!==chat){chat=id;generation++;pending.clear();failures.clear();loadChat(id);}
       const descriptions=nodes.map(node=>({node,item:describe(node)}));
-      memory.pin(descriptions.filter(v=>v.item&&near(v.node)).map(v=>keyFor(chat,language,v.item.hash)));
+      memory.pin(descriptions.filter(v=>v.item&&near(v.node)).map(v=>keyFor(chat,languageFor(v.item),v.item.hash)));
       for(const {node,item}of descriptions){
         if(!item){node.querySelectorAll('[data-ht-slot]').forEach(s=>s.remove());node.removeAttribute('data-ht-cache-check');continue;}
-        const slot=slotFor(node,item),key=keyFor(chat,language,item.hash),oldKey=slot.dataset.htKey;
+        const slot=slotFor(node,item),key=keyFor(chat,languageFor(item),item.hash),oldKey=slot.dataset.htKey;
         const sent=item.out?memory.sent(chat,norm(item.source)):undefined;
         if(sent){node.removeAttribute('data-ht-cache-check');show(slot,sent,key,true);continue;}
         const record=memory.get(key);
@@ -144,7 +154,7 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
         if(info&&(info.count>=3||info.retryAt>Date.now())){node.removeAttribute('data-ht-cache-check');errorSlot(slot,key,info);continue;}
         // A cold/evicted record is checked before exposing its source, so a known
         // translated bubble can never paint as source-only while disk catches up.
-        node.toggleAttribute('data-ht-cache-check',!knownMissing.has(key));
+        node.toggleAttribute('data-ht-cache-check',Boolean(chat && near(node) && !knownMissing.has(key)));
         if(node.hasAttribute('data-ht-cache-check'))node.setAttribute('data-ht-cache-check','1');
         spinner(slot,oldKey&&oldKey!==key?'stale':'unknown',key);
         if(chat&&near(node))lookup(item,key);
@@ -165,11 +175,23 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
     const selection=window.getSelection?.();if(!selection?.rangeCount||!root)return;
     const range=selection.getRangeAt(0);const common=range.commonAncestorContainer;
     if(!root.contains(common.nodeType===1?common:common.parentElement)&&!range.intersectsNode?.(root))return;
-    const clone=range.cloneContents();clone.querySelectorAll('[data-ht-slot]').forEach(s=>s.remove());
+    if(displayMode==='translation' && (common.nodeType===1?common:common.parentElement)?.closest('.message-in [data-ht-slot][data-ht-state="hit"]'))return;
+    const clone=range.cloneContents();
+    clone.querySelectorAll('[data-ht-slot]').forEach(slot=>{
+      if(displayMode==='translation' && slot.dataset.htState==='hit' &&
+        (slot.closest('.message-in') || (common.nodeType===1?common:common.parentElement)?.closest('.message-in'))){
+        slot.parentElement.querySelectorAll('.selectable-text:not([data-testid="quoted-message"] *)').forEach(t=>t.remove());
+      } else slot.remove();
+    });
     if(event.clipboardData){event.preventDefault();event.stopImmediatePropagation();event.clipboardData.setData('text/plain',clone.textContent||'');}
   }
   document.addEventListener('copy',copy,true);
   return{scan,memory,flush,
+    setIncoming({mode,lang}){
+      displayMode=mode;
+      setMode(mode);
+      if(lang && lang!==language)this.setLanguage(lang);
+    },
     setLanguage(lang){if(typeof lang!=='string'||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(lang))throw new Error('Invalid language');language=lang;generation++;pending.clear();failures.clear();loadChat(chat);scan();},
     async recordSent(value){const result=await invoke('translation:sent:put',value);if(result.ok){const key='sent:'+JSON.stringify([value.chatId,norm(value.sourceText)]);memory.pinned.add(key);memory.set(key,{...value,sentKey:norm(value.sourceText),sentText:norm(value.sentText),kind:'sent'});scan();}return result;},
     stop(){stopped=true;generation++;observer.disconnect();for(const timer of timers)clearTimeout(timer);memory.clear();flush();document.removeEventListener('ht-wa-dom-change',scan);document.removeEventListener('copy',copy,true);document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',flush);window.removeEventListener('scroll',scan,true);}
@@ -180,6 +202,7 @@ if(typeof window!=='undefined'&&process.isMainFrame&&location.origin==='https://
   webFrame.executeJavaScript('('+mainWorldHook.toString()+')();').catch(()=>{});
   const bootstrap=ipcRenderer.sendSync('translation:cache:load',{});
   const api=install({document,window,MutationObserver,bootstrap,invoke:(name,value)=>ipcRenderer.invoke(name,value),send:(name,value)=>ipcRenderer.send(name,value)});
+  ipcRenderer.on('translation:incoming',(_event,prefs)=>api.setIncoming(prefs));
   ipcRenderer.on('translation:language',(_event,language)=>api.setLanguage(language));
   ipcRenderer.on('translation:sent:confirmed',(_event,value)=>api.recordSent(value));
 }

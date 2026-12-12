@@ -108,7 +108,16 @@ function destroyAll() {
   for (const id of Array.from(views.keys())) destroy(id);
 }
 
-function createView(accountId, channel) {
+function incomingPrefs(value) {
+  return {mode:value?.mode === 'translation' ? 'translation' : 'both',
+    lang:['zh-CN','en','fr'].includes(value?.lang) ? value.lang : 'zh-CN'};
+}
+function updateIncoming(entry, prefs) {
+  if (!entry.channel.startsWith('whatsapp')) return;
+  entry.incoming = incomingPrefs(prefs);
+  entry.view.webContents.send('translation:incoming', entry.incoming);
+}
+function createView(accountId, channel, prefs) {
   if (manager && !manager.allows(channel)) return { ok: false, error: '渠道已关闭' };
   const identity = getAccess().current();
   if (identity?.local && accountId !== 'local:' + channel + '-1') return { ok:false, error:'本机账号渠道不匹配' };
@@ -122,6 +131,7 @@ function createView(accountId, channel) {
   const existing = views.get(accountId);
   if (existing && !existing.view.webContents.isDestroyed()) {
     if (existing.channel !== channel) return { ok: false, error: '账号渠道不匹配' };
+    updateIncoming(existing, prefs);
     manager?.background(channel, accountId, false);
     return { ok: true, url, created: false };
   }
@@ -154,7 +164,7 @@ function createView(accountId, channel) {
 
   view.setVisible(false);
   win.contentView.addChildView(view);
-  const entry={view,channel,url,accountId,scope:getAccess().current().scope};
+  const entry={view,channel,url,accountId,incoming:incomingPrefs(prefs),scope:getAccess().current().scope};
   entry.untrack = manager?.track(channel, accountId, () => {
     if (views.get(accountId) === entry) destroy(accountId);
   });
@@ -189,9 +199,15 @@ function init(options = {}) {
     return;
   }
 
-  ipcMain.handle('webchannels:open', (event, accountId, channel) => {
+  ipcMain.handle('webchannels:incoming', (event, accountId, prefs) => {
+    if (!webAllowed(event, accountId)) return {ok:false};
+    const entry = views.get(accountId);
+    if (entry && !entry.view.webContents.isDestroyed()) updateIncoming(entry, prefs);
+    return {ok:true};
+  });
+  ipcMain.handle('webchannels:open', (event, accountId, channel, prefs) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
-    return createView(accountId, channel);
+    return createView(accountId, channel, prefs);
   });
   ipcMain.handle('webchannels:setBounds', (event, accountId, rect) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };

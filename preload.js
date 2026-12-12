@@ -74,7 +74,8 @@ contextBridge.exposeInMainWorld('haituo', {
     }
   },
   webchannels: {
-    open: (accountId, channel) => ipcRenderer.invoke('webchannels:open', accountId, channel),
+    open: (accountId, channel, prefs) => ipcRenderer.invoke('webchannels:open', accountId, channel, prefs),
+    incoming: (accountId, prefs) => ipcRenderer.invoke('webchannels:incoming', accountId, prefs),
     setBounds: (accountId, rect) => ipcRenderer.invoke('webchannels:setBounds', accountId, rect),
     setVisible: (accountId, visible, background = false) => ipcRenderer.invoke('webchannels:setVisible', accountId, visible, background),
     sleep: (accountId) => ipcRenderer.invoke('webchannels:sleep', accountId),

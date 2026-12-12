@@ -18,7 +18,7 @@ function register({app,ipcMain,access,resolve,store=init(app),translator=null}){
     return{entry,address,revision:access.revision()};
   }
   function snapshot(event,value={}){
-    const c=context(event,value);return{ok:true,...store.loadSnapshot({...value,...c.address}),lang:'zh-CN'};
+    const c=context(event,value);return{ok:true,...store.loadSnapshot({...value,...c.address}),lang:c.entry.incoming?.lang || 'zh-CN',mode:c.entry.incoming?.mode || 'both'};
   }
   const operations={
     'translation:cache:load':snapshot,
