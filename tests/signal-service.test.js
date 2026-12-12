@@ -13,6 +13,9 @@ test('Signal host service verifies profile ownership and never routes an unknown
   const frame = { url: pathToFileURL(path.join(__dirname, '../signal/background.html')).href };
   const sender = { mainFrame: frame, getZoomFactor: () => 1, send() {} };
   const event = { sender, senderFrame: frame };
+  const profiles = require('../signal/profiles');
+  Object.assign(sender, { id: 98, isDestroyed: () => false, once() {} });
+  profiles.bindWebContents(sender, 'signal-test');
   const client = { state: 'ready', sqlReadSerialized: async (method, bytes) => { calls.push([method, v8.deserialize(bytes)]); return v8.serialize({ id: 'a', value: 'private' }); } };
   const entry = { profile: 'signal-test', scope: 'server:one', accountId: 'a', client };
   const runtime = { directory: '/isolated', entries: new Map([['signal-test', entry]]), client(profile) { if (profile !== entry.profile || client.state !== 'ready') throw new Error('Unknown profile'); return client; } };
@@ -20,7 +23,7 @@ test('Signal host service verifies profile ownership and never routes an unknown
   mount({ electron: { app: { getPreferredSystemLanguages: () => ['C', 'en_US'], getPath: name => '/host/' + name },
     ipcMain: { on: (name, fn) => events.set(name, fn), handle: (name, fn) => handlers.set(name, fn) }, nativeTheme,
     clipboard: {}, systemPreferences: {} }, runtime,
-    profiles: { profileForWebContents: wc => wc === sender ? 'signal-test' : null },
+    profiles,
     access: { current: () => identity, revision: () => revision, can: () => true } });
   events.get('get-config')(event);
   assert.equal(event.returnValue.userDataPath, path.join('/isolated', 'signal-test'));
@@ -51,5 +54,19 @@ test('Signal host service verifies profile ownership and never routes an unknown
   let release; client.sqlReadSerialized = () => new Promise(resolve => { release = resolve; });
   const pending = handlers.get('sql-channel:read')(event, 'getItemById', data);
   revision++; release(v8.serialize('old private data')); await assert.rejects(pending, /changed/);
+  const late = handlers.get('sql-channel:read')(event, 'getItemById', data);
+  profiles.unbindWebContents(sender);
+  release(v8.serialize('never return a stale result'));
+  const cancelled = await late;
+  assert.equal(cancelled.ok, false);
+  assert.equal(cancelled.error.name, 'AbortError');
+  assert.equal('value' in cancelled, false);
+  let writes = 0;
+  client.sqlWriteSerialized = () => { writes++; };
+  const write = await handlers.get('sql-channel:write')(event, 'put', data);
+  assert.equal(write.error.name, 'AbortError');
+  assert.equal(writes, 0);
+  await assert.rejects(handlers.get('sql-channel:read')({ sender: { mainFrame: frame, id: 98 }, senderFrame: frame }, 'get', data), /denied/);
+  profiles.bindWebContents(sender, 'signal-test');
   client.state = 'closed'; events.get('get-config')(event); assert.equal(event.returnValue, null);
 });

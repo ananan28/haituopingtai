@@ -1,16 +1,5 @@
 'use strict';
-/**
- * signal/channel.js — Signal 渠道内嵌（主进程）。
- *
- * 与 src/webchannels.js（WhatsApp/Telegram 网页版）并列：把 Signal 会话承载进
- * 主窗口内容区。区别在于 Signal 渲染器是本地 background.html（旧海拓源码），
- * 且依赖 signal/index.js 挂载的旧海拓主进程后端（IPC/sql/libsignal/websocket）。
- *
- * 当前阶段（P3/P4 过渡）：
- *  - bundle 后端是单 profile 单例（--caisheng-profile 只读一次），故本模块当前
- *    只承载主账号会话；多账号并发同进程需把 bundle 模块级状态按 profile 化（P4）。
- *  - 渲染器按 signal/index.js#rendererPreferences 的 webPreferences 启动。
- */
+// 海拓管理 Signal 子视图。只有当前绑定的视图能响应渲染器或数据库进程退出事件。
 const { WebContentsView, ipcMain, app } = require('electron');
 const path = require('node:path');
 const signal = require('./index.js');
@@ -105,13 +94,21 @@ async function createView(accountId) {
   const revision = getAccess().revision();
   const entry = await signal.prepareProfile(identity.scope, accountId);
   if (generation !== lifecycle || epoch !== (accountEpochs.get(accountId) || 0) || getAccess().revision() !== revision || getAccess().current()?.scope !== identity.scope || mainWindow() !== win) {
-    await signal.closeProfile(entry.profile);
+    await signal.closeProfile(entry.profile, entry);
     return { ok: false, error: '身份或主窗口已变更' };
   }
   try { if (!signal.isMounted()) signal.mount({ profile: 'signal-main' }); }
   catch (error) { await signal.closeProfile(entry.profile); throw error; }
   const profile = entry.profile;
-  const view = new WebContentsView({ webPreferences: { ...signal.rendererPreferences(profile), partition: 'persist:haituo-' + profile } });
+  let view;
+  try {
+    view = new WebContentsView({ webPreferences: {
+      ...signal.rendererPreferences(profile), partition: 'persist:haituo-' + profile
+    } });
+  } catch (error) {
+    await signal.closeProfile(profile, entry);
+    throw error;
+  }
   const wc = view.webContents;
   // 绑定 webContents -> profile，供 bundle 内 SQL 客户端按 event.sender 路由（P4）
   profiles.bindWebContents(wc, profile);
@@ -121,11 +118,13 @@ async function createView(accountId) {
   view.setVisible(false);
   win.contentView.addChildView(view);
   views.set(accountId, { view, profile });
-  wc.once('render-process-gone', () => {
+  const lost = () => {
     if (views.get(accountId)?.view !== view) return;
     destroy(accountId);
     if (mainWindow() === win) win.webContents.send('signal:gone', accountId);
-  });
+  };
+  wc.once('render-process-gone', lost);
+  entry.client?.exited?.then(lost);
 
   try {
     await wc.loadFile(path.join(signal.ROOT, 'background.html'));

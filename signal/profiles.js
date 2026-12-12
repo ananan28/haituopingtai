@@ -25,23 +25,26 @@ function userDataForProfile(profile, appData) {
   return path.join(appData, 'Haituo', 'SignalProfiles', profile);
 }
 
-// webContents.id -> profile：SQL 客户端按 event.sender 路由。
-const webContentsProfiles = new Map();
+// webContents -> profile：SQL 客户端按 event.sender 路由。
+const webContentsProfiles = new WeakMap();
+const retired = new WeakSet();
+function wasRetired(wc) { return retired.has(wc); }
 
 function bindWebContents(webContents, profile) {
   if (webContents && !webContents.isDestroyed()) {
-    webContentsProfiles.set(webContents.id, profile);
-    webContents.once('destroyed', () => webContentsProfiles.delete(webContents.id));
+    retired.delete(webContents);
+    webContentsProfiles.set(webContents, profile);
+    webContents.once('destroyed', () => unbindWebContents(webContents));
   }
 }
 
 function unbindWebContents(webContents) {
-  if (webContents) webContentsProfiles.delete(webContents.id);
+  if (webContents && webContentsProfiles.delete(webContents)) retired.add(webContents);
 }
 
 function profileForWebContents(webContents) {
   if (!webContents) return null;
-  return webContentsProfiles.get(webContents.id) || null;
+  return webContentsProfiles.get(webContents) || null;
 }
 
 module.exports = {
@@ -49,5 +52,6 @@ module.exports = {
   userDataForProfile,
   bindWebContents,
   unbindWebContents,
+  wasRetired,
   profileForWebContents
 };

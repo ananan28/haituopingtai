@@ -36,9 +36,16 @@ function mount({ electron, runtime, profiles, access }) {
     catch { event.returnValue = null; }
   });
   const handle = (name, fn) => ipcMain.handle(name, async (event, ...args) => {
+    // A detached view can still have queued IPC. Never route these requests
+    // to a reopened profile, even if the same account has already returned.
+    const cancelled = () => (name === 'sql-channel:read' || name === 'sql-channel:write')
+      && profiles.wasRetired?.(event.sender);
+    const closed = { ok: false, error: { name: 'AbortError', message: 'Signal session closed' } };
+    if (cancelled()) return closed;
     const entry = senderEntry(event);
     const generation = access.revision();
     const result = await fn(entry, event, ...args);
+    if (cancelled()) return closed;
     if (generation !== access.revision() || runtime.entries.get(entry.profile) !== entry) throw new Error('Signal identity changed');
     return result;
   });

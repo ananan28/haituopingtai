@@ -51,6 +51,19 @@ test('Signal sender mappings disappear when a view is destroyed', () => {
   assert.equal(profiles.profileForWebContents(wc), null);
 });
 
+test('retirement follows the detached sender object, never a numeric ID', () => {
+  const make = () => Object.assign(new EventEmitter(), { id: 77, isDestroyed: () => false });
+  const old = make(), fresh = make();
+  profiles.bindWebContents(old, 'signal-A');
+  profiles.unbindWebContents(old);
+  profiles.bindWebContents(fresh, 'signal-B');
+  assert.equal(profiles.wasRetired(old), true);
+  assert.equal(profiles.wasRetired(fresh), false);
+  old.emit('destroyed');
+  assert.equal(profiles.profileForWebContents(fresh), 'signal-B');
+  assert.equal(profiles.profileForWebContents(old), null);
+});
+
 function fixture(file) {
   const handlers = new Map();
   const app = new EventEmitter();

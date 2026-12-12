@@ -3,7 +3,7 @@
 
   // Signal 渠道内嵌（渲染层）：与 webchannels-view.js（WA/TG）并列。
   // 非演示 Signal 账号点开时，用主进程 WebContentsView 承载本地 background.html
-  // 渲染器（源码级融合，同进程）；演示账号仍走本地 mock，不挂载真实后端。
+  // 渲染器（独立数据库进程）；演示账号仍走本地 mock，不挂载真实后端。
   const api = window.haituo && window.haituo.signal;
   let ready = window.haituo?.signalState === 'ready';
   window.addEventListener('haituo-channel-change', event => {

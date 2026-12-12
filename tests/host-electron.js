@@ -35,7 +35,7 @@ async function run() {
     await js("selectAccount('local:signal-1')");
     await until(() => win.contentView.children.some(v => v.webContents?.getURL().endsWith('background.html') && v.getVisible()), 'embedded Signal');
     const view = win.contentView.children.find(v => v.webContents?.getURL().endsWith('background.html'));
-    const contents = view.webContents;
+    let contents = view.webContents;
     await until(() => contents.executeJavaScript("!document.querySelector('.app-loading-screen--before-app-load') && !!document.body.innerText.trim()"), 'real Signal content');
     assert.equal((await js("haituo.signal.open('local:whatsapp-1')")).ok, false);
     assert.ok(view.getBounds().width > 0);
@@ -44,6 +44,46 @@ async function run() {
     await js("selectAccount('local:signal-1')");
     await until(() => view.getVisible(), 'reuse existing embedded view');
     assert.equal(await view.webContents.executeJavaScript('typeof window.startApp'), 'function');
+    const databases = () => app.getAppMetrics().filter(p => p.name === 'Haituo Signal SQL');
+    await until(() => databases().length === 1, 'isolated Signal database');
+    const recover = async () => {
+      await until(() => contents.isDestroyed(), 'old view released');
+      await until(() => js("document.querySelector('[data-sig-status]')?.textContent === '会话中断'"), 'inline error');
+      assert.equal(BrowserWindow.getAllWindows().length, 1);
+      await js("document.querySelector('[data-sig=refresh]').click()");
+      await until(() => win.contentView.children.some(v => v.webContents?.getURL().endsWith('background.html') && v.getVisible()), 'inline recovery');
+      contents = win.contentView.children.find(v => v.webContents?.getURL().endsWith('background.html') && v.getVisible()).webContents;
+      await until(() => contents.executeJavaScript("!document.querySelector('.app-loading-screen--before-app-load') && !!document.body.innerText.trim()"), 'recovered content');
+    };
+    contents.forcefullyCrashRenderer();
+    await recover();
+    console.log('PASS renderer recovery');
+    const db = databases()[0];
+    assert.ok(db && db.pid !== process.pid && db.type === 'Utility');
+    const first = contents;
+    await js("selectAccount('local:signal-2')");
+    const secondView = () => win.contentView.children.find(v => v.webContents !== first &&
+      v.webContents?.getURL().endsWith('background.html') && v.getVisible());
+    await until(() => !!secondView() && databases().length === 2, 'second account in separate SQL process');
+    const other = secondView();
+    const otherContents = other.webContents;
+    assert.notEqual(otherContents.session, first.session);
+    const otherPid = databases().find(p => p.pid !== db.pid).pid;
+    await until(() => otherContents.executeJavaScript("!document.querySelector('.app-loading-screen--before-app-load') && !!document.body.innerText.trim()"), 'second account rendered');
+    await js("selectAccount('local:signal-1')");
+    await until(() => !other.getVisible() && win.contentView.children.some(v => v.webContents === first && v.getVisible()), 'return to first account');
+    // Only stop this test app's own database child, never select by process name alone.
+    const target = children.get(db.pid);
+    assert.ok(target && target.pid === db.pid);
+    assert.ok(target.kill());
+    await recover();
+    assert.ok(databases().some(p => p.pid === otherPid));
+    assert.equal(otherContents.isDestroyed(), false);
+    assert.equal(await otherContents.executeJavaScript('typeof window.startApp'), 'function');
+    await js("selectAccount('local:signal-2')");
+    await until(() => other.getVisible(), 'other view reused');
+    assert.equal(other.webContents, otherContents);
+    console.log('PASS database process recovery and unaffected second account');
     await js("selectPage('appsettings'); document.querySelector('#as-signal').click()");
     await until(async () => (await count()) === 0 && contents.isDestroyed(), 'release view');
     assert.equal((await js("haituo.signal.open('local:signal-1')")).ok, false);
@@ -54,6 +94,7 @@ async function run() {
     await until(() => win.contentView.children.some(v => v.webContents?.getURL().endsWith('background.html') && v.getVisible()), 'reopen');
     await js("selectPage('appsettings'); document.querySelector('#as-signal').click()");
     await until(async () => (await count()) === 0, 'disable again');
+    await until(() => databases().length === 0, 'all SQL processes released');
     assert.ok(await js("state.accounts.some(a => a.channel === 'telegram-k')"));
     assert.equal(win.contentView.children.filter(v => v.webContents?.getURL().endsWith('background.html')).length, 0);
   }
@@ -71,5 +112,17 @@ app.on('browser-window-created', (_e, w) => {
     run().then(() => app.quit(), error => { console.error(error); app.exit(1); });
   });
 });
-setTimeout(() => { console.error('Host timeout'); app.exit(1); }, 65000).unref();
+setTimeout(() => { console.error('Host timeout'); app.exit(1); }, 125000).unref();
+const children = new Map();
+const { utilityProcess } = require('electron');
+const fork = utilityProcess.fork.bind(utilityProcess);
+utilityProcess.fork = (...args) => {
+  const child = fork(...args);
+  child.once('spawn', () => {
+    const pid = child.pid;
+    children.set(pid, child);
+    child.once('exit', () => children.delete(pid));
+  });
+  return child;
+};
 require(path.join(root, 'main.js'));

@@ -1,15 +1,5 @@
 'use strict';
-/**
- * signal/index.js — Signal 渠道后端挂载模块（源码级融合，同进程）。
- *
- * Signal 使用宿主服务 + 独立 SQL worker；不加载旧海拓主进程入口：
- *  - 不 spawn 独立进程、不做子窗口/原生窗口跟随；
- *  - 每账号 = 同一进程内一个 Signal 会话（WebContentsView + 独立 persist 分区，见 P3）。
- *
- * 原生依赖（@signalapp/@indutny/node-gyp-build/...）位于 signal/node_modules，
- * 主进程与渲染器 preload 均按 Node 标准解析，无需额外钩子。
- * dev(isPackaged=false) 下 locale 读 messages.json，已随源码从 keys.json+values.json 生成。
- */
+// 海拓持有窗口和授权。每个账号使用独立的内嵌视图、存储分区和数据库服务进程。
 const path = require('node:path');
 
 const SIGNAL_ROOT = __dirname;
@@ -20,12 +10,21 @@ let runtime;
 function getRuntime() {
   if (!runtime) {
     const { app, safeStorage } = require('electron');
-    runtime = new ProfileRuntime({ directory: path.join(app.getPath('userData'), 'SignalProfiles'), safeStorage });
+    const { ProfileSqlClient } = require('./sql-client');
+    const { createSqlProcess } = require('./sql-process');
+    runtime = new ProfileRuntime({
+      directory: path.join(app.getPath('userData'), 'SignalProfiles'), safeStorage,
+      clientFactory: () => new ProfileSqlClient({ workerFactory: createSqlProcess })
+    });
   }
   return runtime;
 }
 function prepareProfile(scope, accountId) { return getRuntime().open(scope, accountId); }
-function closeProfile(profile) { return runtime ? runtime.close(profile) : Promise.resolve(); }
+function closeProfile(profile, expected) {
+  // An older asynchronous open may finish after a new generation reused this ID.
+  if (!runtime || (expected && runtime.entries.get(profile) !== expected)) return Promise.resolve();
+  return runtime.close(profile);
+}
 function closeAllProfiles() { return runtime ? runtime.closeAll() : Promise.resolve(); }
 
 let loaded = false;
