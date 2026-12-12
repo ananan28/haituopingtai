@@ -28,6 +28,22 @@ async function run() {
   assert.ok(await js("state.accounts.some(a => a.channel === 'whatsapp')"));
   await js("selectPage('appsettings')");
   assert.equal(await js("document.querySelector('#as-signal').disabled"), core);
+  for (const web of ['whatsapp','telegram']) {
+    const channel = web === 'telegram' ? 'telegram-k' : web;
+    const toggle = () => js("document.querySelector('#as-" + web + "').click()");
+    const present = () => js("state.accounts.some(a => a.channel.startsWith('" + web + "'))");
+    await toggle();
+    await until(async () => !(await present()), 'hide ' + web);
+    assert.equal(await js("catalog().some(c=>c.id.startsWith('" + web + "'))"), false);
+    assert.equal((await js("haituo.webchannels.open('local:" + channel + "-1','" + channel + "')")).ok, false);
+    await toggle();
+    await until(present, 'restore ' + web);
+  }
+  await js("document.querySelector('[data-idle=\"15\"]').click()");
+  await until(async () => (await js("haituo.appSettings.get()")).settings.idleMinutes === 15, 'save idle setting');
+  await js("document.querySelector('[data-idle=\"0\"]').click()");
+  await until(async () => (await js("haituo.appSettings.get()")).settings.idleMinutes === 0, 'keep running');
+  console.log('PASS independent web controls and idle policy');
   if (core) {
     assert.ok(!fs.existsSync(path.join(root, 'signal')));
     assert.equal(await js("catalog().some(c=>c.id==='signal')"), false);
@@ -84,6 +100,19 @@ async function run() {
     await until(() => other.getVisible(), 'other view reused');
     assert.equal(other.webContents, otherContents);
     console.log('PASS database process recovery and unaffected second account');
+    const released = await js('haituo.appSettings.release()');
+    assert.equal(released.released, 1);
+    assert.equal(released.total, 1);
+    await until(() => databases().length === 1 && contents.isDestroyed(), 'release background only');
+    assert.ok(other.getVisible() && !otherContents.isDestroyed());
+    await js("selectPage('appsettings')");
+    await until(() => js("!document.querySelector('#as-release').disabled"), 'show background count');
+    await js("document.querySelector('#as-release').click()");
+    await until(() => databases().length === 0 && otherContents.isDestroyed(), 'manual release');
+    await js("selectAccount('local:signal-1')");
+    await until(() => win.contentView.children.some(v => v.webContents?.getURL().endsWith('background.html') && v.getVisible()), 'wake released account');
+    contents = win.contentView.children.find(v => v.webContents?.getURL().endsWith('background.html')).webContents;
+    console.log('PASS active view retained, background released and reopened');
     await js("selectPage('appsettings'); document.querySelector('#as-signal').click()");
     await until(async () => (await count()) === 0 && contents.isDestroyed(), 'release view');
     assert.equal((await js("haituo.signal.open('local:signal-1')")).ok, false);

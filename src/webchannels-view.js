@@ -79,7 +79,7 @@
     const acc = active.acc;
     teardown();
     if (acc.status === 'sleep') api.sleep(acc.id);
-    else api.setVisible(acc.id, false);
+    else api.setVisible(acc.id, false, true);
   }
 
   function destroy(id) {

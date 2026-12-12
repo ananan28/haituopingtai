@@ -61,7 +61,12 @@
     const s = cached.settings || { ...DEFAULTS };
     const root = document.createElement('div');
     root.className = 'platform-page';
-    const badge = (AccessRef && AccessRef.get() && AccessRef.get().demo) ? '离线演示 · 不连接业务服务器' : '服务器身份 · 服务接入待部署';
+    const signalLabel = cached.component?.status === 'incompatible'
+      ? '组件不完整或版本不兼容，已停止加载'
+      : cached.signalState === 'absent' ? '当前版本未包含 Signal'
+      : cached.signalState === 'failed' ? '组件加载失败，请检查安装包'
+      : '关闭后释放本机 Signal 窗口和会话，保留账号数据。';
+    const badge = AccessRef?.get()?.local ? '本机工作区' : (AccessRef && AccessRef.get() && AccessRef.get().demo) ? '离线演示 · 不连接业务服务器' : '服务器身份 · 服务接入待部署';
     root.innerHTML = `
       <header class="platform-head">
         <div>
@@ -82,13 +87,30 @@
 
       <section class="platform-card">
         <h2>渠道管理</h2>
+        ${[['whatsapp', 'WhatsApp'], ['telegram', 'Telegram']].map(([id, name]) => `
+          <label class="hp-toggle">
+            <span class="hp-toggle-copy"><strong>启用 ${name}</strong><small>关闭后释放该渠道的全部会话，保留本机数据。</small></span>
+            <input id="as-${id}" data-web-channel="${id}" type="checkbox" ${s[id + 'Enabled'] !== false ? 'checked' : ''} />
+            <span class="hp-switch"></span>
+          </label>`).join('')}
         <label class="hp-toggle">
-          <span class="hp-toggle-copy"><strong>启用 Signal</strong><small id="as-signal-status">${cached.signalState === 'absent' ? '当前版本未包含 Signal' : cached.signalState === 'failed' ? '组件加载失败，请检查安装包' : '关闭后释放本机 Signal 窗口和会话，保留账号数据。'}</small></span>
+          <span class="hp-toggle-copy"><strong>启用 Signal ${esc(cached.component?.version || '')}</strong><small id="as-signal-status">${signalLabel}</small></span>
           <input id="as-signal" type="checkbox" ${cached.signalState === 'ready' ? 'checked' : ''} ${['ready','disabled'].includes(cached.signalState) ? '' : 'disabled'} />
           <span class="hp-switch"></span>
         </label>
       </section>
 
+      <section class="platform-card">
+        <h2>后台会话</h2>
+        <p class="platform-notice">切离账号后开始计时。释放会话可能中断后台收信，并丢失未发送的草稿。再次打开账号时重新加载。</p>
+        <div class="as-seg" role="group" aria-label="自动释放后台会话">
+          ${[0,5,15,30,60].map(n => `<button type="button" data-idle="${n}" class="as-seg-btn${(s.idleMinutes || 0) === n ? ' is-active' : ''}">${n ? n + ' 分钟' : '保持运行'}</button>`).join('')}
+        </div>
+        <div class="platform-links">
+          <button id="as-release" type="button" class="hp-primary" disabled>释放后台会话</button>
+          <span id="as-resources" role="status"></span>
+        </div>
+      </section>
       <section class="platform-card">
         <h2>自动更新</h2>
         <label class="hp-toggle">
@@ -140,6 +162,47 @@
       const res = await apply({ autoUpdate: e.target.checked });
       if (!res || !res.ok) e.target.checked = cached.settings.autoUpdate;
     });
+    const resources = root.querySelector('#as-resources');
+    const release = root.querySelector('#as-release');
+    async function showStats() {
+      if (!api?.resources) return;
+      try {
+        const info = await api.resources();
+        if (!Number.isInteger(info?.background)) throw Error();
+        resources.textContent = '已打开 ' + info.total + ' 个会话，后台 ' + info.background + ' 个';
+        release.disabled = !info.background;
+      } catch { resources.textContent = '会话统计不可用'; }
+    }
+    showStats();
+    const timer = setInterval(() => {
+      if (!root.isConnected) { clearInterval(timer); return; }
+      if (cached.settings.idleMinutes && !release.disabled) showStats();
+    }, 5000);
+    release.addEventListener('click', async () => {
+      release.disabled = true;
+      try {
+        const result = await api.release();
+        await showStats();
+        if (!result?.ok) resources.textContent = '部分会话未能释放，请重试';
+      } catch { resources.textContent = '释放失败，请重新打开设置'; }
+    });
+    root.querySelectorAll('[data-idle]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apply({ idleMinutes: Number(btn.dataset.idle) }, resources);
+      if (res?.ok) segment(root, 'data-idle', String(res.settings.idleMinutes));
+    }));
+    root.querySelectorAll('[data-web-channel]').forEach(box => box.addEventListener('change', async () => {
+      const web = box.dataset.webChannel;
+      box.disabled = true;
+      try {
+        const result = await apply({ [web + 'Enabled']: box.checked }, resources);
+        if (result?.ok) {
+          const detail = { web, enabled: result.settings[web + 'Enabled'] };
+          window.dispatchEvent(new CustomEvent('haituo-channel-change', { detail }));
+          await showStats();
+        }
+      } catch { resources.textContent = '设置未确认，请重新打开设置'; }
+      finally { box.checked = cached.settings[web + 'Enabled'] !== false; box.disabled = false; }
+    }));
     root.querySelector('#as-signal').addEventListener('change', async (e) => {
       const box = e.target;
       const status = root.querySelector('#as-signal-status');
@@ -148,6 +211,7 @@
         const result = await apply({ signalEnabled: box.checked }, status);
         if (result?.ok) {
           window.dispatchEvent(new CustomEvent('haituo-channel-change', { detail: result.signalState }));
+          await showStats();
           status.textContent = result.signalState === 'ready' ? '已启用，可从账号栏打开。'
             : result.signalState === 'disabled' ? '已关闭，账号数据保留。' : '加载失败，请检查组件并重启海拓。';
         }

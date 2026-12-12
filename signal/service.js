@@ -38,6 +38,8 @@ function mount({ electron, runtime, profiles, access }) {
   const handle = (name, fn) => ipcMain.handle(name, async (event, ...args) => {
     // A detached view can still have queued IPC. Never route these requests
     // to a reopened profile, even if the same account has already returned.
+    // A detached renderer has no window state. Do not query a destroyed sender.
+    if (name === 'getZoomFactor' && profiles.wasRetired?.(event.sender)) return 1;
     const cancelled = () => (name === 'sql-channel:read' || name === 'sql-channel:write')
       && profiles.wasRetired?.(event.sender);
     const closed = { ok: false, error: { name: 'AbortError', message: 'Signal session closed' } };

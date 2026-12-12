@@ -12,6 +12,7 @@ const brand = {
 
 contextBridge.exposeInMainWorld('haituo', {
   brand,
+  webChannels: bootArg('--haituo-web=').split(','),
   signalState: bootArg('--haituo-signal='),
   channel: { create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
   messages: {
@@ -75,7 +76,7 @@ contextBridge.exposeInMainWorld('haituo', {
   webchannels: {
     open: (accountId, channel) => ipcRenderer.invoke('webchannels:open', accountId, channel),
     setBounds: (accountId, rect) => ipcRenderer.invoke('webchannels:setBounds', accountId, rect),
-    setVisible: (accountId, visible) => ipcRenderer.invoke('webchannels:setVisible', accountId, visible),
+    setVisible: (accountId, visible, background = false) => ipcRenderer.invoke('webchannels:setVisible', accountId, visible, background),
     sleep: (accountId) => ipcRenderer.invoke('webchannels:sleep', accountId),
     refresh: (accountId) => ipcRenderer.invoke('webchannels:refresh', accountId),
     destroyAll: () => ipcRenderer.invoke('webchannels:destroyAll'),
@@ -89,7 +90,7 @@ contextBridge.exposeInMainWorld('haituo', {
     onGone: (fn) => { ipcRenderer.on('signal:gone', (_event, id) => fn(id)); },
     open: (accountId) => ipcRenderer.invoke('signal:open', accountId),
     setBounds: (accountId, rect) => ipcRenderer.invoke('signal:setBounds', accountId, rect),
-    setVisible: (accountId, visible) => ipcRenderer.invoke('signal:setVisible', accountId, visible),
+    setVisible: (accountId, visible, background = false) => ipcRenderer.invoke('signal:setVisible', accountId, visible, background),
     sleep: (accountId) => ipcRenderer.invoke('signal:sleep', accountId),
     refresh: (accountId) => ipcRenderer.invoke('signal:refresh', accountId),
     destroyAll: () => ipcRenderer.invoke('signal:destroyAll')
@@ -100,6 +101,8 @@ contextBridge.exposeInMainWorld('haituo', {
     close: () => ipcRenderer.invoke('window:close')
   },
   appSettings: {
+    resources: () => ipcRenderer.invoke('app-settings:resources'),
+    release: () => ipcRenderer.invoke('app-settings:release'),
     get: () => ipcRenderer.invoke('app-settings:get'),
     set: (partial) => ipcRenderer.invoke('app-settings:set', partial),
     checkUpdate: () => ipcRenderer.invoke('app-settings:checkUpdate'),

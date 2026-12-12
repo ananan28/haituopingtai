@@ -15,8 +15,10 @@ function getAccess() {
 const ACCOUNT_ID_RE = /^[^\s/\\]{1,128}$/;
 let getMainWindow = () => null;
 const openings = new Map();
+const tracked = new Map();
 const views = new Map(); // accountId -> { view }
 let enabled = () => true;
+let manager;
 let registered = false;
 let lifecycle = 0;
 const accountEpochs = new Map();
@@ -53,11 +55,14 @@ function clampBounds(rect) {
 }
 
 function destroy(accountId) {
+  tracked.get(accountId)?.();
+  tracked.delete(accountId);
+  openings.delete(accountId);
   accountEpochs.set(accountId, (accountEpochs.get(accountId) || 0) + 1);
   const identity = getAccess().current();
   const entry = views.get(accountId);
   if (!entry) {
-    if (identity) signal.closeProfile(profiles.profileForAccount(accountId, identity.scope)).catch(() => {});
+    if (identity) return signal.closeProfile(profiles.profileForAccount(accountId, identity.scope)).catch(() => {});
     return;
   }
   const win = mainWindow();
@@ -69,12 +74,14 @@ function destroy(accountId) {
   try {
     if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
   } catch { /* 关闭失败不阻断 */ }
-  if (entry.profile) signal.closeProfile(entry.profile).catch(() => {});
+  if (entry.profile) return signal.closeProfile(entry.profile).catch(() => {});
 }
 
 function destroyAll() {
   lifecycle++;
   for (const id of Array.from(views.keys())) destroy(id);
+  for (const untrack of tracked.values()) untrack();
+  tracked.clear();
   openings.clear();
   return signal.closeAllProfiles().catch(() => { console.warn('Signal profile cleanup failed'); });
 }
@@ -137,6 +144,7 @@ async function createView(accountId) {
 }
 
 function init(options = {}) {
+  if (options.manager) manager = options.manager;
   if (typeof options.enabled === 'function') enabled = options.enabled;
   if (typeof options.getMainWindow === 'function') getMainWindow = options.getMainWindow;
 
@@ -150,11 +158,23 @@ function init(options = {}) {
 
   ipcMain.handle('signal:open', async (event, accountId) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
+    manager?.background('signal', accountId, false);
     if (openings.has(accountId)) return openings.get(accountId);
+    if (manager && !tracked.has(accountId)) {
+      tracked.set(accountId, manager.track('signal', accountId, () => destroy(accountId)));
+    }
     const operation = createView(accountId).catch(() => ({ ok: false, error: 'Signal 初始化失败，请检查系统密钥与数据库运行依赖' }));
     openings.set(accountId, operation);
     try { return await operation; }
-    finally { if (openings.get(accountId) === operation) openings.delete(accountId); }
+    finally {
+      if (openings.get(accountId) === operation) {
+        openings.delete(accountId);
+        if (!views.has(accountId)) {
+          tracked.get(accountId)?.();
+          tracked.delete(accountId);
+        }
+      }
+    }
   });
   ipcMain.handle('signal:setBounds', (event, accountId, rect) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
@@ -164,8 +184,9 @@ function init(options = {}) {
     if (bounds) entry.view.setBounds(bounds);
     return { ok: true };
   });
-  ipcMain.handle('signal:setVisible', (event, accountId, visible) => {
+  ipcMain.handle('signal:setVisible', (event, accountId, visible, background) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
+    if (visible || background) manager?.background('signal', accountId, !visible);
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
     if (visible) {

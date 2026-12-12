@@ -7,6 +7,7 @@
   const api = window.haituo && window.haituo.signal;
   let ready = window.haituo?.signalState === 'ready';
   window.addEventListener('haituo-channel-change', event => {
+    if (event.detail?.web) return;
     ready = event.detail === 'ready';
     if (!ready) teardown();
   });
@@ -74,7 +75,7 @@
     const acc = active.acc;
     teardown();
     if (acc.status === 'sleep') api.sleep(acc.id);
-    else api.setVisible(acc.id, false);
+    else api.setVisible(acc.id, false, true);
   }
 
   function destroy(id) {

@@ -57,6 +57,8 @@ test('Signal host service verifies profile ownership and never routes an unknown
   const late = handlers.get('sql-channel:read')(event, 'getItemById', data);
   profiles.unbindWebContents(sender);
   release(v8.serialize('never return a stale result'));
+  sender.getZoomFactor = () => { throw Error('must not access retired view'); };
+  assert.equal(await handlers.get('getZoomFactor')(event), 1);
   const cancelled = await late;
   assert.equal(cancelled.ok, false);
   assert.equal(cancelled.error.name, 'AbortError');

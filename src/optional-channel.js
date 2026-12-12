@@ -1,7 +1,7 @@
 'use strict';
 
 // Only the main process supplies the loader. No module paths from IPC.
-function optionalChannel({ installed, load, getMainWindow }) {
+function optionalChannel({ installed, load, getMainWindow, manager }) {
   let adapter;
   let state = installed ? 'disabled' : 'absent';
   const enabled = () => state === 'ready';
@@ -23,7 +23,7 @@ function optionalChannel({ installed, load, getMainWindow }) {
         if (!adapter) {
           adapter = load();
           // Current adapters register IPC synchronously, before the first window loads.
-          adapter.init({ getMainWindow, enabled });
+          adapter.init({ getMainWindow, enabled, manager });
         }
         state = 'ready';
       } catch {

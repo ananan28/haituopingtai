@@ -12,6 +12,9 @@ const access = require('./runtime-access');
 const DEFAULTS = Object.freeze({
   theme: 'dark',            // 'dark' | 'light' | 'system'
   signalEnabled: true,
+  telegramEnabled: true,
+  whatsappEnabled: true,
+  idleMinutes: 0,
   autoUpdate: true,         // 自动检查/下载更新（发布前自测通过才推包）
   openAtLogin: false,       // 开机自启动
   closeBehavior: 'quit'     // 'tray' | 'quit'
@@ -39,6 +42,10 @@ function sanitize(raw) {
   const out = { ...DEFAULTS };
   if (!raw || typeof raw !== 'object') return out;
   if (THEMES.includes(raw.theme)) out.theme = raw.theme;
+  for (const key of ['whatsappEnabled','telegramEnabled']) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  }
+  if ([0, 5, 15, 30, 60].includes(raw.idleMinutes)) out.idleMinutes = raw.idleMinutes;
   if (typeof raw.signalEnabled === 'boolean') out.signalEnabled = raw.signalEnabled;
   if (typeof raw.autoUpdate === 'boolean') out.autoUpdate = raw.autoUpdate;
   if (typeof raw.openAtLogin === 'boolean') out.openAtLogin = raw.openAtLogin;
@@ -181,8 +188,11 @@ function registerIpc() {
       try { return await fn(...args); } catch { return { ok: false, error: '服务暂不可用' }; }
     });
 
+  handle('app-settings:resources', () => mainWinRef?.manager?.stats());
+  handle('app-settings:release', () => mainWinRef?.manager?.releaseIdle());
   handle('app-settings:get', () => ({
     ok: true,
+    component: mainWinRef?.component,
     signalState: mainWinRef?.signalChannel?.status(),
     settings: { ...settings },
     effectiveTheme: effectiveTheme(),
@@ -201,6 +211,7 @@ function registerIpc() {
       settings = previous;
       return { ok: false, error: '设置保存失败' };
     }
+    mainWinRef?.manager?.configure(next);
     if (previous.signalEnabled !== next.signalEnabled) {
       mainWinRef?.signalChannel?.setEnabled(next.signalEnabled);
       await mainWinRef?.signalChannel?.drained();
@@ -209,7 +220,7 @@ function registerIpc() {
     applyOpenAtLogin();
     syncTray();
     if (autoUpdater) autoUpdater.autoDownload = settings.autoUpdate;
-    return { ok: saved, signalState: mainWinRef?.signalChannel?.status(), settings: { ...settings }, effectiveTheme: effectiveTheme() };
+    return { ok: saved, component: mainWinRef?.component, signalState: mainWinRef?.signalChannel?.status(), settings: { ...settings }, effectiveTheme: effectiveTheme() };
   });
 
   handle('app-settings:checkUpdate', () => checkForUpdates());
@@ -222,6 +233,7 @@ function init(options) {
   mainWinRef = options;
   brand = options.brand || brand;
   load();
+  options.manager?.configure(settings);
   options.signalChannel?.setEnabled(settings.signalEnabled);
   applyTheme();
   applyOpenAtLogin();

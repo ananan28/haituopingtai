@@ -590,7 +590,7 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
   } });
   equal(exposed.length, 1); equal(exposed[0][0], 'haituo'); const bridge = exposed[0][1];
   const keys = Object.keys(bridge);
-  const allowedGroups = ['brand', 'system', 'auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls', 'channel', 'realtimeConfig', 'appSettings', 'webchannels', 'signal', 'messages'];
+  const allowedGroups = ['signalState', 'webChannels', 'brand', 'system', 'auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls', 'channel', 'realtimeConfig', 'appSettings', 'webchannels', 'signal', 'messages'];
   check(keys.every((k) => allowedGroups.includes(k)), 'Unexpected bridge group: ' + JSON.stringify(keys));
   for (const g of ['auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls']) check(keys.includes(g), 'Missing bridge group ' + g);
   const routes = {
@@ -606,6 +606,11 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
   for (const [key, channel] of Object.entries(routes)) {
     const [group, method] = key.split('.'); await bridge[group][method]('arg1', 'arg2');
     equal(invoked.at(-1)[0], channel); check(f.handlers.has(channel));
+  }
+  check(typeof bridge.signalState === 'string' && Array.isArray(bridge.webChannels));
+  for (const action of ['resources', 'release']) {
+    await bridge.appSettings[action]('ignored');
+    equal(invoked.at(-1), ['app-settings:' + action]);
   }
   // Signal 渠道处理器由 signal/channel.js 注册（非 ipc.js），仅校验桥接通道名。
   for (const [key, channel] of Object.entries({ 'signal.open': 'signal:open', 'signal.setBounds': 'signal:setBounds', 'signal.setVisible': 'signal:setVisible', 'signal.sleep': 'signal:sleep' })) {
@@ -926,6 +931,9 @@ test('main wiring: binds actual main contents before loading and forwards SIGNED
     './runtime-access': rt.access, './ipc': { registerIpc() {} }, './screenshot': { init() {} },
     './app-settings': { windowBackground: () => '#16181d', shouldMinimizeToTray: () => false, init: () => {} },
     './src/webchannels': { init: () => {} },
+    './src/optional-channel': require('./src/optional-channel'),
+    './src/channel-manager': require('./src/channel-manager'),
+    './src/signal-component': { inspectSignal: () => ({ status: 'absent' }) },
     './signal/channel': { init: () => {} },
     './messages-ipc': { init: () => {} },
     './src/translation-store': {init:()=>{},flush:()=>{}},
@@ -1326,6 +1334,9 @@ test('encryption: main passes the exact safeStorage dependency to auth only afte
     './auth': { init: (...args) => initCalls.push(args) }, './runtime-access': {}, './screenshot': {},
     './app-settings': { windowBackground: () => '#16181d', shouldMinimizeToTray: () => false, init: () => {} },
     './src/webchannels': { init: () => {} },
+    './src/optional-channel': require('./src/optional-channel'),
+    './src/channel-manager': require('./src/channel-manager'),
+    './src/signal-component': { inspectSignal: () => ({ status: 'absent' }) },
     './signal/channel': { init: () => {} },
     './messages-ipc': { init: () => {} },
     './src/translation-store': {init:()=>{},flush:()=>{}},

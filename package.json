@@ -32,7 +32,7 @@
     "predist:mac": "npm run prepare:signal && node scripts/prepare-signal-macos.js",
     "start:core": "electron . --without-signal",
     "dist:core": "electron-builder --config scripts/core-build.cjs --publish never",
-    "test:host": "node --test tests/optional-channel.test.js tests/channel-isolation.test.js",
+    "test:host": "node --test tests/optional-channel.test.js tests/channel-isolation.test.js tests/channel-manager.test.js",
     "test:host:electron": "electron tests/host-electron.js"
   },
   "devDependencies": {

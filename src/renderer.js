@@ -4,7 +4,12 @@ const FEATURES = window.HAITUO_FEATURES || [];
 const PAGE_TABS = window.HAITUO_PAGE_TABS || [];
 const TITLE_TOOLS = window.HAITUO_TITLE_TOOLS || [];
 let signalReady = window.haituo?.signalState === 'ready';
-const availableChannel = id => id !== 'signal' || signalReady;
+const webEnabled = new Set(window.haituo?.webChannels || ['whatsapp', 'telegram']);
+function availableChannel(id) {
+  if (id === 'signal') return signalReady;
+  const group = String(id).split('-')[0];
+  return !['whatsapp','telegram'].includes(group) || webEnabled.has(group);
+}
 const catalog = () => (window.HAITUO_CHANNEL_CATALOG || []).filter(c => availableChannel(c.id));
 const BRAND = (window.haituo && window.haituo.brand) || { name: '海拓商业版', version: '0.1.0' };
 const ROLE_LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
@@ -2289,7 +2294,11 @@ function workspaceAccounts() {
   });
 }
 window.addEventListener('haituo-channel-change', (event) => {
-  signalReady = event.detail === 'ready';
+  if (event.detail?.web) {
+    const { web, enabled } = event.detail;
+    if (enabled) webEnabled.add(web);
+    else webEnabled.delete(web);
+  } else signalReady = event.detail === 'ready';
   const old = new Map(state.accounts.map(a => [a.id, a]));
   state.accounts = workspaceAccounts().map(a => old.get(a.id) || a);
   if (!activeAccount()) {

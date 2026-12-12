@@ -52,6 +52,7 @@ function siteAllowed(channel, hostname) {
 let getMainWindow = () => null;
 const views = new Map(); // accountId -> { view, channel, url }
 const senders = new Map(); // webContents.id -> verified port binding
+let manager;
 let registered = false;
 
 function mainWindow() {
@@ -98,6 +99,7 @@ function destroy(accountId) {
   try {
     if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
   } catch { /* 关闭失败不阻断 */ }
+  entry.untrack?.();
   views.delete(accountId);
   senders.delete(entry.senderId);
 }
@@ -107,7 +109,10 @@ function destroyAll() {
 }
 
 function createView(accountId, channel) {
-  const accounts=getAccess().current()?.accounts;
+  if (manager && !manager.allows(channel)) return { ok: false, error: '渠道已关闭' };
+  const identity = getAccess().current();
+  if (identity?.local && accountId !== 'local:' + channel + '-1') return { ok:false, error:'本机账号渠道不匹配' };
+  const accounts=identity?.accounts;
   if(accounts && !accounts.some(a=>a.id===accountId && a.channel===channel)) return {ok:false,error:'账号渠道不匹配'};
   const url = channelUrl(channel);
   if (!url) return { ok: false, error: '不支持的渠道' };
@@ -117,6 +122,7 @@ function createView(accountId, channel) {
   const existing = views.get(accountId);
   if (existing && !existing.view.webContents.isDestroyed()) {
     if (existing.channel !== channel) return { ok: false, error: '账号渠道不匹配' };
+    manager?.background(channel, accountId, false);
     return { ok: true, url, created: false };
   }
 
@@ -149,6 +155,9 @@ function createView(accountId, channel) {
   view.setVisible(false);
   win.contentView.addChildView(view);
   const entry={view,channel,url,accountId,scope:getAccess().current().scope};
+  entry.untrack = manager?.track(channel, accountId, () => {
+    if (views.get(accountId) === entry) destroy(accountId);
+  });
   entry.senderId = wc.id;
   views.set(accountId,entry);senders.set(entry.senderId,entry);
   wc.on('destroyed',()=>senders.delete(entry.senderId));
@@ -163,6 +172,7 @@ function createView(accountId, channel) {
 }
 
 function init(options = {}) {
+  if (options.manager) manager = options.manager;
   if (typeof options.getMainWindow === 'function') getMainWindow = options.getMainWindow;
 
   if (!registered) {
@@ -191,10 +201,11 @@ function init(options = {}) {
     if (bounds) entry.view.setBounds(bounds);
     return { ok: true };
   });
-  ipcMain.handle('webchannels:setVisible', (event, accountId, visible) => {
+  ipcMain.handle('webchannels:setVisible', (event, accountId, visible, background) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
+    if (visible || background) manager?.background(entry.channel, accountId, !visible);
     entry.view.setVisible(Boolean(visible));
     return { ok: true };
   });

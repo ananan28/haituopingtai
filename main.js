@@ -8,10 +8,12 @@ const access = require('./runtime-access');
 const appSettings = require('./app-settings');
 const webchannels = require('./src/webchannels');
 const { optionalChannel } = require('./src/optional-channel');
+const manager = require('./src/channel-manager').channelManager();
+const component = process.argv.includes('--without-signal') ? { status: 'absent' }
+  : require('./src/signal-component').inspectSignal(path.join(__dirname, 'signal'));
 const signalChannel = optionalChannel({
-  installed: !process.argv.includes('--without-signal') &&
-    ['channel.js', 'background.html', 'preload.js'].every(file =>
-      require('node:fs').existsSync(path.join(__dirname, 'signal', file))),
+  manager,
+  installed: component.status === 'compatible',
   load: () => require('./signal/channel'),
   getMainWindow: () => mainWin
 });
@@ -40,6 +42,7 @@ function createWindow() {
       nodeIntegration: false,
       additionalArguments: [
         '--haituo-brand=' + encodeURIComponent(BRAND_NAME),
+        '--haituo-web=' + ['whatsapp','telegram'].filter(manager.allows).join(','),
         '--haituo-signal=' + signalChannel.status(),
         '--haituo-version=' + encodeURIComponent(BRAND_VERSION)
       ]
@@ -70,9 +73,9 @@ function createWindow() {
 
 app.whenReady().then(() => {
   translationStore.init(app);
-  appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME, signalChannel });
+  appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME, signalChannel, manager, component });
   auth.init(path.join(app.getPath('userData'), 'session.json'), safeStorage);
-  registerIpc({ signalEnabled: signalChannel.enabled });
+  registerIpc({ signalEnabled: signalChannel.enabled, manager });
   messages.init({ app, ipcMain: require('electron').ipcMain, access });
   console.log('[' + BRAND_NAME + '] Supabase 已配置:', auth.isConfigured(), '| 会话文件:', path.join(app.getPath('userData'), 'session.json'));
 
@@ -85,7 +88,7 @@ app.whenReady().then(() => {
 
   createWindow();
   screenshot.init({ getMainWindow: () => mainWin });
-  webchannels.init({ getMainWindow: () => mainWin });
+  webchannels.init({ manager, getMainWindow: () => mainWin });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
