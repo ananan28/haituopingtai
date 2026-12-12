@@ -10,7 +10,7 @@ const execute = promisify(execFile);
 // Kept separate from platform-page IPC: WhatsApp uses its bound view/main frame.
 function registerWhatsAppTranslations(options){return require('./src/wa-ipc').register(options);}
 
-function registerIpc() {
+function registerIpc({ signalEnabled = () => false } = {}) {
   const handle = (channel, fn) =>
     ipcMain.handle(channel, async (event, ...args) => {
       if (!access.trusted(event)) return { ok: false, error: '不受信任的调用来源' };
@@ -54,6 +54,7 @@ function registerIpc() {
   }));
   handle('audit:list', protectedCall('audit:read', () => distribution.listAudit()));
   handle('channel:create', protectedCall('catalog', async (channel,name,guard) => {
+    if (channel === 'signal' && !signalEnabled()) return { ok:false, error:'Signal 渠道未启用' };
     if(!['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(channel)
       || typeof name!=='string' || !name.trim() || name.length>100) return {ok:false,error:'端口参数无效'};
     const client=auth.getClient();

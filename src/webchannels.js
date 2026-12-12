@@ -99,7 +99,7 @@ function destroy(accountId) {
     if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
   } catch { /* 关闭失败不阻断 */ }
   views.delete(accountId);
-  senders.delete(entry.view.webContents.id);
+  senders.delete(entry.senderId);
 }
 
 function destroyAll() {
@@ -149,8 +149,9 @@ function createView(accountId, channel) {
   view.setVisible(false);
   win.contentView.addChildView(view);
   const entry={view,channel,url,accountId,scope:getAccess().current().scope};
-  views.set(accountId,entry);senders.set(wc.id,entry);
-  wc.on('destroyed',()=>senders.delete(wc.id));
+  entry.senderId = wc.id;
+  views.set(accountId,entry);senders.set(entry.senderId,entry);
+  wc.on('destroyed',()=>senders.delete(entry.senderId));
   wc.on('did-start-navigation',()=>{if(channel.startsWith('whatsapp'))translations.flush();});
   (async()=>{
     if(channel.startsWith('whatsapp'))await waHooks.install(wc);

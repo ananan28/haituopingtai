@@ -67,7 +67,7 @@
         <div>
           <span class="platform-eyebrow">HAITUO WORKSPACE</span>
           <h1>应用设置</h1>
-          <p>主题、自动更新、开机自启动与关闭行为；保存在本机，跟随当前安装。</p>
+          <p>在本机管理主题、渠道、自动更新和启动行为。</p>
         </div>
         <span class="demo-badge">${esc(badge)}</span>
       </header>
@@ -78,6 +78,15 @@
           ${['dark', 'light', 'system'].map((v) => `<button class="as-seg-btn${s.theme === v ? ' is-active' : ''}" type="button" data-as-theme="${v}">${THEME_LABELS[v]}</button>`).join('')}
         </div>
         <p class="platform-notice">跟随系统时以操作系统深浅色为准；浅色为首轮覆盖，个别细节待完善。</p>
+      </section>
+
+      <section class="platform-card">
+        <h2>渠道管理</h2>
+        <label class="hp-toggle">
+          <span class="hp-toggle-copy"><strong>启用 Signal</strong><small id="as-signal-status">${cached.signalState === 'absent' ? '当前版本未包含 Signal' : cached.signalState === 'failed' ? '组件加载失败，请检查安装包' : '关闭后释放本机 Signal 窗口和会话，保留账号数据。'}</small></span>
+          <input id="as-signal" type="checkbox" ${cached.signalState === 'ready' ? 'checked' : ''} ${['ready','disabled'].includes(cached.signalState) ? '' : 'disabled'} />
+          <span class="hp-switch"></span>
+        </label>
       </section>
 
       <section class="platform-card">
@@ -130,6 +139,23 @@
     root.querySelector('#as-autoupdate').addEventListener('change', async (e) => {
       const res = await apply({ autoUpdate: e.target.checked });
       if (!res || !res.ok) e.target.checked = cached.settings.autoUpdate;
+    });
+    root.querySelector('#as-signal').addEventListener('change', async (e) => {
+      const box = e.target;
+      const status = root.querySelector('#as-signal-status');
+      box.disabled = true;
+      try {
+        const result = await apply({ signalEnabled: box.checked }, status);
+        if (result?.ok) {
+          window.dispatchEvent(new CustomEvent('haituo-channel-change', { detail: result.signalState }));
+          status.textContent = result.signalState === 'ready' ? '已启用，可从账号栏打开。'
+            : result.signalState === 'disabled' ? '已关闭，账号数据保留。' : '加载失败，请检查组件并重启海拓。';
+        }
+      } catch { status.textContent = '设置未确认，请重新打开设置。'; }
+      finally {
+        box.checked = cached.signalState === 'ready';
+        box.disabled = !['ready','disabled'].includes(cached.signalState);
+      }
     });
     root.querySelector('#as-autostart').addEventListener('change', async (e) => {
       const res = await apply({ openAtLogin: e.target.checked });

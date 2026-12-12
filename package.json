@@ -29,7 +29,11 @@
     "test:whatsapp:store": "node --test tests/translation-store.test.js tests/wa-ipc.test.js tests/wa-preload.test.js tests/wa-dom-hook.test.js",
     "test:whatsapp:frames": "electron tests/wa-before-paint-electron.js",
     "dist:mac": "electron-builder --mac dmg --arm64 --publish never",
-    "predist:mac": "npm run prepare:signal && node scripts/prepare-signal-macos.js"
+    "predist:mac": "npm run prepare:signal && node scripts/prepare-signal-macos.js",
+    "start:core": "electron . --without-signal",
+    "dist:core": "electron-builder --config scripts/core-build.cjs --publish never",
+    "test:host": "node --test tests/optional-channel.test.js tests/channel-isolation.test.js",
+    "test:host:electron": "electron tests/host-electron.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.16",

@@ -3,7 +3,9 @@
 const FEATURES = window.HAITUO_FEATURES || [];
 const PAGE_TABS = window.HAITUO_PAGE_TABS || [];
 const TITLE_TOOLS = window.HAITUO_TITLE_TOOLS || [];
-const CATALOG = window.HAITUO_CHANNEL_CATALOG || [];
+let signalReady = window.haituo?.signalState === 'ready';
+const availableChannel = id => id !== 'signal' || signalReady;
+const catalog = () => (window.HAITUO_CHANNEL_CATALOG || []).filter(c => availableChannel(c.id));
 const BRAND = (window.haituo && window.haituo.brand) || { name: '海拓商业版', version: '0.1.0' };
 const ROLE_LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 const Access = window.HaituoAccess;
@@ -44,7 +46,7 @@ function escapeHtml(s) {
 
 function channelMeta(id) {
   if (CHANNEL_ALIASES[id]) return CHANNEL_ALIASES[id];
-  const found = CATALOG.find((c) => c.id === id);
+  const found = catalog().find((c) => c.id === id);
   if (found) return { name: found.name, icon: found.icon };
   return { name: id, icon: String(id || '?').slice(0, 2).toUpperCase() };
 }
@@ -414,16 +416,7 @@ function enterWorkspace() {
   panelCache.clear();
   fxPanelBody.replaceChildren();
   if (window.HaituoStudio) window.HaituoStudio.resetSession();
-  const identity=Access.get();
-  const sourceAccounts=identity?.local ? window.HAITUO_LOCAL_ACCOUNTS : identity?.demo ? window.HAITUO_ACCOUNTS
-    : (identity?.accounts || []).map(a=>({...a,account:'平台端口',status:'online',unread:0,demo:false,loggedIn:false}));
-  state.accounts = (sourceAccounts || []).filter((a) => Access.account(a.id)).map((a) => {
-    const saved = Platform.read('account', {}, a.id);
-    return { ...a, name: typeof saved.name === 'string' ? saved.name.slice(0, 24) : a.name,
-      avatar: typeof saved.avatar === 'string' ? saved.avatar.slice(0, 4) : a.avatar,
-      draft: String(Platform.read('draft', '', a.id)).slice(0, 10000),
-      ui: { font: ['sm', 'md', 'lg'].includes(saved.font) ? saved.font : 'md', density: [1, 2, 3, 4, 5].includes(saved.density) ? saved.density : 3 } };
-  });
+  state.accounts = workspaceAccounts();
   state.mode = readStorage(STORAGE.mode, 'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
   try { state.hiddenFx = JSON.parse(readStorage(STORAGE.hidden, '[]')).filter((id) => FEATURES.some((f) => f.id === id)); } catch { state.hiddenFx = []; }
   state.activeId = state.accounts[0] ? state.accounts[0].id : null;
@@ -1789,7 +1782,7 @@ function catalogCardHtml(channel) {
 
 function renderCatalog(keyword) {
   const q = String(keyword || '').trim().toLowerCase();
-  const list = CATALOG.filter((c) => !q || (c.name + ' ' + c.tag + ' ' + c.id).toLowerCase().includes(q));
+  const list = catalog().filter((c) => !q || (c.name + ' ' + c.tag + ' ' + c.id).toLowerCase().includes(q));
   catalogGrid.innerHTML = list.map(catalogCardHtml).join('') || '<p class="catalog-empty">没有匹配的渠道</p>';
   catalogCount.textContent = list.length + ' 个服务';
 }
@@ -1804,8 +1797,8 @@ function openCatalog() {
 }
 
 function openConfig(channel) {
-  if (!requirePermission('catalog') || !CATALOG.some((c) => c.id === channel.id)) return;
-  channel = CATALOG.find((c) => c.id === channel.id);
+  if (!requirePermission('catalog') || !catalog().some((c) => c.id === channel.id)) return;
+  channel = catalog().find((c) => c.id === channel.id);
   if (channel.id === 'skype') { showGlobalToast('消费者版 Skype 已停运，不创建渠道草稿'); return; }
   state.pendingChannel = channel;
   const custom = Boolean(channel.custom || channel.url);
@@ -2063,7 +2056,7 @@ catalogSearch.addEventListener('input', () => renderCatalog(catalogSearch.value)
 catalogGrid.addEventListener('click', (e) => {
   const card = e.target.closest('[data-channel-id]');
   if (!card) return;
-  const channel = CATALOG.find((c) => c.id === card.dataset.channelId);
+  const channel = catalog().find((c) => c.id === card.dataset.channelId);
   if (channel) openConfig(channel);
 });
 
@@ -2282,3 +2275,28 @@ async function boot() {
 }
 
 boot();
+
+function workspaceAccounts() {
+  const identity=Access.get();
+  const sourceAccounts=identity?.local ? window.HAITUO_LOCAL_ACCOUNTS : identity?.demo ? window.HAITUO_ACCOUNTS
+    : (identity?.accounts || []).map(a=>({...a,account:'平台端口',status:'online',unread:0,demo:false,loggedIn:false}));
+  return (sourceAccounts || []).filter((a) => availableChannel(a.channel) && Access.account(a.id)).map((a) => {
+    const saved = Platform.read('account', {}, a.id);
+    return { ...a, name: typeof saved.name === 'string' ? saved.name.slice(0, 24) : a.name,
+      avatar: typeof saved.avatar === 'string' ? saved.avatar.slice(0, 4) : a.avatar,
+      draft: String(Platform.read('draft', '', a.id)).slice(0, 10000),
+      ui: { font: ['sm', 'md', 'lg'].includes(saved.font) ? saved.font : 'md', density: [1, 2, 3, 4, 5].includes(saved.density) ? saved.density : 3 } };
+  });
+}
+window.addEventListener('haituo-channel-change', (event) => {
+  signalReady = event.detail === 'ready';
+  const old = new Map(state.accounts.map(a => [a.id, a]));
+  state.accounts = workspaceAccounts().map(a => old.get(a.id) || a);
+  if (!activeAccount()) {
+    state.activeId = state.accounts[0]?.id || null;
+    if (state.view === 'account') { state.view = 'home'; renderContent(); }
+  }
+  renderAccounts();
+  renderPageTabs();
+  if (!channelCatalog.hidden) renderCatalog(catalogSearch.value);
+});

@@ -12,6 +12,7 @@ const brand = {
 
 contextBridge.exposeInMainWorld('haituo', {
   brand,
+  signalState: bootArg('--haituo-signal='),
   channel: { create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
   messages: {
     list: (value) => ipcRenderer.invoke('messages:list', value),
@@ -85,6 +86,7 @@ contextBridge.exposeInMainWorld('haituo', {
     }
   },
   signal: {
+    onGone: (fn) => { ipcRenderer.on('signal:gone', (_event, id) => fn(id)); },
     open: (accountId) => ipcRenderer.invoke('signal:open', accountId),
     setBounds: (accountId, rect) => ipcRenderer.invoke('signal:setBounds', accountId, rect),
     setVisible: (accountId, visible) => ipcRenderer.invoke('signal:setVisible', accountId, visible),

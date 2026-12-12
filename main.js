@@ -7,7 +7,14 @@ const screenshot = require('./screenshot');
 const access = require('./runtime-access');
 const appSettings = require('./app-settings');
 const webchannels = require('./src/webchannels');
-const signalChannel = require('./signal/channel');
+const { optionalChannel } = require('./src/optional-channel');
+const signalChannel = optionalChannel({
+  installed: !process.argv.includes('--without-signal') &&
+    ['channel.js', 'background.html', 'preload.js'].every(file =>
+      require('node:fs').existsSync(path.join(__dirname, 'signal', file))),
+  load: () => require('./signal/channel'),
+  getMainWindow: () => mainWin
+});
 const messages = require('./messages-ipc');
 const translationStore = require('./src/translation-store');
 
@@ -33,6 +40,7 @@ function createWindow() {
       nodeIntegration: false,
       additionalArguments: [
         '--haituo-brand=' + encodeURIComponent(BRAND_NAME),
+        '--haituo-signal=' + signalChannel.status(),
         '--haituo-version=' + encodeURIComponent(BRAND_VERSION)
       ]
     }
@@ -43,7 +51,16 @@ function createWindow() {
   win.on('close', (event) => {
     if (appSettings.shouldMinimizeToTray()) { event.preventDefault(); win.hide(); }
   });
-  win.on('closed', () => { if (mainWin === win) { mainWin = null; access.bindWindow(null); } });
+  win.on('closed', () => {
+    if (mainWin !== win) return;
+    mainWin = null;
+    access.bindWindow(null);
+    signalChannel.close();
+    webchannels.destroyAll();
+  });
+  win.webContents.on('render-process-gone', () => {
+    if (mainWin === win) { signalChannel.close(); webchannels.destroyAll(); }
+  });
   access.bindWindow(win.webContents);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -53,9 +70,9 @@ function createWindow() {
 
 app.whenReady().then(() => {
   translationStore.init(app);
-  appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME });
+  appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME, signalChannel });
   auth.init(path.join(app.getPath('userData'), 'session.json'), safeStorage);
-  registerIpc();
+  registerIpc({ signalEnabled: signalChannel.enabled });
   messages.init({ app, ipcMain: require('electron').ipcMain, access });
   console.log('[' + BRAND_NAME + '] Supabase 已配置:', auth.isConfigured(), '| 会话文件:', path.join(app.getPath('userData'), 'session.json'));
 
@@ -69,7 +86,6 @@ app.whenReady().then(() => {
   createWindow();
   screenshot.init({ getMainWindow: () => mainWin });
   webchannels.init({ getMainWindow: () => mainWin });
-  signalChannel.init({ getMainWindow: () => mainWin });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -80,4 +96,17 @@ app.on('window-all-closed', () => {
   if (process.platform === 'darwin') return;
   if (!appSettings.shouldMinimizeToTray()) app.quit();
 });
-app.on('before-quit',()=>translationStore.flush());
+let quitting = false;
+let drained = false;
+app.on('before-quit', event => {
+  translationStore.flush();
+  if (drained) return;
+  event.preventDefault();
+  if (quitting) return;
+  quitting = true;
+  signalChannel.setEnabled(false);
+  signalChannel.drained().finally(() => {
+    drained = true;
+    app.quit();
+  });
+});

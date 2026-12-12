@@ -5,6 +5,11 @@
   // 非演示 Signal 账号点开时，用主进程 WebContentsView 承载本地 background.html
   // 渲染器（源码级融合，同进程）；演示账号仍走本地 mock，不挂载真实后端。
   const api = window.haituo && window.haituo.signal;
+  let ready = window.haituo?.signalState === 'ready';
+  window.addEventListener('haituo-channel-change', event => {
+    ready = event.detail === 'ready';
+    if (!ready) teardown();
+  });
   const Icons = window.HaituoChannelIcons;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -21,8 +26,17 @@
 
   let active = null; // { acc, host, ro, onWinResize, statusEl, loadingEl, opened, failed }
 
+  api?.onGone?.((id) => {
+    if (active?.acc.id !== id) return;
+    active.failed = true;
+    active.opened = false;
+    active.loadingEl.classList.remove('is-hidden');
+    active.loadingEl.querySelector('.webch-loading-text').textContent = 'Signal 会话已中断，请点击刷新重新打开';
+    active.statusEl.textContent = '会话中断';
+  });
+
   function supports(acc) {
-    return Boolean(api && acc && typeof acc.channel === 'string' && acc.channel.startsWith('signal'));
+    return Boolean(ready && api && acc && typeof acc.channel === 'string' && acc.channel.startsWith('signal'));
   }
 
   function anyOverlayOpen() {
@@ -43,7 +57,7 @@
     if (!active || !api) return;
     if (!active.host.isConnected) return;
     const r = active.host.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return;
+    if (r.width < 2 || r.height < 2) { api.setVisible(active.acc.id, false); return; }
     api.setBounds(active.acc.id, { x: r.left, y: r.top, width: r.width, height: r.height });
     syncVisibility();
   }
@@ -64,13 +78,13 @@
   }
 
   function destroy(id) {
-    if (api) api.sleep(id);
+    if (ready && api) api.sleep(id).catch(() => {});
     if (active && active.acc.id === id) teardown();
   }
 
   function destroyAll() {
     teardown();
-    if (api) api.destroyAll();
+    if (ready && api) api.destroyAll().catch(() => {});
   }
 
   function build(acc, isValid, actions) {
@@ -88,7 +102,7 @@
           </div>
         </div>
         <div class="em-actions">
-          <span class="em-embed-note webch-note">源码级内嵌 · 同进程</span>
+          <span class="em-embed-note webch-note">海拓内嵌窗口</span>
           <button class="bar-icon" type="button" data-sig="refresh" title="刷新">${SVG.refresh}</button>
           <button class="bar-icon" type="button" data-sig="sleep" title="休眠并释放内存">${SVG.sleep}</button>
           <button class="bar-icon" type="button" data-sig="more" title="账号菜单">${SVG.more}</button>
@@ -99,7 +113,7 @@
       </div>
       <footer class="webch-bar">
         <span class="webch-bar-status" data-sig-status>初始化…</span>
-        <span class="webch-bar-hint">Signal 会话与后端同进程承载</span>
+        <span class="webch-bar-hint">切换渠道无需离开海拓</span>
       </footer>`;
 
     const host = root.querySelector('.webch-host');
@@ -137,11 +151,12 @@
 
     root.querySelector('[data-sig="refresh"]').addEventListener('click', () => {
       if (!isValid()) return;
+      const reopen = active?.failed;
       if (active) { active.failed = false; active.opened = true; }
       loadingEl.classList.remove('is-hidden');
       loadingText.textContent = '正在刷新…';
       statusEl.textContent = '刷新中…';
-      api.refresh(acc.id).then((res) => {
+      (reopen ? api.open(acc.id) : api.refresh(acc.id)).then((res) => {
         if (!active || active.acc !== acc || !root.isConnected) return;
         if (res && res.ok) { loadingEl.classList.add('is-hidden'); statusEl.textContent = 'Signal 会话已启动'; syncBounds(); }
         else { active.failed = true; loadingText.textContent = '刷新失败'; statusEl.textContent = (res && res.error) || '刷新失败'; syncVisibility(); }

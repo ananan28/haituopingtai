@@ -27,6 +27,7 @@ const ACCOUNT_ID_RE = /^[^\s/\\]{1,128}$/;
 let getMainWindow = () => null;
 const openings = new Map();
 const views = new Map(); // accountId -> { view }
+let enabled = () => true;
 let registered = false;
 let lifecycle = 0;
 const accountEpochs = new Map();
@@ -42,11 +43,14 @@ function trustedOnly(event) {
 }
 
 function signalAllowed(event, accountId) {
-  if (!trustedOnly(event)) return false;
+  if (!enabled() || !trustedOnly(event)) return false;
   const acc = getAccess();
   if (!acc.can('account')) return false;
   if (typeof accountId !== 'string' || !ACCOUNT_ID_RE.test(accountId)) return false;
-  return accountAllowed(acc.current(), accountId);
+  const identity = acc.current();
+  if (!accountAllowed(identity, accountId)) return false;
+  if (identity.local) return accountId.startsWith('local:signal-');
+  return !identity.accounts || identity.accounts.some(a => a.id === accountId && a.channel === 'signal');
 }
 
 function clampBounds(rect) {
@@ -62,18 +66,20 @@ function clampBounds(rect) {
 function destroy(accountId) {
   accountEpochs.set(accountId, (accountEpochs.get(accountId) || 0) + 1);
   const identity = getAccess().current();
-  if (identity) signal.closeProfile(profiles.profileForAccount(accountId, identity.scope)).catch(() => {});
   const entry = views.get(accountId);
-  if (!entry) return;
+  if (!entry) {
+    if (identity) signal.closeProfile(profiles.profileForAccount(accountId, identity.scope)).catch(() => {});
+    return;
+  }
   const win = mainWindow();
   if (win) {
     try { win.contentView.removeChildView(entry.view); } catch { /* 已移除则忽略 */ }
   }
+  views.delete(accountId);
   profiles.unbindWebContents(entry.view.webContents);
   try {
     if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
   } catch { /* 关闭失败不阻断 */ }
-  views.delete(accountId);
   if (entry.profile) signal.closeProfile(entry.profile).catch(() => {});
 }
 
@@ -81,7 +87,7 @@ function destroyAll() {
   lifecycle++;
   for (const id of Array.from(views.keys())) destroy(id);
   openings.clear();
-  signal.closeAllProfiles().catch(() => {});
+  return signal.closeAllProfiles().catch(() => { console.warn('Signal profile cleanup failed'); });
 }
 
 async function createView(accountId) {
@@ -115,18 +121,24 @@ async function createView(accountId) {
   view.setVisible(false);
   win.contentView.addChildView(view);
   views.set(accountId, { view, profile });
+  wc.once('render-process-gone', () => {
+    if (views.get(accountId)?.view !== view) return;
+    destroy(accountId);
+    if (mainWindow() === win) win.webContents.send('signal:gone', accountId);
+  });
 
   try {
     await wc.loadFile(path.join(signal.ROOT, 'background.html'));
     if (getAccess().revision() !== revision || wc.isDestroyed()) return { ok: false, error: '会话已关闭' };
     return { ok: true, created: true };
   } catch {
-    destroy(accountId);
+    if (views.get(accountId)?.view === view) destroy(accountId);
     return { ok: false, error: 'Signal 页面加载失败' };
   }
 }
 
 function init(options = {}) {
+  if (typeof options.enabled === 'function') enabled = options.enabled;
   if (typeof options.getMainWindow === 'function') getMainWindow = options.getMainWindow;
 
   if (!registered) {
@@ -157,14 +169,18 @@ function init(options = {}) {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
+    if (visible) {
+      for (const other of views.values()) {
+        if (other !== entry && !other.view.webContents.isDestroyed()) other.view.setVisible(false);
+      }
+    }
     entry.view.setVisible(Boolean(visible));
     if (visible) entry.view.webContents.send('activate');
     return { ok: true };
   });
   ipcMain.handle('signal:destroyAll', (event) => {
     if (!trustedOnly(event)) return { ok: false, error: '无权限' };
-    destroyAll();
-    return { ok: true };
+    return destroyAll().then(() => ({ ok: true }));
   });
   ipcMain.handle('signal:refresh', (event, accountId) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
