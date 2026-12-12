@@ -158,3 +158,31 @@ html[data-theme="light"] #app-view .fx-panel :is(.fx-label,.fx-value,.fx-field,.
 #app-view .acct-bar .dock-btn:focus-visible {outline-offset:0}
 #app-view .acct-chip.is-sleeping {opacity:.78}
 #app-view .fx-panel-body option {background:var(--bg-panel);color:var(--text)}
+/* Match the standard desktop app: platform filters, account tabs, refresh, add, settings. */
+.shell-actions,#platform-filters {display:flex;align-items:center;gap:5px;flex:none;-webkit-app-region:no-drag}
+.shell-actions {border-left:1px solid var(--border);padding-left:10px}
+#platform-filters {border-right:1px solid var(--border);padding-right:12px}
+#platform-filters button {position:relative;display:grid;place-items:center;cursor:pointer;width:39px;height:39px;padding:4px;background:transparent;border:1px solid transparent;border-radius:11px}
+#platform-filters img {width:28px;height:28px;pointer-events:none}
+#platform-filters button[aria-pressed=true],#platform-filters button:hover:not(:disabled) {border-color:var(--acct-line);background:var(--accent-soft)}
+#platform-filters span {position:absolute;top:-4px;right:-4px;min-width:16px;padding:0 3px;line-height:16px;border-radius:10px;font-size:10px;background:#e44562;color:white}
+#app-view .acct-bar-right .bar-icon {width:34px;height:34px;border:1px solid var(--border);border-radius:9px;background:var(--bg-panel);color:var(--text)}
+#app-view .acct-bar-right .bar-icon svg {width:18px;height:18px}
+#app-view .acct-bar-right .bar-icon:hover:not(:disabled) {color:var(--tint);background:var(--accent-soft)}
+#app-view .acct-bar-right button:disabled,#platform-filters button:disabled {opacity:.45;cursor:default}
+#app-view .acct-chip.drop-target {outline:2px solid var(--tint);outline-offset:-2px}
+#app-view .acct-chip img { -webkit-user-drag:none }
+#app-view .acct-chip {user-select:none}
+#app-view .acct-bar-right {gap:6px}
+#app-view.mode-vertical #platform-filters {display:none}
+#app-view .acct-chip:not(.is-active) .acct-more {position:absolute;right:3px}
+#app-view .acct-chip:not(.is-active) {padding-right:20px}
+@media(max-width:1190px){
+  #app-view .titlebar {gap:7px}
+  #platform-filters {gap:2px;padding-right:6px}
+  #platform-filters button {width:34px;height:34px}
+  #platform-filters img {width:24px;height:24px}
+  #app-view .acct-bar-right {gap:4px;padding-left:0}
+  #app-view .acct-bar-right .bar-icon {width:30px;height:30px}
+  .shell-actions {gap:0;padding-left:4px}
+}

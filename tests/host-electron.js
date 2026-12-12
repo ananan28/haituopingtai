@@ -25,9 +25,22 @@ async function run() {
   await js('(async()=>{ const r=await HaituoAccess.enterLocal(); if(!r.ok) throw Error(r.error); showApp(); })()');
   assert.ok(await js("document.querySelector('#acct-bar').getBoundingClientRect().bottom <= document.querySelector('#content').getBoundingClientRect().top"));
   assert.ok(await js("document.querySelector('#fx-panel').inert && document.querySelector('#fx-panel').offsetWidth === 0"));
+  const filterIds = () => js("Array.from(document.querySelectorAll('#platform-filters button:not([hidden])'), b=>b.dataset.filter).join(',')");
+  assert.equal(await filterIds(), core ? 'all,whatsapp' : 'all,signal,whatsapp');
+  assert.equal(await js("Array.from(document.querySelectorAll('.acct-bar-right > button'), b=>b.id).join(',')"), 'refresh-btn,acct-add,account-settings');
+  assert.ok(await js("Array.from(document.querySelectorAll('#platform-filters img')).every(img=>img.naturalWidth>0)"));
   const count = () => js("state.accounts.filter(a => a.channel === 'signal').length");
   assert.equal(await count(), core ? 0 : 2);
   assert.ok(await js("state.accounts.some(a => a.channel === 'whatsapp')"));
+  await js(`(() => {
+    const [one,two] = document.querySelectorAll('#acct-chips [data-account]');
+    const dataTransfer = new DataTransfer();
+    one.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));
+    two.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer}));
+    renderAccounts();
+  })()`);
+  assert.equal(await js("document.querySelector('#acct-chips [data-account]').dataset.account"), 'local:telegram-k-1');
+  assert.equal(await js("Platform.read('tab-order',[])[0]"), 'local:telegram-k-1');
   await js("selectPage('appsettings')");
   assert.equal(await js("document.querySelector('#as-signal').disabled"), core);
   for (const web of ['whatsapp','telegram']) {
@@ -36,6 +49,7 @@ async function run() {
     const present = () => js("state.accounts.some(a => a.channel.startsWith('" + web + "'))");
     await toggle();
     await until(async () => !(await present()), 'hide ' + web);
+    if (web === 'whatsapp') assert.ok(!(await filterIds()).includes('whatsapp'));
     assert.equal(await js("catalog().some(c=>c.id.startsWith('" + web + "'))"), false);
     assert.equal((await js("haituo.webchannels.open('local:" + channel + "-1','" + channel + "')")).ok, false);
     await toggle();
@@ -45,6 +59,8 @@ async function run() {
   await until(async () => (await js("haituo.appSettings.get()")).settings.idleMinutes === 15, 'save idle setting');
   await js("document.querySelector('[data-idle=\"0\"]').click()");
   await until(async () => (await js("haituo.appSettings.get()")).settings.idleMinutes === 0, 'keep running');
+  assert.equal(await js("document.querySelector('#acct-chips [data-account]').dataset.account"), 'local:telegram-k-1');
+  console.log('PASS standard icon order, persisted drag order and channel filtering');
   console.log('PASS independent web controls and idle policy');
   if (core) {
     assert.ok(!fs.existsSync(path.join(root, 'signal')));
@@ -56,6 +72,11 @@ async function run() {
     let contents = view.webContents;
     await until(() => contents.executeJavaScript("!document.querySelector('.app-loading-screen--before-app-load') && !!document.body.innerText.trim()"), 'real Signal content');
     assert.equal((await js("haituo.signal.open('local:whatsapp-1')")).ok, false);
+    await js("document.querySelector('[data-filter=signal]').click()");
+    assert.equal(await js("document.querySelectorAll('#acct-chips [data-account]').length"), 2);
+    await js("document.querySelector('[data-filter=all]').click()");
+    assert.equal(await js("document.querySelectorAll('#acct-chips [data-account]').length"), 5);
+    assert.equal(contents.isDestroyed(), false);
     const before = view.getBounds();
     assert.ok(before.width > 0);
     const stripWidth = await js("document.querySelector('#acct-bar').offsetWidth");

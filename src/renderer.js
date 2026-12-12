@@ -387,7 +387,10 @@ function showAuth(message, isOk) {
   userMenu.replaceChildren();
   state.user = null;
   state.role = null;
+  clearDrag();
   state.accounts = [];
+  tabFilter = 'all';
+  updateFilters();
   state.activeId = null;
   state.pendingChannel = null;
   state.editingId = null;
@@ -421,6 +424,7 @@ function enterWorkspace() {
   panelCache.clear();
   fxPanelBody.replaceChildren();
   if (window.HaituoStudio) window.HaituoStudio.resetSession();
+  tabFilter = 'all';
   state.accounts = workspaceAccounts();
   state.mode = readStorage(STORAGE.mode, 'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
   try { state.hiddenFx = JSON.parse(readStorage(STORAGE.hidden, '[]')).filter((id) => FEATURES.some((f) => f.id === id)); } catch { state.hiddenFx = []; }
@@ -472,13 +476,20 @@ function accountStatusLabel(acc) {
   return acc.status === 'sleep' ? '已休眠' : '运行中';
 }
 
+function tabIcon(acc) {
+  const family = acc.channel.split('-')[0];
+  if (!acc.avatar && (family === 'whatsapp' || family === 'signal')) {
+    return `<img class="channel-official-icon" src="platform-icons/haituo-${family}.svg" alt="" width="28" height="28" draggable="false">`;
+  }
+  return window.HaituoChannelIcons.html(acc.channel, acc.avatar);
+}
 function chipHtml(acc) {
   const meta = channelMeta(acc.channel);
   const active = state.view === 'account' && acc.id === state.activeId;
   const font = acc.ui && acc.ui.font ? acc.ui.font : 'md';
   const density = acc.ui && acc.ui.density ? acc.ui.density : 3;
-  return `<button class="acct-chip fs-${escapeHtml(font)} den-${density}${active ? ' is-active' : ''}${acc.status === 'sleep' ? ' is-sleeping' : ''}" type="button" role="tab" aria-selected="${active}" data-account="${escapeHtml(acc.id)}" title="${escapeHtml(acc.name)} · ${escapeHtml(meta.name)}">
-    <span class="ch-tile acct-avatar" data-channel="${escapeHtml(acc.channel)}">${window.HaituoChannelIcons.html(acc.channel, acc.avatar)}<i class="acct-presence"></i></span>
+  return `<button class="acct-chip fs-${escapeHtml(font)} den-${density}${active ? ' is-active' : ''}${acc.status === 'sleep' ? ' is-sleeping' : ''}" type="button" role="tab" draggable="true" aria-selected="${active}" data-account="${escapeHtml(acc.id)}" title="${escapeHtml(acc.name)} · ${escapeHtml(meta.name)}">
+    <span class="ch-tile acct-avatar" data-channel="${escapeHtml(acc.channel)}">${tabIcon(acc)}<i class="acct-presence"></i></span>
     <span class="acct-meta">
       <span class="acct-name">${escapeHtml(acc.name)}</span>
       <span class="acct-sub">${escapeHtml(meta.name)} · ${escapeHtml(accountStatusLabel(acc))}</span>
@@ -543,10 +554,102 @@ function revealActiveChip() {
   }
 }
 
+const filters = document.getElementById('platform-filters');
+const translationSettings = document.getElementById('account-settings');
+let tabFilter = 'all';
+const matchesTab = (a, filter) => filter === 'all' || a.channel.split('-')[0] === filter;
+
+function sortedTabs() {
+  const order = Platform.read('tab-order', []);
+  const rank = new Map((Array.isArray(order) ? order : []).map((id, i) => [id, i]));
+  return state.accounts.slice().sort((a,b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
+}
+function updateFilters() {
+  for (const button of filters.querySelectorAll('[data-filter]')) {
+    const key = button.dataset.filter;
+    const accounts = state.accounts.filter(a => matchesTab(a, key));
+    button.hidden = key !== 'all' && !availableChannel(key);
+    button.disabled = key !== 'all' && !accounts.length;
+    if (key === tabFilter && (button.hidden || button.disabled)) tabFilter = 'all';
+    const badge = button.querySelector('span');
+    if (badge) {
+      const n = accounts.reduce((sum,a) => sum + (Number(a.unread) || 0), 0);
+      badge.hidden = !n;
+      badge.textContent = n > 99 ? '99+' : String(n);
+    }
+  }
+  for (const button of filters.querySelectorAll('[data-filter]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.filter === tabFilter));
+  }
+}
+filters.addEventListener('click', e => {
+  const button = e.target.closest('[data-filter]');
+  if (!button || button.disabled || button.hidden) return;
+  tabFilter = button.dataset.filter;
+  const selected = activeAccount();
+  if (tabFilter !== 'all' && (!selected || !matchesTab(selected, tabFilter) || state.view !== 'account')) {
+    const first = sortedTabs().find(a => matchesTab(a, tabFilter));
+    if (first) return selectAccount(first.id);
+  }
+  renderAccounts();
+});
+
+// Reordering only touches the current identity's tab preferences, never a session.
+let dragSource = null;
+function clearDrag() {
+  dragSource = null;
+  acctChips.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
+}
+acctChips.addEventListener('dragstart', event => {
+  const chip = event.target.closest('[data-account]');
+  if (!chip) return;
+  dragSource = { id: chip.dataset.account, identity: Access.get() };
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('application/x-haituo-tab','move');
+});
+acctChips.addEventListener('dragover', event => {
+  if (!dragSource || dragSource.identity !== Access.get()) return;
+  event.preventDefault();
+  const target = event.target.closest('[data-account]');
+  acctChips.querySelectorAll('[data-account]').forEach(el => el.classList.toggle('drop-target', el === target));
+  const rect = acctChips.getBoundingClientRect();
+  if (event.clientX < rect.left + 26) acctChips.scrollLeft -= 20;
+  if (event.clientX > rect.right - 26) acctChips.scrollLeft += 20;
+});
+acctChips.addEventListener('dragend', clearDrag);
+acctChips.addEventListener('drop', event => {
+  event.preventDefault();
+  const source = dragSource;
+  clearDrag();
+  if (!source || source.identity !== Access.get()) return;
+  const ids = sortedTabs().map(a => a.id);
+  const from = ids.indexOf(source.id);
+  const to = ids.indexOf(event.target.closest('[data-account]')?.dataset.account);
+  if (from < 0 || to < 0 || from === to) return;
+  ids.splice(to, 0, ids.splice(from,1)[0]);
+  // Preserve slots for temporarily disabled channels.
+  const saved = Platform.read('tab-order', []);
+  const visible = new Set(ids);
+  const previous = Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === 'string'))] : [];
+  const queue = ids.slice();
+  const order = previous.map(id => visible.has(id) ? queue.shift() : id).concat(queue);
+  if (!Platform.write('tab-order', order)) return showGlobalToast('账号顺序保存失败');
+  renderAccounts();
+});
+
 function renderAccounts() {
+  updateFilters();
+  if (state.view === 'account' && activeAccount() && !matchesTab(activeAccount(), tabFilter)) {
+    tabFilter = 'all';
+    updateFilters();
+  }
+  const tabs = sortedTabs().filter(a => matchesTab(a,tabFilter));
+  refreshBtn.disabled = state.view !== 'account' || !activeAccount();
+  translationSettings.disabled = !Access.can('basic-translate');
+  translationSettings.title = translationSettings.disabled ? '当前身份未开通翻译设置' : '翻译设置';
   railCount.textContent = String(state.accounts.length);
-  acctChips.innerHTML = state.accounts.length
-    ? state.accounts.map(chipHtml).join('')
+  acctChips.innerHTML = tabs.length
+    ? tabs.map(chipHtml).join('')
     : '<button class="acct-empty" type="button" data-add-channel>+ 添加第一个渠道账号</button>';
   railAccounts.innerHTML = state.accounts.length
     ? state.accounts.map(railAccountHtml).join('')
@@ -558,6 +661,7 @@ function renderAccounts() {
 function selectAccount(id) {
   if (!requirePermission('account') || !Access.account(id)) return;
   if (!state.accounts.some((a) => a.id === id)) return;
+  if (!matchesTab(state.accounts.find(a => a.id === id), tabFilter)) tabFilter = 'all';
   state.activeId = id;
   state.view = 'account';
   renderAccounts();
@@ -1203,9 +1307,9 @@ function syncRailActive() {
 
 const panelCache = new Map();
 
-function toggleFeature(id) {
+function toggleFeature(id, direct = false) {
   if (!requirePermission(id)) return;
-  if (state.hiddenFx.includes(id)) return;
+  if (!direct && state.hiddenFx.includes(id)) return;
   const feature = FEATURES.find((f) => f.id === id);
   if (!feature) return;
   if (feature.status === 'deferred') {
@@ -2090,11 +2194,20 @@ acctAdd.addEventListener('click', openCatalog);
 railAdd.addEventListener('click', openCatalog);
 window.addEventListener('resize', revealActiveChip);
 
+refreshBtn.innerHTML = ICONS.refresh;
+acctAdd.innerHTML = ICONS.plus;
+translationSettings.innerHTML = ICONS.settings;
+translationSettings.addEventListener('click', () => {
+  if (!Access.can('basic-translate')) return;
+  if (state.collapsed) setCollapsed(false);
+  toggleFeature('basic-translate', true);
+});
 refreshBtn.addEventListener('click', () => {
   refreshBtn.classList.add('is-spinning');
   setTimeout(() => refreshBtn.classList.remove('is-spinning'), 700);
-  renderContent();
-  showGlobalToast('当前服务已刷新（演示）');
+  const refresh = content.querySelector('[data-sig="refresh"], [data-webch="refresh"], [data-em-refresh]');
+  if (refresh) refresh.click();
+  else showGlobalToast('请先打开要刷新的账号');
 });
 
 floatBall.querySelector('.float-icon').innerHTML = ICONS.support;
