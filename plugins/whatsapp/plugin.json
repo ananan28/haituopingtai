@@ -1,0 +1,118 @@
+{
+  "api": 1,
+  "id": "whatsapp",
+  "name": "WhatsApp",
+  "kind": "web",
+  "incoming": true,
+  "filter": 2,
+  "urls": {
+    "whatsapp": "https://web.whatsapp.com/",
+    "whatsapp-pure": "https://web.whatsapp.com/",
+    "whatsapp-business": "https://web.whatsapp.com/"
+  },
+  "catalog": [
+    {
+      "id": "whatsapp-pure",
+      "name": "WhatsApp",
+      "icon": "W",
+      "tag": "即时通讯",
+      "coming": false,
+      "order": 0,
+      "art": "whatsapp-pure.svg"
+    },
+    {
+      "id": "whatsapp-business",
+      "name": "WhatsApp Business",
+      "icon": "WB",
+      "tag": "商务",
+      "coming": false,
+      "order": 1,
+      "note": "无独立可核验的 WhatsApp Business 专用官方素材（区别于 WhatsApp，不冒用其图标）。"
+    }
+  ],
+  "order": 0,
+  "local": [
+    {
+      "id": "local:whatsapp-1",
+      "name": "WhatsApp 1",
+      "channel": "whatsapp",
+      "avatar": "",
+      "account": "本机渠道 · 等待配对",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": true,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ],
+  "demo": [
+    {
+      "id": "demo:wa-lea",
+      "name": "Léa · 法国批发",
+      "channel": "whatsapp",
+      "avatar": "",
+      "account": "+33 6 12 34 56 78",
+      "status": "online",
+      "unread": 2,
+      "partition": "persist:wa-7f3a",
+      "loggedIn": true,
+      "demo": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      },
+      "order": 0,
+      "staff": true
+    },
+    {
+      "id": "demo:wa-group",
+      "name": "法国批发群",
+      "channel": "whatsapp",
+      "avatar": "",
+      "account": "群组 · 36 人",
+      "status": "online",
+      "unread": 5,
+      "partition": "persist:wa-91ce",
+      "loggedIn": true,
+      "demo": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      },
+      "order": 2,
+      "staff": false
+    }
+  ],
+  "samples": [
+    {
+      "side": "in",
+      "name": "Léa Martin",
+      "avatar": "LM",
+      "time": "09:44",
+      "text": "Modèle X200, livraison à Lyon. Le client est pressé, c'est pour un événement.",
+      "tr": "型号 X200，配送到里昂。客户比较着急，是活动要用的。"
+    },
+    {
+      "side": "out",
+      "name": "我",
+      "avatar": "我",
+      "time": "09:46",
+      "text": "收到。X200 有现货，报价 12.8 欧元/件，里昂市区 48 小时送达。",
+      "tr": "Bien reçu. Le X200 est en stock, à 12,80 € pièce, livraison à Lyon sous 48 h."
+    },
+    {
+      "side": "in",
+      "name": "Léa Martin",
+      "avatar": "LM",
+      "time": "09:48",
+      "text": "Parfait, merci beaucoup ! Je confirme la commande.",
+      "tr": "太好了，非常感谢！我确认下单。"
+    }
+  ],
+  "styles": true
+}

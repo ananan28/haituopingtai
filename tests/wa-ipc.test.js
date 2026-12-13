@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');const {EventEmitter}=require('node:events');
-const {register}=require('../src/wa-ipc');const {sourceHash}=require('../src/translation-store');
+const {register}=require('../plugins/whatsapp/wa-ipc');const {sourceHash}=require('../plugins/whatsapp/translation-store');
 function fixture(translator=null){
   const handlers=new Map(),events=new Map(),calls=[];let identity={scope:'server:a',demo:false,local:false,accountIds:['port:a']},revision=1;
   const entry={accountId:'port:a',scope:identity.scope,channel:'whatsapp'},event={};

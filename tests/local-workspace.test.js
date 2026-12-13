@@ -11,7 +11,7 @@ function fixture() {
     signIn: async () => { calls.push('signin'); return { ok: true, user: { id: 'verified-owner', role: 'owner', email: 'owner@test.invalid' } }; },
     signOut: async () => { calls.push('signout'); return { ok: true }; }, resumeRefresh() {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../runtime-access.js'), 'utf8'), { module, exports: module.exports, __dirname: path.join(__dirname, '..'),
-    require: name => name === './auth' ? auth : require(name) });
+    require: name => name === './auth' ? auth : name==='./src/plugin-registry' ? require('../src/plugin-registry') : require(name) });
   return { access: module.exports, calls, auth };
 }
 

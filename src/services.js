@@ -1,60 +1,6 @@
-// 工作台静态数据：账号、页签、右栏功能、标题栏工具、渠道目录。
-// 后续接真实渠道时，只有此文件需要扩展。
-
-window.HAITUO_ACCOUNTS = [
-  {
-    id: 'demo:wa-lea',
-    name: 'Léa · 法国批发',
-    channel: 'whatsapp',
-    avatar: '',
-    account: '+33 6 12 34 56 78',
-    status: 'online',
-    unread: 2,
-    partition: 'persist:wa-7f3a',
-    loggedIn: true,
-    demo: true,
-    ui: { font: 'md', density: 3 }
-  },
-  {
-    id: 'demo:tg-chen',
-    name: '陈伟 · 样品单',
-    channel: 'telegram',
-    avatar: '',
-    account: '@chen_wei_b2b',
-    status: 'online',
-    unread: 0,
-    partition: 'persist:tg-2b91',
-    loggedIn: true,
-    demo: true,
-    ui: { font: 'md', density: 3 }
-  },
-  {
-    id: 'demo:wa-group',
-    name: '法国批发群',
-    channel: 'whatsapp',
-    avatar: '',
-    account: '群组 · 36 人',
-    status: 'online',
-    unread: 5,
-    partition: 'persist:wa-91ce',
-    loggedIn: true,
-    demo: true,
-    ui: { font: 'md', density: 3 }
-  },
-  {
-    id: 'demo:sg-sophie',
-    name: 'Sophie Bernard',
-    channel: 'signal',
-    avatar: '',
-    account: '+33 7 88 20 14 09',
-    status: 'sleep',
-    unread: 0,
-    partition: 'persist:sg-43d0',
-    loggedIn: true,
-    demo: true,
-    ui: { font: 'md', density: 3 }
-  }
-];
+const installed = window.haituo.plugins;
+window.HAITUO_ACCOUNTS = installed.flatMap(p=>p.demo||[]).sort((a,b)=>a.order-b.order);
+window.HAITUO_LOCAL_ACCOUNTS = installed.flatMap(p=>p.local||[]);
 
 window.HAITUO_PAGE_TABS = [
   { id: 'home', name: '首页' },
@@ -158,53 +104,5 @@ window.HAITUO_TITLE_TOOLS = [
   { id: 'lock', name: '锁定' }
 ];
 
-// 渠道目录：37 个预置渠道 + 自定义服务；v1 只做配置预览，全部标记“即将上线”。
-window.HAITUO_CHANNEL_CATALOG = [
-  { id: 'whatsapp-pure', name: 'WhatsApp', icon: 'W', tag: '即时通讯', coming: true },
-  { id: 'whatsapp-business', name: 'WhatsApp Business', icon: 'WB', tag: '商务', coming: true },
-  { id: 'telegram-k', name: 'Telegram K', icon: 'TK', tag: 'K 版', coming: true },
-  { id: 'telegram-a', name: 'Telegram A', icon: 'TA', tag: 'A 版', coming: true },
-  { id: 'signal', name: 'Signal', icon: 'S', tag: '加密', coming: true },
-  { id: 'line', name: 'LINE', icon: 'L', tag: '亚洲', coming: true },
-  { id: 'line-works', name: 'LINE WORKS', icon: 'LW', tag: '商务', coming: true },
-  { id: 'line-biz', name: 'LINE Biz', icon: 'LB', tag: '商务', coming: true },
-  { id: 'facebook', name: 'Facebook', icon: 'f', tag: '社媒', coming: true },
-  { id: 'messenger', name: 'Messenger', icon: 'M', tag: '社媒', coming: true },
-  { id: 'twitter', name: 'Twitter / X', icon: 'X', tag: '社媒', coming: true },
-  { id: 'threads', name: 'Threads', icon: '@', tag: '社媒', coming: true },
-  { id: 'xchat', name: 'Xchat', icon: 'Xc', tag: '新版', coming: true },
-  { id: 'instagram', name: 'Instagram', icon: 'IG', tag: '社媒', coming: true },
-  { id: 'google-voice', name: 'Google Voice', icon: 'GV', tag: '语音', coming: true },
-  { id: 'google-voice-biz', name: 'Google Voice 商务', icon: 'GB', tag: '语音', coming: true },
-  { id: 'skype', name: 'Skype', icon: 'Sk', tag: '通话', coming: true },
-  { id: 'teams', name: 'Microsoft Teams', icon: 'T', tag: '商务', coming: true },
-  { id: 'tiktok', name: 'TikTok', icon: 'TT', tag: '短视频', coming: true },
-  { id: 'discord', name: 'Discord', icon: 'D', tag: '社群', coming: true },
-  { id: 'zalo', name: 'Zalo', icon: 'Z', tag: '越南', coming: true },
-  { id: 'pingme', name: 'PingMe', icon: 'PM', tag: '短信', coming: true },
-  { id: 'textr-team', name: 'Textr Team', icon: 'TR', tag: '短信', coming: true },
-  { id: 'livechat', name: 'LiveChat', icon: 'LC', tag: '客服', coming: true },
-  { id: 'chats007', name: '007Chats', icon: '07', tag: '客服', coming: true },
-  { id: 'zaobianhua', name: '灶边话', icon: '灶', tag: '私域', coming: true },
-  { id: 'cocezd', name: 'Cocezd', icon: 'CZ', tag: '私域', coming: true },
-  { id: 'salesmartly', name: 'SaleSmartly', icon: 'SS', tag: '客服', coming: true },
-  { id: 'tigergpt', name: 'TigerGPT', icon: 'TG', tag: 'AI 客服', coming: true },
-  { id: 'meiqia', name: '美洽', icon: '美', tag: '客服', coming: true },
-  { id: 'getindex', name: 'GetIndex', icon: 'GI', tag: '客服', coming: true },
-  { id: 'textfree', name: 'TextFree', icon: 'TF', tag: '短信', coming: true },
-  { id: 'textnow', name: 'TextNow', icon: 'TN', tag: '短信', coming: true },
-  { id: 'meta-business', name: 'Meta Business', icon: 'MB', tag: '商务', coming: true },
-  { id: 'zoom', name: 'Zoom', icon: 'ZM', tag: '会议', coming: true },
-  { id: 'snapchat', name: 'Snapchat', icon: 'SC', tag: '社媒', coming: true },
-  { id: 'band', name: 'Band', icon: 'B', tag: '社媒', coming: true },
-  { id: 'custom', name: '自定义服务', icon: '+', tag: 'URL 内嵌', coming: true, custom: true, url: true }
-];
-
-// Explicit local networking workspace; no server identity or financial authority.
-window.HAITUO_LOCAL_ACCOUNTS = [
-  ['whatsapp-1', 'WhatsApp 1', 'whatsapp'],
-  ['telegram-k-1', 'Telegram K 1', 'telegram-k'],
-  ['telegram-a-1', 'Telegram A 1', 'telegram-a'],
-  ['signal-1', 'Signal 1', 'signal'],
-  ['signal-2', 'Signal 2', 'signal']
-].map(([id, name, channel]) => ({ id: 'local:' + id, name, channel, avatar: '', account: '本机渠道 · 等待配对', status: 'online', unread: 0, partition: '独立持久会话', loggedIn: true, demo: false, local: true, ui: { font: 'md', density: 3 } }));
+window.HAITUO_CHANNEL_CATALOG = installed.flatMap(p=>p.catalog).sort((a,b)=>a.order-b.order);
+window.HAITUO_CHANNEL_CATALOG.push({"id":"custom","name":"自定义服务","icon":"+","tag":"URL 内嵌","coming":true,"custom":true,"url":true});

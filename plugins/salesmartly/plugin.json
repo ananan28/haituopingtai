@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "salesmartly",
+  "name": "SaleSmartly",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "salesmartly",
+      "name": "SaleSmartly",
+      "icon": "SS",
+      "tag": "客服",
+      "coming": true,
+      "order": 27,
+      "art": "salesmartly.svg"
+    }
+  ],
+  "order": 27,
+  "styles": true
+}

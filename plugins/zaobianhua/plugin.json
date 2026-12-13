@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "zaobianhua",
+  "name": "灶边话",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "zaobianhua",
+      "name": "灶边话",
+      "icon": "灶",
+      "tag": "私域",
+      "coming": true,
+      "order": 25,
+      "note": "灶边话 无公开可核验的官方素材。"
+    }
+  ],
+  "order": 25,
+  "styles": true
+}

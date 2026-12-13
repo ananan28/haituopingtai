@@ -1,0 +1,12 @@
+.ch-tile[data-channel="whatsapp"]{
+  background: linear-gradient(135deg, #5b46c9, #7c5cf0);
+}
+.ch-tile[data-channel="whatsapp-pure"]{
+  background: linear-gradient(135deg, #5b46c9, #7c5cf0);
+}
+.ch-tile[data-channel="whatsapp-bulk"]{
+  background: linear-gradient(135deg, #5b46c9, #7c5cf0);
+}
+.ch-tile[data-channel="whatsapp-business"]{
+  background: linear-gradient(135deg, #6d4be0, #977cf5);
+}

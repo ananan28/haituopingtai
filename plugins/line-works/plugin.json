@@ -1,0 +1,20 @@
+{
+  "api": 1,
+  "id": "line-works",
+  "name": "LINE WORKS",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "line-works",
+      "name": "LINE WORKS",
+      "icon": "LW",
+      "tag": "商务",
+      "coming": true,
+      "order": 6,
+      "art": "line-works.svg",
+      "wordmark": true
+    }
+  ],
+  "order": 6,
+  "styles": true
+}

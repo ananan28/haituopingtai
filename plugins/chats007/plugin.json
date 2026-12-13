@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "chats007",
+  "name": "007Chats",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "chats007",
+      "name": "007Chats",
+      "icon": "07",
+      "tag": "客服",
+      "coming": true,
+      "order": 24,
+      "note": "007Chats 无公开可核验的官方素材。"
+    }
+  ],
+  "order": 24,
+  "styles": true
+}

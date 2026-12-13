@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "band",
+  "name": "Band",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "band",
+      "name": "Band",
+      "icon": "B",
+      "tag": "社媒",
+      "coming": true,
+      "order": 36,
+      "art": "band.png"
+    }
+  ],
+  "order": 36,
+  "styles": true
+}

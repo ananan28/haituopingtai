@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "xchat",
+  "name": "Xchat",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "xchat",
+      "name": "Xchat",
+      "icon": "Xc",
+      "tag": "新版",
+      "coming": true,
+      "order": 12,
+      "note": "主体/含义不明确，无可核验的官方标识。"
+    }
+  ],
+  "order": 12,
+  "styles": true
+}

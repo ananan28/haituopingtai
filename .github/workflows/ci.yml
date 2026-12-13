@@ -25,7 +25,13 @@ jobs:
         run: npm ci
 
       - name: Restore verified Signal native resources
-        run: npm run prepare:signal
+        run: npm run prepare:plugins
+
+      - name: Test plugin registry and build a host with no channels
+        run: |
+          node --test tests/plugin-registry.test.js
+          npx --no-install electron-builder --config scripts/core-build.cjs --win --x64 --dir --publish never
+          npm run test:core
 
       - name: Test VM security (runtime-security)
         run: npm run test:vm
@@ -54,16 +60,16 @@ jobs:
         run: npm run test:messages
 
       - name: Test WhatsApp translation cache and virtual list lifecycle
-        run: npm run test:whatsapp
+        run: node --test tests/translation-cache.test.js tests/whatsapp-cache.test.js
 
       - name: Test WhatsApp sandbox preload in real Chromium
-        run: npm run test:whatsapp:electron
+        run: npx --no-install electron tests/whatsapp-cache-electron.js
 
       - name: Test local WhatsApp content cache and IPC
-        run: npm run test:whatsapp:store
+        run: node --test tests/translation-store.test.js tests/wa-ipc.test.js tests/wa-preload.test.js tests/wa-dom-hook.test.js
 
       - name: Test WhatsApp fixture before-paint hooks and capture evidence
-        run: npm run test:whatsapp:frames
+        run: npx --no-install electron tests/wa-before-paint-electron.js
 
       - name: Upload WhatsApp local diagnostics
         if: always()
@@ -76,13 +82,13 @@ jobs:
           if-no-files-found: warn
 
       - name: Test Signal profile lifecycle
-        run: npm run test:signal
+        run: node --test tests/signal-profile-runtime.test.js tests/signal-service.test.js
 
       - name: Test native Signal workers in Electron with OS encryption
-        run: npm run test:signal:electron
+        run: npx --no-install electron tests/signal-native-electron.js
 
       - name: Test real Signal views in host window
-        run: npm run test:signal:view
+        run: npx --no-install electron tests/signal-view-electron.js
 
       - name: Test hidden Electron UI (platform-preview)
         run: npm run test:ui

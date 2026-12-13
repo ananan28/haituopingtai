@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "discord",
+  "name": "Discord",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "discord",
+      "name": "Discord",
+      "icon": "D",
+      "tag": "社群",
+      "coming": true,
+      "order": 19,
+      "art": "discord.png"
+    }
+  ],
+  "order": 19,
+  "styles": true
+}

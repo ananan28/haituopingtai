@@ -3,8 +3,8 @@
 // hooks. All chats/models here are explicitly local fixtures, not real accounts.
 const {app,BrowserWindow,WebContentsView,ipcMain,session,contentTracing}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
-const {TranslationStore,sourceHash}=require('../src/translation-store');
-const {storageToken}=require('../src/channel-identity');const {register}=require('../src/wa-ipc');const hooks=require('../src/wa-dom-hook');
+const {TranslationStore,sourceHash}=require('../plugins/whatsapp/translation-store');
+const {storageToken}=require('../src/channel-identity');const {register}=require('../plugins/whatsapp/wa-ipc');const hooks=require('../plugins/whatsapp/wa-dom-hook');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ht-wa-frames-'));
 const out=path.resolve('artifacts/whatsapp');fs.mkdirSync(out,{recursive:true});app.setPath('userData',path.join(dir,'app'));
 const identity={scope:'server:local-fixture',accountIds:['port:a','port:b'],demo:false,local:false};
@@ -29,7 +29,7 @@ async function create(port){
   const s=session.fromPartition('ht-wa-frame-'+port+Date.now());s.protocol.handle('https',r=>{
     assert.equal(new URL(r.url).origin,'https://web.whatsapp.com');return new Response(html(port),{headers:{'content-type':'text/html; charset=utf-8'}});
   });
-  const view=new WebContentsView({webPreferences:{session:s,preload:path.join(__dirname,'../src/wa-preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:false,backgroundThrottling:false,offscreen:true}});
+  const view=new WebContentsView({webPreferences:{session:s,preload:path.join(__dirname,'../plugins/whatsapp/wa-preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:false,backgroundThrottling:false,offscreen:true}});
   views.push(view);win.contentView.addChildView(view);view.setBounds({x:port==='port:a'?0:640,y:0,width:640,height:820});
   const wc=view.webContents;bindings.set(wc.id,{view,accountId:port,scope:identity.scope,channel:'whatsapp'});
   wc.on('preload-error',(_e,_file,error)=>{preloadErrors.push(String(error));console.error('WA preload error',error);});wc.setWindowOpenHandler(()=>({action:'deny'}));

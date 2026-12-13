@@ -9,16 +9,13 @@ const appSettings = require('./app-settings');
 const webchannels = require('./src/webchannels');
 const { optionalChannel } = require('./src/optional-channel');
 const manager = require('./src/channel-manager').channelManager();
-const component = process.argv.includes('--without-signal') ? { status: 'absent' }
-  : require('./src/signal-component').inspectSignal(path.join(__dirname, 'signal'));
-const signalChannel = optionalChannel({
-  manager,
-  installed: component.status === 'compatible',
-  load: () => require('./signal/channel'),
-  getMainWindow: () => mainWin
-});
+const registry = require('./src/plugin-registry');
+const adapters = new Map(registry.active.filter(p=>p.kind==='native').map(p=>[p.id,optionalChannel({
+  manager, installed:true, load:()=>require(path.join(registry.root,p.id,'channel.js')), getMainWindow:()=>mainWin
+})]));
+const status = id => adapters.get(id)?.status() || (manager.allows(id)?'ready':'disabled');
+function closeChannels(){ for(const adapter of adapters.values()) adapter.close(); webchannels.destroyAll(); }
 const messages = require('./messages-ipc');
-const translationStore = require('./src/translation-store');
 
 // 品牌唯一来源：package.json 的 productName
 const BRAND_NAME = pkg.productName || pkg.name;
@@ -42,15 +39,13 @@ function createWindow() {
       nodeIntegration: false,
       additionalArguments: [
         '--haituo-brand=' + encodeURIComponent(BRAND_NAME),
-        '--haituo-web=' + ['whatsapp','telegram'].filter(manager.allows).join(','),
-        '--haituo-signal=' + signalChannel.status(),
         '--haituo-version=' + encodeURIComponent(BRAND_VERSION)
       ]
     }
   });
 
   mainWin = win;
-  win.on('hide',()=>translationStore.flush());
+  win.on('hide',()=>webchannels.flush());
   win.on('close', (event) => {
     if (appSettings.shouldMinimizeToTray()) { event.preventDefault(); win.hide(); }
   });
@@ -58,11 +53,10 @@ function createWindow() {
     if (mainWin !== win) return;
     mainWin = null;
     access.bindWindow(null);
-    signalChannel.close();
-    webchannels.destroyAll();
+    closeChannels();
   });
   win.webContents.on('render-process-gone', () => {
-    if (mainWin === win) { signalChannel.close(); webchannels.destroyAll(); }
+    if (mainWin === win) { closeChannels(); }
   });
   access.bindWindow(win.webContents);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -72,10 +66,13 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  translationStore.init(app);
-  appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME, signalChannel, manager, component });
+  require('electron').ipcMain.on('plugins:list',(event)=>{
+    event.returnValue = mainWin && event.sender===mainWin.webContents && event.senderFrame===event.sender.mainFrame
+      ? registry.plugins.map(p=>({...p,state:p.kind==='catalog'?'catalog':status(p.id)})) : [];
+  });
+  appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME, adapters, manager, status });
   auth.init(path.join(app.getPath('userData'), 'session.json'), safeStorage);
-  registerIpc({ signalEnabled: signalChannel.enabled, manager });
+  registerIpc({ manager, status });
   messages.init({ app, ipcMain: require('electron').ipcMain, access });
   console.log('[' + BRAND_NAME + '] Supabase 已配置:', auth.isConfigured(), '| 会话文件:', path.join(app.getPath('userData'), 'session.json'));
 
@@ -102,13 +99,13 @@ app.on('window-all-closed', () => {
 let quitting = false;
 let drained = false;
 app.on('before-quit', event => {
-  translationStore.flush();
+  webchannels.flush();
   if (drained) return;
   event.preventDefault();
   if (quitting) return;
   quitting = true;
-  signalChannel.setEnabled(false);
-  signalChannel.drained().finally(() => {
+  for(const adapter of adapters.values()) adapter.setEnabled(false);
+  Promise.all([...adapters.values()].map(a=>a.drained())).finally(() => {
     drained = true;
     app.quit();
   });

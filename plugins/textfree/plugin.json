@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "textfree",
+  "name": "TextFree",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "textfree",
+      "name": "TextFree",
+      "icon": "TF",
+      "tag": "短信",
+      "coming": true,
+      "order": 31,
+      "art": "textfree.png"
+    }
+  ],
+  "order": 31,
+  "styles": true
+}

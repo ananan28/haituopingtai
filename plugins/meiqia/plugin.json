@@ -1,0 +1,20 @@
+{
+  "api": 1,
+  "id": "meiqia",
+  "name": "美洽",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "meiqia",
+      "name": "美洽",
+      "icon": "美",
+      "tag": "客服",
+      "coming": true,
+      "order": 29,
+      "art": "meiqia.svg",
+      "wordmark": true
+    }
+  ],
+  "order": 29,
+  "styles": true
+}

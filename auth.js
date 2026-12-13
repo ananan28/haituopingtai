@@ -183,9 +183,9 @@ async function fetchIdentity(c, userId) {
   try {
     const {data,error}=await c.from('channel_ports').select('id,channel,name').eq('active',true);
     if(error || !Array.isArray(data)) return null;
-    const channels=['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'];
-    if(data.some(p=>typeof p.id!=='string' || !channels.includes(p.channel) || typeof p.name!=='string')) return null;
-    return {role,accountIds:data.map(p=>p.id),accounts:data.map(p=>({id:p.id,channel:p.channel,name:p.name}))};
+    if(data.some(p=>typeof p.id!=='string' || typeof p.channel!=='string' || typeof p.name!=='string')) return null;
+    const ports=data.filter(p=>require('./src/plugin-registry').groups.has(p.channel));
+    return {role,accountIds:ports.map(p=>p.id),accounts:ports.map(p=>({id:p.id,channel:p.channel,name:p.name}))};
   } catch { return null; }
 }
 

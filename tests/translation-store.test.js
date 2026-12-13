@@ -3,8 +3,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
 const {spawn}=require('node:child_process');
-const {TranslationStore,norm,sourceHash}=require('../src/translation-store');
-const {PortMemory}=require('../src/wa-memory');
+const {TranslationStore,norm,sourceHash}=require('../plugins/whatsapp/translation-store');
+const {PortMemory}=require('../plugins/whatsapp/wa-memory');
 const base={accountId:'identity:a',platform:'whatsapp',portId:'port:a',chatId:'123@c.us',lang:'zh-CN',sourceText:'Hello',answer:'你好',sourceRevision:sourceHash('Hello')};
 function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ht-wa-local-')),file=path.join(dir,'translation-cache.db'),store=new TranslationStore(file);
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});return{dir,file,store};}

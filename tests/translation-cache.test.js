@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { TranslationCache, messageKey, register } = require('../src/translation-cache');
+const { TranslationCache, messageKey, register } = require('../plugins/whatsapp/translation-cache');
 
 const base = { scope: 'local:workspace', accountId: 'wa:a', channel: 'whatsapp', conversationId: '123@c.us',
   language: 'zh-CN', messageId: 'false_123@c.us_A', question: 'Hello', answer: '你好', provider: 'platform-test' };

@@ -42,7 +42,7 @@ function generateDemoScreen() {
 
   ctx.fillStyle = '#8f96a8';
   ctx.font = '600 18px "Segoe UI", sans-serif';
-  ctx.fillText('Haitup Workbench · Signal 会话', 150, 124);
+  ctx.fillText('海拓 · 会话', 150, 124);
   ctx.fillStyle = '#c9cede';
   ctx.font = '600 17px "Segoe UI", sans-serif';
   ctx.fillText('Sophie Bernard  ·  +33 7 88 20 14 09', 480, 190);

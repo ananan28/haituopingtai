@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const { storageToken, accountAllowed } = require('../src/channel-identity');
-const profiles = require('../signal/profiles');
+const profiles = require('../plugins/signal/profiles');
 
 test('storage identities distinguish punctuation, user scope, channel and delimiter boundaries', () => {
   const identities = [
@@ -103,16 +103,16 @@ function fixture(file) {
       if (name === 'electron') return { WebContentsView: View, ipcMain: { handle: (id, fn) => {
         assert.equal(handlers.has(id), false, 'duplicate IPC handler'); handlers.set(id, fn);
       } }, app };
-      if (name === '../runtime-access') return access;
+      if (name.endsWith('/runtime-access')) return access;
       if (name.endsWith('channel-identity')) return { storageToken, accountAllowed };
       if (name === './index.js') return signal;
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
-      if (name === './translation-cache') return { register(options) { resolveTranslation = options.resolve; } };
-      if (name === './translation-store') return {flush(){}};
-      if (name === './wa-dom-hook') return {install:async()=>{}};
-      if (name === '../ipc') return {registerWhatsAppTranslations(options){resolveTranslation=options.resolve;}};
-      if (name === '../platform-translation') return {createTranslator(){ return async()=>{}; }};
+      if (name === './plugin-registry') {
+        const registry=require('../src/plugin-registry');
+        const extension={preload:require.resolve('../plugins/whatsapp/wa-preload'), register(options){resolveTranslation=options.resolve;}};
+        return {...registry, web:new Map([...registry.web].map(([key,p])=>[key,{...p,extension:p.extension && extension}]))};
+      }
       throw Error('Unexpected dependency: ' + name);
     }
   };
@@ -120,14 +120,14 @@ function fixture(file) {
   const api = module.exports;
   api.init({ getMainWindow: () => win });
   api.init({ getMainWindow: () => win }); // Reinitialization must not register duplicate IPC handlers.
-  const prefix = file.startsWith('signal/') ? 'signal' : 'webchannels';
+  const prefix = file.startsWith('plugins/signal/') ? 'signal' : 'webchannels';
   return { api, created, children, handlers, event: { sender: wc },
     resolveTranslation: event => resolveTranslation(event),
     call: (method, ...args) => handlers.get(prefix + ':' + method)({ sender: wc }, ...args),
     switchIdentity: value => { identity = value; onChange(); }, app };
 }
 
-for (const file of ['src/webchannels.js', 'signal/channel.js']) {
+for (const file of ['src/webchannels.js', 'plugins/signal/channel.js']) {
   test(file + ': demo and suffix account IDs cannot create network views', async () => {
     const f = fixture(file);
     assert.equal(((await f.call('open', 'b', 'whatsapp'))).ok, false);
@@ -156,7 +156,7 @@ for (const file of ['src/webchannels.js', 'signal/channel.js']) {
     assert.equal(f.created[0].reloads, 1);
     f.call('sleep', 'a:b');
     assert.equal(f.created[0].webContents.isDestroyed(), true);
-    if (file.startsWith('signal/')) assert.equal(profiles.profileForWebContents(f.created[0].webContents), null);
+    if (file.startsWith('plugins/signal/')) assert.equal(profiles.profileForWebContents(f.created[0].webContents), null);
   });
 }
 

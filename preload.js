@@ -10,10 +10,14 @@ const brand = {
   version: bootArg('--haituo-version=') || ''
 };
 
+const plugins=ipcRenderer.sendSync('plugins:list');
+const adapters=Object.fromEntries(plugins.filter(p=>p.kind==='native').map(({id})=>[id,{
+  onGone:fn=>ipcRenderer.on(id+':gone',(_event,key)=>fn(key)),
+  ...Object.fromEntries(['open','setBounds','setVisible','sleep','refresh','destroyAll'].map(method=>[method,(...args)=>ipcRenderer.invoke(id+':'+method,...args)]))
+}]));
 contextBridge.exposeInMainWorld('haituo', {
   brand,
-  webChannels: bootArg('--haituo-web=').split(','),
-  signalState: bootArg('--haituo-signal='),
+  plugins, adapters,
   channel: { create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
   messages: {
     list: (value) => ipcRenderer.invoke('messages:list', value),
@@ -87,15 +91,7 @@ contextBridge.exposeInMainWorld('haituo', {
       return () => ipcRenderer.removeListener('webchannels:event', listener);
     }
   },
-  signal: {
-    onGone: (fn) => { ipcRenderer.on('signal:gone', (_event, id) => fn(id)); },
-    open: (accountId) => ipcRenderer.invoke('signal:open', accountId),
-    setBounds: (accountId, rect) => ipcRenderer.invoke('signal:setBounds', accountId, rect),
-    setVisible: (accountId, visible, background = false) => ipcRenderer.invoke('signal:setVisible', accountId, visible, background),
-    sleep: (accountId) => ipcRenderer.invoke('signal:sleep', accountId),
-    refresh: (accountId) => ipcRenderer.invoke('signal:refresh', accountId),
-    destroyAll: () => ipcRenderer.invoke('signal:destroyAll')
-  },
+
   windowControls: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),

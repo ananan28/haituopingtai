@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "livechat",
+  "name": "LiveChat",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "livechat",
+      "name": "LiveChat",
+      "icon": "LC",
+      "tag": "客服",
+      "coming": true,
+      "order": 23,
+      "art": "livechat.svg"
+    }
+  ],
+  "order": 23,
+  "styles": true
+}

@@ -5,15 +5,15 @@ const { EventEmitter } = require('node:events');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const v8 = require('node:v8');
-const { mount } = require('../signal/service');
+const { mount } = require('../plugins/signal/service');
 
 test('Signal host service verifies profile ownership and never routes an unknown sender to the main account', async () => {
   const handlers = new Map(), events = new Map(), calls = [];
   let revision = 1, identity = { scope: 'server:one', demo: false, accountIds: ['a'] };
-  const frame = { url: pathToFileURL(path.join(__dirname, '../signal/background.html')).href };
+  const frame = { url: pathToFileURL(path.join(__dirname, '../plugins/signal/background.html')).href };
   const sender = { mainFrame: frame, getZoomFactor: () => 1, send() {} };
   const event = { sender, senderFrame: frame };
-  const profiles = require('../signal/profiles');
+  const profiles = require('../plugins/signal/profiles');
   Object.assign(sender, { id: 98, isDestroyed: () => false, once() {} });
   profiles.bindWebContents(sender, 'signal-test');
   const client = { state: 'ready', sqlReadSerialized: async (method, bytes) => { calls.push([method, v8.deserialize(bytes)]); return v8.serialize({ id: 'a', value: 'private' }); } };
@@ -28,7 +28,7 @@ test('Signal host service verifies profile ownership and never routes an unknown
   events.get('get-config')(event);
   assert.equal(event.returnValue.userDataPath, path.join('/isolated', 'signal-test'));
   assert.deepEqual(event.returnValue.preferredSystemLocales, ['en-US']);
-  assert.equal(event.returnValue.version, require('../signal/package.json').version);
+  assert.equal(event.returnValue.version, require('../plugins/signal/package.json').version);
   assert.equal(handlers.has('caisheng:launch-signal-profile'), false);
   assert.equal(handlers.has('caisheng:show-settings-window'), false);
   const policy = await handlers.get('caisheng:get-translation-config')(event);
@@ -50,7 +50,7 @@ test('Signal host service verifies profile ownership and never routes an unknown
   assert.equal(calls.length, 1);
   identity = { scope: 'server:one', demo: false, accountIds: ['a'] };
   frame.url = 'https://other.invalid'; events.get('get-config')(event); assert.equal(event.returnValue, null);
-  frame.url = pathToFileURL(path.join(__dirname, '../signal/background.html')).href;
+  frame.url = pathToFileURL(path.join(__dirname, '../plugins/signal/background.html')).href;
   let release; client.sqlReadSerialized = () => new Promise(resolve => { release = resolve; });
   const pending = handlers.get('sql-channel:read')(event, 'getItemById', data);
   revision++; release(v8.serialize('old private data')); await assert.rejects(pending, /changed/);

@@ -3,12 +3,9 @@
 const FEATURES = window.HAITUO_FEATURES || [];
 const PAGE_TABS = window.HAITUO_PAGE_TABS || [];
 const TITLE_TOOLS = window.HAITUO_TITLE_TOOLS || [];
-let signalReady = window.haituo?.signalState === 'ready';
-const webEnabled = new Set(window.haituo?.webChannels || ['whatsapp', 'telegram']);
 function availableChannel(id) {
-  if (id === 'signal') return signalReady;
-  const group = String(id).split('-')[0];
-  return !['whatsapp','telegram'].includes(group) || webEnabled.has(group);
+  const p=pluginFor(id);
+  return id==='custom' || p?.kind==='catalog' || pluginReady.has(p?.id);
 }
 const catalog = () => (window.HAITUO_CHANNEL_CATALOG || []).filter(c => availableChannel(c.id));
 const BRAND = (window.haituo && window.haituo.brand) || { name: '海拓商业版', version: '0.1.0' };
@@ -27,12 +24,7 @@ function pagePermission(id) {
   return ({ staff: 'staff:manage', permissions: 'role:manage', me: 'home', appsettings: 'appearance' })[id] || id;
 }
 
-const CHANNEL_ALIASES = {
-  whatsapp: { name: 'WhatsApp', icon: 'W' },
-  telegram: { name: 'Telegram', icon: 'T' },
-  signal: { name: 'Signal', icon: 'S' },
-  line: { name: 'LINE', icon: 'L' }
-};
+const CHANNEL_ALIASES = Object.fromEntries(window.haituo.plugins.map(p=>[p.id,{name:p.name,icon:p.catalog[0].icon}]));
 
 const STORAGE = {
   mode: 'haituo.workspace.layout.v2',
@@ -360,8 +352,7 @@ function clearEditPreview() {
 // 保证旧身份的编辑预览、截图状态与内嵌渠道视图不跨身份残留。
 window.__haituoResetTransient = () => {
   clearEditPreview();
-  if (window.HaituoWebChannels && window.HaituoWebChannels.destroyAll) window.HaituoWebChannels.destroyAll();
-  if (window.HaituoSignal && window.HaituoSignal.destroyAll) window.HaituoSignal.destroyAll();
+  eachView('destroyAll');
 };
 
 function showAuth(message, isOk) {
@@ -477,9 +468,9 @@ function accountStatusLabel(acc) {
 }
 
 function tabIcon(acc) {
-  const family = acc.channel.split('-')[0];
-  if (!acc.avatar && (family === 'whatsapp' || family === 'signal')) {
-    return `<img class="channel-official-icon" src="platform-icons/haituo-${family}.svg" alt="" width="28" height="28" draggable="false">`;
+  const p = pluginFor(acc.channel);
+  if (!acc.avatar && p?.filter) {
+    return '<img class="channel-official-icon" src="../plugins/'+p.id+'/tab.svg" width="28" height="28" alt="" draggable="false">';
   }
   return window.HaituoChannelIcons.html(acc.channel, acc.avatar);
 }
@@ -555,9 +546,16 @@ function revealActiveChip() {
 }
 
 const filters = document.getElementById('platform-filters');
+for (const p of window.haituo.plugins.filter(p=>p.filter).sort((a,b)=>a.filter-b.filter)) {
+  const btn=document.createElement('button');
+  btn.type='button'; btn.dataset.filter=p.id; btn.title='只显示 '+p.name;
+  btn.setAttribute('aria-label',btn.title);
+  btn.innerHTML=tabIcon({channel:p.id})+'<span hidden></span>';
+  filters.appendChild(btn);
+}
 const translationSettings = document.getElementById('account-settings');
 let tabFilter = 'all';
-const matchesTab = (a, filter) => filter === 'all' || a.channel.split('-')[0] === filter;
+const matchesTab = (a, filter) => filter === 'all' || pluginFor(a.channel)?.id === filter;
 
 function sortedTabs() {
   const order = Platform.read('tab-order', []);
@@ -712,7 +710,7 @@ function pageTabsClick(e) {
 }
 
 function selectPage(id) {
-  if (!['home', 'account', 'accounts', 'usage', 'staff', 'announcements', 'appearance', 'providers', 'recharge', 'tg', 'system', 'permissions', 'me', 'appsettings'].includes(id) || !requirePermission(pagePermission(id))) return;
+  if (!['home', 'account', 'accounts', 'usage', 'staff', 'announcements', 'appearance', 'providers', 'recharge', 'content-feed', 'system', 'permissions', 'me', 'appsettings'].includes(id) || !requirePermission(pagePermission(id))) return;
   state.view = id;
   closePanel();
   closeAllOverlays();
@@ -734,22 +732,21 @@ function refreshIncomingSettings(panel) {
   const acc = activeAccount();
   const lang = panel.querySelector('#incoming-lang');
   const settings = acc && Platform.read('incoming-display', {}, acc.id);
-  const wa = acc?.channel.startsWith('whatsapp') && !acc.demo;
-  mode.disabled = !(acc?.demo || wa);
-  lang.disabled = !wa;
+  const incoming = pluginFor(acc?.channel)?.incoming && !acc.demo;
+  mode.disabled = !(acc?.demo || incoming);
+  lang.disabled = !incoming;
   mode.value = settings?.mode === 'translation' ? 'translation' : 'both';
   lang.value = settings?.lang || 'zh-CN';
   if (!lang.value) lang.value = 'zh-CN';
   panel.querySelector('#incoming-help').textContent = mode.disabled
-    ? '请先选择 WhatsApp 或演示账号。'
+    ? '请先选择支持译文的渠道或演示账号。'
     : acc.name + ' · ' + (acc.demo ? '演示消息使用预置译文。' : acc.local ? '本机模式仅显示已有译文。' : '切换目标语言可能消耗翻译额度。') + ' 无译文时保留原文。';
 }
 
 function renderContent() {
   refreshIncomingSettings(panelCache.get('basic-translate'));
   content.dataset.incoming = Platform.read('incoming-display', {}, activeAccount()?.id)?.mode === 'translation' ? 'translation' : 'both';
-  if (window.HaituoWebChannels) window.HaituoWebChannels.onBeforeRender();
-  if (window.HaituoSignal) window.HaituoSignal.onBeforeRender();
+  eachView('onBeforeRender');
   content.innerHTML = '';
   if (!Access.can(pagePermission(state.view))) {
     content.appendChild(Platform.denied());
@@ -775,7 +772,7 @@ function renderContent() {
   else if (state.view === 'appsettings') content.appendChild(pageWrap(window.HaituoAppSettings.page()));
   else if (state.view === 'providers') { content.appendChild(pageWrap(Platform.home(state.accounts))); window.HaituoStudio.openProviderPanel(); }
   else if (state.view === 'recharge') content.appendChild(pageWrap(Platform.recharge()));
-  else if (state.view === 'tg') content.appendChild(pageWrap(buildTgPage()));
+  else if (state.view === 'content-feed') content.appendChild(pageWrap(buildFeedPage()));
   else if (state.view === 'system') content.appendChild(pageWrap(buildSystemPage()));
   else if (state.view === 'accounts') content.appendChild(pageWrap(buildAccountsPage()));
   else content.appendChild(pageWrap(buildEmptyWorkspace()));
@@ -783,28 +780,7 @@ function renderContent() {
 
 /* ---------- 内嵌区 ---------- */
 
-const EMBED_SCRIPTS = {
-  telegram: [
-    { side: 'in', name: '陈伟', avatar: '陈', time: '10:02', text: '文件已经发到你的邮箱，请查收。', tr: '文件已发送至您的邮箱，请查收。' },
-    { side: 'out', name: '我', avatar: '我', time: '10:04', text: '收到，我今天核对样品单，明天给你确认数量。', tr: 'Bien reçu, je vérifie la liste d’échantillons aujourd’hui et je confirme la quantité demain.' },
-    { side: 'in', name: '陈伟', avatar: '陈', time: '10:06', text: '好的，数量确认后我安排顺丰寄出。', tr: '好的，数量确认后我再安排顺丰寄出。' }
-  ],
-  signal: [
-    { side: 'in', name: 'Sophie Bernard', avatar: 'SB', time: '昨天 18:20', text: 'Merci pour le devis, je le transmets à mon responsable.', tr: '谢谢您的报价，我转交给负责人。' },
-    { side: 'out', name: '我', avatar: '我', time: '昨天 18:26', text: '好的，如果需要调整数量或交期，随时告诉我。', tr: 'Très bien, n’hésitez pas à me dire si vous devez ajuster la quantité ou le délai.' },
-    { side: 'in', name: 'Sophie Bernard', avatar: 'SB', time: '昨天 18:31', text: 'Parfait, je reviens vers vous demain.', tr: '太好了，我明天再联系您。' }
-  ],
-  whatsapp: [
-    { side: 'in', name: 'Léa Martin', avatar: 'LM', time: '09:44', text: "Modèle X200, livraison à Lyon. Le client est pressé, c'est pour un événement.", tr: '型号 X200，配送到里昂。客户比较着急，是活动要用的。' },
-    { side: 'out', name: '我', avatar: '我', time: '09:46', text: '收到。X200 有现货，报价 12.8 欧元/件，里昂市区 48 小时送达。', tr: 'Bien reçu. Le X200 est en stock, à 12,80 € pièce, livraison à Lyon sous 48 h.' },
-    { side: 'in', name: 'Léa Martin', avatar: 'LM', time: '09:48', text: 'Parfait, merci beaucoup ! Je confirme la commande.', tr: '太好了，非常感谢！我确认下单。' }
-  ]
-};
-
-function embedScript(acc) {
-  const key = Object.keys(EMBED_SCRIPTS).find((k) => acc.channel.startsWith(k));
-  return EMBED_SCRIPTS[key] || EMBED_SCRIPTS.whatsapp;
-}
+function embedScript(acc) { return pluginFor(acc.channel)?.samples || []; }
 
 function embedHeadHtml(acc) {
   const meta = channelMeta(acc.channel);
@@ -884,9 +860,9 @@ function buildEmbed(acc) {
     return root;
   }
 
-  // 新增渠道注册点：WhatsApp / Telegram 网页版用 WebContentsView 内嵌（见 webchannels-view.js）；演示账号走本地 mock，不加载真实网页
-  if (window.HaituoWebChannels && window.HaituoWebChannels.supports(acc) && !acc.demo) {
-    return window.HaituoWebChannels.build(acc, currentAccount, {
+  const adapter=viewFor(acc.channel);
+  if (!acc.demo && adapter?.supports(acc)) {
+    return adapter.build(acc, currentAccount, {
       openMenu: openAccountMenu,
       setSleep: (on) => {
         if (!currentAccount()) return;
@@ -899,21 +875,7 @@ function buildEmbed(acc) {
     });
   }
 
-  // Signal 渠道：非演示账号走源码级内嵌（同进程 WebContentsView 承载真实渲染器）
-  if (window.HaituoSignal && window.HaituoSignal.supports(acc) && !acc.demo) {
-    return window.HaituoSignal.build(acc, currentAccount, {
-      openMenu: openAccountMenu,
-      setSleep: (on) => {
-        if (!currentAccount()) return;
-        acc.status = on ? 'sleep' : 'online';
-        renderAccounts();
-        renderPageTabs();
-        renderContent();
-        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
-      }
-    });
-  }
-
+  if (!acc.demo) return Platform.denied();
   const meta = channelMeta(acc.channel);
   const listHtml = '<p role="status" data-history-loading>正在读取本地消息记录…</p>';
 
@@ -1059,45 +1021,45 @@ function buildEmptyWorkspace() {
 
 /* ---------- 页签内容 ---------- */
 
-const TG_POSTS = [
+const FEED_POSTS = [
   { time: '12 分钟前', text: '法国批发渠道本周上新：X200 现货 320 件，里昂仓 48 小时送达。需要报价单的客户可直接回复本频道。', views: '1.8k', likes: 46 },
   { time: '今天 08:40', text: '汇率提醒：EUR / CNY 7.82，较昨日 +0.4%。本周计划结算的客户可以关注一下。', views: '962', likes: 21 },
   { time: '昨天 21:15', text: '售后说明：节假日期间物流时效延长 1–2 天，急单请提前备注。', views: '2.4k', likes: 63 }
 ];
 
-function buildTgPage() {
-  if (!Access.can('tg')) return Platform.denied();
+function buildFeedPage() {
+  if (!Access.can('content-feed')) return Platform.denied();
   const wrap = document.createElement('div');
-  wrap.className = 'tg-page';
+  wrap.className = 'feed-page';
   wrap.innerHTML = `<div class="wp-head">
-      <div><h1>TG频道</h1><p>频道内容同步、素材发布与互动数据概览（演示）</p></div>
+      <div><h1>内容频道</h1><p>频道内容同步、素材发布与互动数据概览（演示）</p></div>
       <div class="wp-actions">
         <button class="hp-ghost" type="button" data-toast="频道数据已刷新（演示）">刷新数据</button>
         <button class="hp-primary" type="button" data-toast="新建频道帖子（演示）">发布内容</button>
       </div>
     </div>
-    <section class="tg-hero">
-      <span class="ch-tile tg-hero-icon" data-channel="telegram-k">${window.HaituoChannelIcons.html('telegram-k')}</span>
-      <div class="tg-hero-copy">
+    <section class="feed-hero">
+      <span class="ch-tile feed-hero-icon" data-channel="custom">${window.HaituoChannelIcons.html('custom')}</span>
+      <div class="feed-hero-copy">
         <strong>海拓 · 法国批发频道</strong>
         <span>@haituo_france · 私有频道 · 2 位管理员</span>
       </div>
-      <div class="tg-stats">
+      <div class="feed-stats">
         <div><strong>8,420</strong><span>订阅</span></div>
         <div><strong>12</strong><span>本周发帖</span></div>
         <div><strong>4.6%</strong><span>互动率</span></div>
       </div>
     </section>
     <div class="wp-section-head"><h2>最近发布</h2><span class="wp-muted">自动同步 · 每 5 分钟</span></div>
-    <div class="tg-posts">
-      ${TG_POSTS.map((p) => `<article class="tg-post">
-        <header><span class="ch-tile tg-post-avatar" data-channel="telegram-k">${window.HaituoChannelIcons.html('telegram-k')}</span>
+    <div class="feed-posts">
+      ${FEED_POSTS.map((p) => `<article class="feed-post">
+        <header><span class="ch-tile feed-post-avatar" data-channel="custom">${window.HaituoChannelIcons.html('custom')}</span>
           <div><strong>海拓 · 法国批发频道</strong><span>${p.time}</span></div>
           <button class="bar-icon" type="button" data-toast="帖子操作（演示）">${ICONS.more}</button>
         </header>
         <p>${escapeHtml(p.text)}</p>
-        <div class="tg-post-cover"></div>
-        <footer><span>${ICONS.chart} ${p.views}</span><span>${p.likes} 互动</span><span class="tg-sync">已同步</span></footer>
+        <div class="feed-post-cover"></div>
+        <footer><span>${ICONS.chart} ${p.views}</span><span>${p.likes} 互动</span><span class="feed-sync">已同步</span></footer>
       </article>`).join('')}
     </div>`;
   return wrap;
@@ -1264,7 +1226,7 @@ function buildAboutPanel() {
     <div class="about-grid">
       <section class="about-card">
         <h3>产品定位</h3>
-        <p>平台自身作为主程序，翻译与账号计费是核心能力；WhatsApp、Telegram、Signal 等消息渠道作为可插拔服务逐步接入。</p>
+        <p>平台自身作为主程序，翻译与账号计费是核心能力；各消息渠道作为可插拔服务逐步接入。</p>
       </section>
       <section class="about-card">
         <h3>当前进度</h3>
@@ -1522,7 +1484,7 @@ function buildFeaturePanel(id) {
   } else if (id === 'customer') {
     wrap.innerHTML = `<div class="fx-profile">
         <span class="fx-profile-avatar">LM</span>
-        <div><strong>Léa Martin</strong><small>法国 · 里昂 · WhatsApp</small></div>
+        <div><strong>Léa Martin</strong><small>法国 · 里昂 · 在线</small></div>
         <span class="fx-tag">高意向</span>
       </div>
       <div class="fx-info-grid">
@@ -1531,7 +1493,7 @@ function buildFeaturePanel(id) {
         <div><span>邮箱</span><strong>lea@example.fr</strong></div>
         <div><span>电话</span><strong>06 12 34 56 78</strong></div>
         <div><span>客户 ID</span><strong>c_9f3a21</strong></div>
-        <div><span>来源</span><strong>WhatsApp 咨询</strong></div>
+        <div><span>来源</span><strong>在线 咨询</strong></div>
       </div>
       <div class="fx-block">
         <div class="fx-block-title">标签</div>
@@ -1547,7 +1509,7 @@ function buildFeaturePanel(id) {
         <div class="fx-timeline">
           <div><span>今天 09:48</span><p>确认 20 件 X200 订单，等待付款。</p></div>
           <div><span>昨天 16:20</span><p>发送报价单，客户询问交期。</p></div>
-          <div><span>周一</span><p>首次询盘，来自 WhatsApp 群。</p></div>
+          <div><span>周一</span><p>首次询盘，来自 在线 群。</p></div>
         </div>
       </div>
       <div class="fx-block fx-btn-row">
@@ -1640,7 +1602,7 @@ function buildFeaturePanel(id) {
           <button class="is-active" type="button" data-seg>撰写</button>
           <button type="button" data-seg>回复</button>
         </div>
-        ${fxField('格式', '<select class="fx-select"><option>WhatsApp 消息</option><option>商务邮件</option><option>正式信函</option><option>产品文案</option></select>')}
+        ${fxField('格式', '<select class="fx-select"><option>在线 消息</option><option>商务邮件</option><option>正式信函</option><option>产品文案</option></select>')}
         <div class="fx-field"><span>语气</span>
           <div class="fx-chips">
             <button class="fx-chip is-active" type="button" data-seg>专业</button>
@@ -1679,15 +1641,15 @@ function buildFeaturePanel(id) {
       </div>
       <div class="fx-block">
         <div class="fx-block-title">渠道分布</div>
-        <div class="fx-dist"><span>Telegram 频道</span><b>42%</b><div class="fx-meter"><span class="w-42"></span></div></div>
-        <div class="fx-dist"><span>WhatsApp 客户</span><b>31%</b><div class="fx-meter"><span class="w-31"></span></div></div>
-        <div class="fx-dist"><span>Signal</span><b>17%</b><div class="fx-meter"><span class="w-17"></span></div></div>
+        <div class="fx-dist"><span>社区 频道</span><b>42%</b><div class="fx-meter"><span class="w-42"></span></div></div>
+        <div class="fx-dist"><span>在线 客户</span><b>31%</b><div class="fx-meter"><span class="w-31"></span></div></div>
+        <div class="fx-dist"><span>其他渠道</span><b>17%</b><div class="fx-meter"><span class="w-17"></span></div></div>
         <div class="fx-dist"><span>其他</span><b>10%</b><div class="fx-meter"><span class="w-10"></span></div></div>
       </div>`;
   } else if (id === 'other') {
     wrap.innerHTML = `<div class="fx-block">
         <div class="fx-block-title">兼容与自动化</div>
-        ${hpToggle('WhatsApp 兼容模式', '减少新版界面导致的翻译错位', true)}
+        ${hpToggle('在线 兼容模式', '减少新版界面导致的翻译错位', true)}
         ${hpToggle('自动已读', '打开会话后自动标记已读', false)}
         ${hpToggle('剪贴板翻译', '复制文本后浮窗显示译文', true)}
         ${hpToggle('启动时恢复休眠账号', '仅恢复上次在线账号', false)}
@@ -1767,7 +1729,7 @@ function bindPanelEvents(root) {
       return showGlobalToast('无法保存显示设置');
     }
     content.dataset.incoming = prefs.mode;
-    if (!acc.demo && acc.channel.startsWith('whatsapp')) {
+    if (!acc.demo && pluginFor(acc.channel)?.incoming) {
       window.haituo.webchannels.incoming(acc.id, prefs).then(result => {
         if (!result.ok) showGlobalToast('设置已保存，重新打开账号后生效');
       }).catch(() => showGlobalToast('设置已保存，重新打开账号后生效'));
@@ -1898,8 +1860,7 @@ function deleteAccount(acc) {
   if (!requirePermission('account-delete') || !Access.account(acc.id)) return;
   const ok = window.confirm('确定删除服务「' + acc.name + '」？演示阶段仅从当前工作台移除。');
   if (!ok) return;
-  if (window.HaituoWebChannels) window.HaituoWebChannels.destroy(acc.id);
-  if (window.HaituoSignal) window.HaituoSignal.destroy(acc.id);
+  viewFor(acc.channel)?.destroy(acc.id);
   state.accounts = state.accounts.filter((a) => a.id !== acc.id);
   if (state.activeId === acc.id) state.activeId = state.accounts[0] ? state.accounts[0].id : null;
   closeAccountMenu();
@@ -1964,8 +1925,8 @@ contextMenu.addEventListener('click', (e) => {
 function catalogCardHtml(channel) {
   const custom = Boolean(channel.custom);
   const status = window.HaituoChannelIcons.status(channel.id);
-  const label = { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
-  return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="来源核验不代表商标授权或官方合作；尚未接入真实渠道">
+  const label = !channel.coming ? '已安装' : { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
+  return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="来源核验不代表商标授权或官方合作">
     <span class="ch-tile cat-icon" data-channel="${escapeHtml(channel.id)}">${window.HaituoChannelIcons.html(channel.id)}</span>
     <span class="cat-name">${escapeHtml(channel.name)}</span>
     <span class="cat-tag">${escapeHtml(channel.tag)}</span>
@@ -1992,7 +1953,7 @@ function openCatalog() {
 function openConfig(channel) {
   if (!requirePermission('catalog') || !catalog().some((c) => c.id === channel.id)) return;
   channel = catalog().find((c) => c.id === channel.id);
-  if (channel.id === 'skype') { showGlobalToast('消费者版 Skype 已停运，不创建渠道草稿'); return; }
+  if (channel.retired) { showGlobalToast('该服务已停运，不创建渠道草稿'); return; }
   state.pendingChannel = channel;
   const custom = Boolean(channel.custom || channel.url);
   cfgChannelIcon.dataset.channel = channel.id;
@@ -2243,7 +2204,7 @@ translationSettings.addEventListener('click', () => {
 refreshBtn.addEventListener('click', () => {
   refreshBtn.classList.add('is-spinning');
   setTimeout(() => refreshBtn.classList.remove('is-spinning'), 700);
-  const refresh = content.querySelector('[data-sig="refresh"], [data-webch="refresh"], [data-em-refresh]');
+  const refresh = content.querySelector('[data-em-refresh]');
   if (refresh) refresh.click();
   else showGlobalToast('请先打开要刷新的账号');
 });
@@ -2282,7 +2243,7 @@ channelForm.addEventListener('submit', async (e) => {
     return;
   }
   if(!Access.get()?.demo && !Access.get()?.local) {
-    if(custom || !['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(channel.id)) {
+    if(custom || !pluginReady.has(pluginFor(channel.id)?.id)) {
       showGlobalToast('该渠道尚未接入平台服务'); return;
     }
     const identity=Access.get(),button=channelForm.querySelector('[type="submit"]');
@@ -2492,11 +2453,8 @@ function workspaceAccounts() {
   });
 }
 window.addEventListener('haituo-channel-change', (event) => {
-  if (event.detail?.web) {
-    const { web, enabled } = event.detail;
-    if (enabled) webEnabled.add(web);
-    else webEnabled.delete(web);
-  } else signalReady = event.detail === 'ready';
+  const {id,enabled}=event.detail;
+  if(enabled)pluginReady.add(id); else pluginReady.delete(id);
   const old = new Map(state.accounts.map(a => [a.id, a]));
   state.accounts = workspaceAccounts().map(a => old.get(a.id) || a);
   if (!activeAccount()) {

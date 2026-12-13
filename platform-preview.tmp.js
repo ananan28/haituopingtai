@@ -78,7 +78,13 @@ async function run() {
   require('./app-settings').registerIpc();
   require('./screenshot').init({ getMainWindow: () => win });
   require('./src/webchannels').init({ getMainWindow: () => win });
-  require('./signal/channel').init({ getMainWindow: () => win });
+  const registry=require('./src/plugin-registry');
+  require('electron').ipcMain.on('plugins:list',event=>{
+    event.returnValue=event.sender===win.webContents ? registry.plugins.map(p=>({...p,state:p.kind==='catalog'?'catalog':'ready'})) : [];
+  });
+  for(const p of registry.active.filter(p=>p.kind==='native')){
+    require(path.join(registry.root,p.id,'channel.js')).init({getMainWindow:()=>win});
+  }
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
   await wait(`!document.querySelector('#demo-login').disabled && typeof HaituoStudio.resetSession==='function'`);
   check('startup enters explicit offline owner preview', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
@@ -178,7 +184,7 @@ async function run() {
     check('retired channel explicit', await js(`return document.querySelector('[data-channel-id="skype"]').textContent.includes('停运');`));
   }
   await shot('06-catalog');
-  await js(`openConfig(CATALOG.find(c=>c.id==='custom'));`);
+  await js(`openConfig(catalog().find(c=>c.id==='custom'));`);
   await fill('#cfg-url', 'javascript:alert(1)');
   await js(`channelForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));`);
   check('URL script rejected', await js(`return !document.querySelector('#channel-config').hidden && JSON.parse(readStorage(STORAGE.drafts,'[]')).length===0;`));

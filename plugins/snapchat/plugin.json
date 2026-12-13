@@ -1,0 +1,25 @@
+{
+  "api": 1,
+  "id": "snapchat",
+  "name": "Snapchat",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "snapchat",
+      "name": "Snapchat",
+      "icon": "SC",
+      "tag": "社媒",
+      "coming": true,
+      "order": 35,
+      "art": "snapchat.svg",
+      "source": {
+        "source": "snap.com official brand assets (BLACK_SNAPCHAT_LOGO.svg)",
+        "url": "https://www.snap.com/en-US/",
+        "obtained": "2026-10-25"
+      },
+      "wordmark": true
+    }
+  ],
+  "order": 35,
+  "styles": true
+}

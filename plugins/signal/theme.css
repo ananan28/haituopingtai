@@ -1,0 +1,4 @@
+.ch-tile[data-channel="signal"]{
+  background: linear-gradient(135deg, #3d5be0, #5479ff);
+}
+html[data-theme="light"] #app-view :is(.em-tile,.acct-avatar,.local-channel .ch-tile)[data-channel="signal"]{background:#467adf;border-radius:50%}

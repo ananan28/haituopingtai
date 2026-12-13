@@ -109,8 +109,6 @@
     <div id="acct-bar" class="acct-bar">
       <div id="platform-filters" role="group" aria-label="筛选账号">
         <button type="button" data-filter="all" title="显示全部账号" aria-label="显示全部账号"><img src="platform-icons/haituo-all.svg" alt="" draggable="false"></button>
-        <button type="button" data-filter="signal" title="只显示 Signal" aria-label="只显示 Signal"><img src="platform-icons/haituo-signal.svg" alt="" draggable="false"><span hidden></span></button>
-        <button type="button" data-filter="whatsapp" title="只显示 WhatsApp" aria-label="只显示 WhatsApp"><img src="platform-icons/haituo-whatsapp.svg" alt="" draggable="false"><span hidden></span></button>
       </div>
       <button id="tabs-prev" class="tabs-step" type="button" aria-label="向左滚动账号" hidden>‹</button>
       <div id="acct-chips" class="acct-chips" role="tablist" aria-label="渠道账号"></div>
@@ -185,7 +183,7 @@
       </header>
       <div class="catalog-search">
         <span class="catalog-search-icon"></span>
-        <input id="catalog-search" type="search" placeholder="搜索渠道，例如 Telegram、WhatsApp…" autocomplete="off" />
+        <input id="catalog-search" type="search" placeholder="搜索渠道…" autocomplete="off" />
         <span id="catalog-count" class="catalog-count"></span>
       </div>
       <div class="catalog-notice">目录仅供配置预览，真实渠道未接入。已核验素材本地加载，未核验项目使用中性图标；来源可核验不代表商标授权或官方合作。</div>
@@ -205,7 +203,7 @@
           <span id="cfg-channel-icon" class="ch-tile cfg-icon">T</span>
           <div>
             <span class="modal-kicker">端口配置</span>
-            <h2 id="cfg-title">新增 Telegram 账号</h2>
+            <h2 id="cfg-title">新增账号</h2>
           </div>
         </div>
         <button class="modal-close" data-close="channel-config" type="button" title="关闭">×</button>
@@ -492,7 +490,7 @@
   <script src="channel-icons.js"></script>
   <script src="shot-studio.js"></script>
   <script src="webchannels-view.js"></script>
-  <script src="signal-view.js"></script>
+  <script src="plugin-views.js"></script>
   <script src="app-settings.js"></script>
   <script src="message-records.js"></script>
   <script src="renderer.js"></script>

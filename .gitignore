@@ -3,14 +3,14 @@ node_modules/
 artifacts/
 supabase/.temp/
 # Signal 原生依赖（随源码迁入，非 npm 管理；main/renderer 均按此解析）
-!signal/node_modules/
+!plugins/signal/node_modules/
 
 # 构建产物
 dist/
 dist-*/
 out/
 build/
-!signal/build/
+!plugins/signal/build/
 release/
 
 # 密钥与环境变量（真实 key 绝不入库）
@@ -33,5 +33,5 @@ yarn-error.log*
 Thumbs.db
 
 # Required JavaScript entrypoints of vendored Signal dependencies.
-!signal/node_modules/**/dist/
-!signal/node_modules/**/dist/**
+!plugins/signal/node_modules/**/dist/
+!plugins/signal/node_modules/**/dist/**

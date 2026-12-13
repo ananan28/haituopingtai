@@ -88,7 +88,7 @@ test('platform service migration: ownership, reservation, settlement, refund, re
     assert.equal((await db.query('select char_quota from public.staff_accounts where id=$1',[created.staff_id])).rows[0].char_quota,2);
   });
   await t.test('local integration: desktop -> Edge handler -> real SQL billing -> port SQLite -> offline reload',async()=>{
-    const os=require('node:os');const {TranslationCache,register}=require('../src/translation-cache');
+    const os=require('node:os');const {TranslationCache,register}=require('../plugins/whatsapp/translation-cache');
     const {createTranslator}=require('../platform-translation');const {EventEmitter}=require('node:events');
     const {createHandler}=await import('../supabase/functions/platform-translate/core.mjs');
     let modelCalls=0;

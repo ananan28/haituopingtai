@@ -1,0 +1,20 @@
+{
+  "api": 1,
+  "id": "textnow",
+  "name": "TextNow",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "textnow",
+      "name": "TextNow",
+      "icon": "TN",
+      "tag": "短信",
+      "coming": true,
+      "order": 32,
+      "art": "textnow.svg",
+      "wordmark": true
+    }
+  ],
+  "order": 32,
+  "styles": true
+}

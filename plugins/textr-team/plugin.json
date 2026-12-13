@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "textr-team",
+  "name": "Textr Team",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "textr-team",
+      "name": "Textr Team",
+      "icon": "TR",
+      "tag": "短信",
+      "coming": true,
+      "order": 22,
+      "note": "官方域名状态不明（textr.net 已跳转 morphem.net，textr.com 为待售页），无法唯一确认官方素材。"
+    }
+  ],
+  "order": 22,
+  "styles": true
+}

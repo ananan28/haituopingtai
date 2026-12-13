@@ -133,7 +133,7 @@ html[data-theme="light"] #app-view {
 #app-view .platform-columns .platform-links button {min-height:52px}
 #app-view .platform-page .hp-ghost {background:var(--bar);border-color:var(--border);color:var(--text)}
 #app-view .platform-page .hp-ghost:hover {border-color:var(--accent)}
-html[data-theme="light"] #app-view :is(.em-tile,.acct-avatar,.local-channel .ch-tile)[data-channel="signal"] {background:#467adf;border-radius:50%}
+
 html[data-theme="light"] #app-view :is(.fx-panel,.platform-page) :is(.fx-select,.fx-input,.fx-textarea,.hp-ghost,.fx-field select) {background:var(--bar);border-color:var(--border);color:var(--text)}
 html[data-theme="light"] #app-view .platform-metrics :is(strong,span,small) {color:var(--text)}
 html[data-theme="light"] #app-view .fx-panel :is(.fx-form-section,.fx-section,.fx-switch-row) {border-color:var(--border)}

@@ -6,9 +6,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createHash } = require('node:crypto');
 const { parseHTML } = require('linkedom');
-const { messageKey } = require('../src/translation-cache');
+const { messageKey } = require('../plugins/whatsapp/translation-cache');
 const moduleValue = { exports: {} };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/whatsapp-cache-preload.js'),'utf8'), {
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../plugins/whatsapp/whatsapp-cache-preload.js'),'utf8'), {
   module: moduleValue, require: name => { assert.equal(name, 'electron'); return { ipcRenderer: {} }; },
   TextEncoder, Uint8Array, Int32Array, DataView
 });

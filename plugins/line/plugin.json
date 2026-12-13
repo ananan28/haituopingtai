@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "line",
+  "name": "LINE",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "line",
+      "name": "LINE",
+      "icon": "L",
+      "tag": "亚洲",
+      "coming": true,
+      "order": 5,
+      "art": "line.png"
+    }
+  ],
+  "order": 5,
+  "styles": true
+}

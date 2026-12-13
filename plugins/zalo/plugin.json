@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "zalo",
+  "name": "Zalo",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "zalo",
+      "name": "Zalo",
+      "icon": "Z",
+      "tag": "越南",
+      "coming": true,
+      "order": 20,
+      "art": "zalo.svg"
+    }
+  ],
+  "order": 20,
+  "styles": true
+}

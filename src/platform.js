@@ -40,13 +40,13 @@
       { name: '基础', perms: Object.freeze(['home', 'account', 'accounts', 'usage', 'appearance', 'other', 'about', 'logout']) },
       { name: '翻译', perms: Object.freeze(['translate', 'basic-translate', 'advanced-translate', 'screenshot']) },
       { name: '消费', perms: Object.freeze(['recharge']) },
-      { name: '渠道与内容', perms: Object.freeze(['catalog', 'account-edit', 'account-delete', 'writing', 'proxy', 'fingerprint', 'tg', 'system', 'announcements']) },
+      { name: '渠道与内容', perms: Object.freeze(['catalog', 'account-edit', 'account-delete', 'writing', 'proxy', 'fingerprint', 'content-feed', 'system', 'announcements']) },
       { name: '平台配置', perms: Object.freeze(['providers', 'pricing', 'role:manage']) },
       { name: '子账号', perms: Object.freeze(['staff:manage', 'quota:allocate', 'account:suspend', 'password:reset']) },
       { name: '审计与订单', perms: Object.freeze(['audit:read', 'order:view']) }
     ]),
     roles: Object.freeze({
-      owner: Object.freeze(['home', 'account', 'accounts', 'usage', 'appearance', 'other', 'about', 'logout', 'translate', 'basic-translate', 'advanced-translate', 'screenshot', 'recharge', 'system', 'tg', 'catalog', 'account-edit', 'account-delete', 'providers', 'announcements', 'writing', 'proxy', 'fingerprint', 'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view', 'role:manage', 'pricing']),
+      owner: Object.freeze(['home', 'account', 'accounts', 'usage', 'appearance', 'other', 'about', 'logout', 'translate', 'basic-translate', 'advanced-translate', 'screenshot', 'recharge', 'system', 'content-feed', 'catalog', 'account-edit', 'account-delete', 'providers', 'announcements', 'writing', 'proxy', 'fingerprint', 'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view', 'role:manage', 'pricing']),
       admin: Object.freeze(['home', 'account', 'accounts', 'usage', 'appearance', 'other', 'about', 'logout', 'translate', 'basic-translate', 'advanced-translate', 'screenshot', 'system', 'announcements', 'providers', 'pricing', 'catalog', 'account-edit', 'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view']),
       user: Object.freeze(['home', 'account', 'accounts', 'usage', 'appearance', 'other', 'about', 'logout', 'translate', 'basic-translate', 'advanced-translate', 'screenshot', 'recharge', 'catalog', 'account-edit', 'account-delete', 'staff:manage', 'quota:allocate', 'password:reset', 'order:view']),
       staff: Object.freeze(['home', 'account', 'accounts', 'usage', 'appearance', 'other', 'about', 'logout', 'translate', 'basic-translate', 'password:reset'])
@@ -58,7 +58,7 @@
     const user = access.get();
     const role = user.role;
     if (user.local) return node('选择聊天账号', '点击上方账号或下方列表进入会话，首次使用请在聊天区扫码登录。',
-      '<div class="local-channels">' + (accounts.map(a => `<button class="local-channel" type="button" data-platform-account="${esc(a.id)}"><span class="ch-tile" data-channel="${esc(a.channel)}">${window.HaituoChannelIcons.html(a.channel,a.avatar)}</span><strong>${esc(a.name)}</strong><small>${a.channel === 'signal' ? '内嵌客户端' : '官方网页版'}</small><span aria-hidden="true">›</span></button>`).join('') || '<p>暂无可用渠道，请在应用设置中启用。</p>') + '</div>' +
+      '<div class="local-channels">' + (accounts.map(a => `<button class="local-channel" type="button" data-platform-account="${esc(a.id)}"><span class="ch-tile" data-channel="${esc(a.channel)}">${window.HaituoChannelIcons.html(a.channel,a.avatar)}</span><strong>${esc(a.name)}</strong><small>${pluginFor(a.channel)?.kind === 'native' ? '内嵌客户端' : '官方网页版'}</small><span aria-hidden="true">›</span></button>`).join('') || '<p>暂无可用渠道，请在应用设置中启用。</p>') + '</div>' +
       '<div class="platform-links">' + go('appearance', '外观设置') + '<button class="hp-ghost" type="button" data-platform-page="appsettings">管理渠道</button></div>' +
       note('本机工作区仅使用本机渠道，未连接服务器账号、AI 翻译或计费服务。'));
     const descriptions = {
@@ -74,8 +74,8 @@
     return node('欢迎回来，' + user.label, descriptions[role],
       `<div class="platform-metrics"><section><span>${role === 'staff' ? '分配的账号' : '可见渠道账号'}</span><strong>${accounts.length}</strong><small>${user.demo ? '本地样例' : '服务端授权端口'}</small></section><section><span>${totalLabel}</span><strong>${amount('remaining')}</strong><small>${user.demo ? '不会产生真实扣费' : '翻译按服务端字符额度结算'}</small></section><section><span>本月用量（示例）</span><strong>${amount('used')}</strong><small>正式用量待服务端核验</small></section></div>` +
       `<div class="platform-columns">${card('常用入口', `<div class="platform-links">${links}</div>`)}${card('继续会话', accountsHtml || '<p>暂无已接入渠道。正式账号不会加载他人的演示会话。</p>')}</div>` +
-      (user.demo ? card('本机渠道测试', '<p>打开独立本机工作区，连接 WhatsApp、Telegram 与 Signal。不会获得服务器管理或资金权限。</p><button class="hp-primary" type="button" data-local-workspace>进入本机渠道工作区</button>') : '') +
-      card('平台状态', user.demo ? '<ul class="platform-status"><li>聊天：当前是海拓自制演示，非官方聊天页面。</li><li>翻译与模型：本地预览，不调用真实模型，不扣真实余额。</li><li>支付、正式员工管理、配置同步：待后端部署与验收。</li><li>官方网页版渠道后续保留原生操作；Signal 桌面模块需完成 AGPL 合规核查。</li></ul>' : '<ul class="platform-status"><li>端口归属由服务器核验。</li><li>WhatsApp 已接平台翻译服务接口；启用后按成功翻译原文字符结算，失败释放预占额度。</li><li>余额与用量查询界面尚待接入，不展示虚构数值。</li><li>Signal、Telegram 翻译及截图、语音等入口仍待融合；支付未开通。线上可用性以部署与验收为准。</li></ul>') +
+      (user.demo ? card('本机渠道测试', '<p>打开独立本机工作区，打开已安装的渠道。不会获得服务器管理或资金权限。</p><button class="hp-primary" type="button" data-local-workspace>进入本机渠道工作区</button>') : '') +
+      card('平台状态', user.demo ? '<ul class="platform-status"><li>聊天：当前是海拓自制演示，非官方聊天页面。</li><li>翻译与模型：本地预览，不调用真实模型，不扣真实余额。</li><li>支付、正式员工管理、配置同步：待后端部署与验收。</li><li>已安装渠道可在应用设置中启用和关闭。</li></ul>' : '<ul class="platform-status"><li>端口归属由服务器核验。</li><li>部分渠道已接平台翻译服务接口；启用后按成功翻译原文字符结算，失败释放预占额度。</li><li>余额与用量查询界面尚待接入，不展示虚构数值。</li><li>部分渠道翻译及截图、语音等入口仍待融合；支付未开通。线上可用性以部署与验收为准。</li></ul>') +
       note('切换首页不会清空当前账号草稿。演示资料与服务器身份分区保存，不迁移或覆盖旧版未归属的本地存档。'));
   }
 

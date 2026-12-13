@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');const{parseHTML}=require('linkedom');
-const{install,hash}=require('../src/wa-preload');
+const{install,hash}=require('../plugins/whatsapp/wa-preload');
 const tick=()=>new Promise(r=>setImmediate(r));
 const source='Hello';
 const markup=(body=source,id='false_123@c.us_A')=>`<div data-id="${id}"><div class="message-in"><div data-pre-plain-text="[10:01] Alice:"><span class="selectable-text">${body}</span></div></div></div>`;

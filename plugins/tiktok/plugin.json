@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "tiktok",
+  "name": "TikTok",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "icon": "TT",
+      "tag": "短视频",
+      "coming": true,
+      "order": 18,
+      "art": "tiktok.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:Tiktok icon.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:Tiktok_icon.svg",
+        "obtained": "2026-10-25"
+      }
+    }
+  ],
+  "order": 18,
+  "styles": true
+}

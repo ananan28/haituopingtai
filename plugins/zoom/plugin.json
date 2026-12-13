@@ -1,0 +1,20 @@
+{
+  "api": 1,
+  "id": "zoom",
+  "name": "Zoom",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "zoom",
+      "name": "Zoom",
+      "icon": "ZM",
+      "tag": "会议",
+      "coming": true,
+      "order": 34,
+      "art": "zoom.png",
+      "wordmark": true
+    }
+  ],
+  "order": 34,
+  "styles": true
+}

@@ -2805,7 +2805,7 @@
 
 /* ---------- TG 页 ---------- */
 
-.tg-hero {
+.feed-hero {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -2818,108 +2818,108 @@
     linear-gradient(135deg, #1c2433, #1a1d24 65%);
 }
 
-.tg-hero-icon {
+.feed-hero-icon {
   width: 46px;
   height: 46px;
   border-radius: 13px;
   font-size: 13px;
 }
 
-.tg-hero-copy {
+.feed-hero-copy {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
 
-.tg-hero-copy strong {
+.feed-hero-copy strong {
   font-size: 14px;
   font-weight: 600;
 }
 
-.tg-hero-copy span {
+.feed-hero-copy span {
   color: var(--text-dim);
   font-size: 10.5px;
 }
 
-.tg-stats {
+.feed-stats {
   display: flex;
   gap: 22px;
   margin-left: auto;
 }
 
-.tg-stats div {
+.feed-stats div {
   display: flex;
   flex-direction: column;
   gap: 2px;
   text-align: right;
 }
 
-.tg-stats strong {
+.feed-stats strong {
   font-size: 17px;
   font-weight: 600;
 }
 
-.tg-stats span {
+.feed-stats span {
   color: var(--text-dim);
   font-size: 9px;
 }
 
-.tg-posts {
+.feed-posts {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.tg-post {
+.feed-post {
   padding: 15px 17px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg-panel);
 }
 
-.tg-post header {
+.feed-post header {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 9px;
 }
 
-.tg-post-avatar {
+.feed-post-avatar {
   width: 28px;
   height: 28px;
   border-radius: 8px;
   font-size: 9px;
 }
 
-.tg-post header > div {
+.feed-post header > div {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 
-.tg-post header strong {
+.feed-post header strong {
   font-size: 11px;
   font-weight: 500;
 }
 
-.tg-post header span {
+.feed-post header span {
   color: var(--text-dim);
   font-size: 9px;
 }
 
-.tg-post header .bar-icon {
+.feed-post header .bar-icon {
   margin-left: auto;
 }
 
-.tg-post > p {
+.feed-post > p {
   margin-bottom: 10px;
   color: var(--text);
   font-size: 12px;
   line-height: 1.65;
 }
 
-.tg-post-cover {
+.feed-post-cover {
   height: 78px;
   margin-bottom: 10px;
   border-radius: 8px;
@@ -2929,7 +2929,7 @@
   border: 1px solid #272b34;
 }
 
-.tg-post footer {
+.feed-post footer {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -2937,13 +2937,13 @@
   font-size: 9.5px;
 }
 
-.tg-post footer svg {
+.feed-post footer svg {
   width: 11px;
   height: 11px;
   vertical-align: -2px;
 }
 
-.tg-sync {
+.feed-sync {
   margin-left: auto;
   color: var(--accent);
 }
@@ -3751,95 +3751,6 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: -0.2px;
-}
-
-.ch-tile[data-channel="whatsapp"],
-.ch-tile[data-channel="whatsapp-pure"],
-.ch-tile[data-channel="whatsapp-bulk"] {
-  background: linear-gradient(135deg, #5b46c9, #7c5cf0);
-}
-
-.ch-tile[data-channel="telegram"],
-.ch-tile[data-channel="telegram-k"],
-.ch-tile[data-channel="telegram-a"] {
-  background: linear-gradient(135deg, #1f8fce, #37b6f0);
-}
-
-.ch-tile[data-channel="signal"] {
-  background: linear-gradient(135deg, #3d5be0, #5479ff);
-}
-
-.ch-tile[data-channel="line"],
-.ch-tile[data-channel="line-works"] {
-  background: linear-gradient(135deg, #c98d1c, #f0b429);
-  color: #201703;
-}
-
-.ch-tile[data-channel="facebook"] {
-  background: linear-gradient(135deg, #2f4b8f, #4267b2);
-}
-
-.ch-tile[data-channel="messenger"] {
-  background: linear-gradient(135deg, #2a6df5, #8a5cf6);
-}
-
-.ch-tile[data-channel="twitter"],
-.ch-tile[data-channel="threads"] {
-  background: linear-gradient(135deg, #2b303a, #465062);
-}
-
-.ch-tile[data-channel="xchat"] {
-  background: linear-gradient(135deg, #1f6feb, #4c8dff);
-}
-
-.ch-tile[data-channel="instagram"] {
-  background: linear-gradient(135deg, #b4377e, #e05a8a 55%, #e5a03c);
-}
-
-.ch-tile[data-channel="google-voice"] {
-  background: linear-gradient(135deg, #2f6fd0, #5b9dff);
-}
-
-.ch-tile[data-channel="skype"] {
-  background: linear-gradient(135deg, #2e8fd0, #4fb4e8);
-}
-
-.ch-tile[data-channel="teams"] {
-  background: linear-gradient(135deg, #4a4c8a, #7375c9);
-}
-
-.ch-tile[data-channel="tiktok"] {
-  background: linear-gradient(135deg, #1c1f26 45%, #3d2540 100%);
-  box-shadow: inset 2px 0 0 rgba(90, 220, 230, 0.35), inset -2px 0 0 rgba(230, 80, 120, 0.35);
-}
-
-.ch-tile[data-channel="discord"] {
-  background: linear-gradient(135deg, #4752c4, #6670f0);
-}
-
-.ch-tile[data-channel="zalo"] {
-  background: linear-gradient(135deg, #1c6bc9, #3d9be9);
-}
-
-.ch-tile[data-channel="viber"] {
-  background: linear-gradient(135deg, #5d48c9, #8270ef);
-}
-
-.ch-tile[data-channel="kakao"] {
-  background: linear-gradient(135deg, #d9ad2f, #f0cf57);
-  color: #2a1f04;
-}
-
-.ch-tile[data-channel="wechat"] {
-  background: linear-gradient(135deg, #6b4ee6, #9b7ef5);
-}
-
-.ch-tile[data-channel="qq"] {
-  background: linear-gradient(135deg, #2e86d8, #5cb0f0);
-}
-
-.ch-tile[data-channel="xiaohongshu"] {
-  background: linear-gradient(135deg, #c93a44, #ef5a60);
 }
 
 /* ---------- 滚动条 ---------- */

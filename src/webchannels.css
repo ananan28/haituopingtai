@@ -1,4 +1,4 @@
-/* WhatsApp / Telegram 网页版内嵌（WebContentsView 覆盖层） */
+/* 网页版内嵌（WebContentsView 覆盖层） */
 .webch-embed {
   position: relative;
 }

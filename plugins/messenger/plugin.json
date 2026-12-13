@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "messenger",
+  "name": "Messenger",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "messenger",
+      "name": "Messenger",
+      "icon": "M",
+      "tag": "社媒",
+      "coming": true,
+      "order": 9,
+      "art": "messenger.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:Facebook Messenger logo 2020.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:Facebook_Messenger_logo_2020.svg",
+        "obtained": "2026-10-25"
+      }
+    }
+  ],
+  "order": 9,
+  "styles": true
+}

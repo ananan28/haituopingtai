@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "facebook",
+  "name": "Facebook",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "facebook",
+      "name": "Facebook",
+      "icon": "f",
+      "tag": "社媒",
+      "coming": true,
+      "order": 8,
+      "art": "facebook.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:2021 Facebook icon.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:2021_Facebook_icon.svg",
+        "obtained": "2026-10-25"
+      }
+    }
+  ],
+  "order": 8,
+  "styles": true
+}

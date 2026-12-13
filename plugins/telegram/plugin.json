@@ -1,0 +1,115 @@
+{
+  "api": 1,
+  "id": "telegram",
+  "name": "Telegram",
+  "kind": "web",
+  "urls": {
+    "telegram": "https://web.telegram.org/k/",
+    "telegram-k": "https://web.telegram.org/k/",
+    "telegram-a": "https://web.telegram.org/a/"
+  },
+  "catalog": [
+    {
+      "id": "telegram-k",
+      "name": "Telegram K",
+      "icon": "TK",
+      "tag": "K 版",
+      "coming": false,
+      "order": 2,
+      "art": "telegram-k.png"
+    },
+    {
+      "id": "telegram-a",
+      "name": "Telegram A",
+      "icon": "TA",
+      "tag": "A 版",
+      "coming": false,
+      "order": 3,
+      "art": "telegram-a.svg"
+    }
+  ],
+  "order": 2,
+  "local": [
+    {
+      "id": "local:telegram-k-1",
+      "name": "Telegram K 1",
+      "channel": "telegram-k",
+      "avatar": "",
+      "account": "本机渠道 · 等待配对",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": true,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    },
+    {
+      "id": "local:telegram-a-1",
+      "name": "Telegram A 1",
+      "channel": "telegram-a",
+      "avatar": "",
+      "account": "本机渠道 · 等待配对",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": true,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ],
+  "demo": [
+    {
+      "id": "demo:tg-chen",
+      "name": "陈伟 · 样品单",
+      "channel": "telegram",
+      "avatar": "",
+      "account": "@chen_wei_b2b",
+      "status": "online",
+      "unread": 0,
+      "partition": "persist:tg-2b91",
+      "loggedIn": true,
+      "demo": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      },
+      "order": 1,
+      "staff": false
+    }
+  ],
+  "samples": [
+    {
+      "side": "in",
+      "name": "陈伟",
+      "avatar": "陈",
+      "time": "10:02",
+      "text": "文件已经发到你的邮箱，请查收。",
+      "tr": "文件已发送至您的邮箱，请查收。"
+    },
+    {
+      "side": "out",
+      "name": "我",
+      "avatar": "我",
+      "time": "10:04",
+      "text": "收到，我今天核对样品单，明天给你确认数量。",
+      "tr": "Bien reçu, je vérifie la liste d’échantillons aujourd’hui et je confirme la quantité demain."
+    },
+    {
+      "side": "in",
+      "name": "陈伟",
+      "avatar": "陈",
+      "time": "10:06",
+      "text": "好的，数量确认后我安排顺丰寄出。",
+      "tr": "好的，数量确认后我再安排顺丰寄出。"
+    }
+  ],
+  "styles": true
+}

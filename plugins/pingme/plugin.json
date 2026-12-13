@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "pingme",
+  "name": "PingMe",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "pingme",
+      "name": "PingMe",
+      "icon": "PM",
+      "tag": "短信",
+      "coming": true,
+      "order": 21,
+      "art": "pingme.png"
+    }
+  ],
+  "order": 21,
+  "styles": true
+}

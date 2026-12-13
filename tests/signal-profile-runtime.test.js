@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { ProfileRuntime, profileKey } = require('../signal/profile-runtime');
+const { ProfileRuntime, profileKey } = require('../plugins/signal/profile-runtime');
 const { nativeChecks } = require('./signal-native-checks');
 
 const encryptionKey = crypto.randomBytes(32);
@@ -50,7 +50,7 @@ test('simultaneous opens share one initialization; different identities get diff
   const f = clients(), runtime = new ProfileRuntime({ directory: '/local', clientFactory: f.factory, keyFor: async () => 'a'.repeat(64) });
   const [a, same, b] = await Promise.all([runtime.open('one', 'account'), runtime.open('one', 'account'), runtime.open('two', 'account')]);
   assert.equal(a, same); assert.notEqual(a.client, b.client); assert.equal(f.created.length, 2);
-  assert.equal(a.client.options.appVersion, require('../signal/package.json').version);
+  assert.equal(a.client.options.appVersion, require('../plugins/signal/package.json').version);
   assert.throws(() => runtime.client('unknown')); await runtime.closeAll();
 });
 

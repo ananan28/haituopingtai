@@ -88,7 +88,7 @@ test('keep-running cancels scheduled cleanup, even after an invalid timeout', ()
 test('only a matching bundled Signal component is eligible to load', t => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const { inspectSignal } = require('../src/signal-component');
+  const { inspectSignal } = require('../plugins/signal/inspect');
   const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'host-manifest-'));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   assert.equal(inspectSignal(path.join(temp,'uninstalled')).status, 'absent');

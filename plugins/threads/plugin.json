@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "threads",
+  "name": "Threads",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "threads",
+      "name": "Threads",
+      "icon": "@",
+      "tag": "社媒",
+      "coming": true,
+      "order": 11,
+      "art": "threads.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:Threads (app) logo.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:Threads_(app)_logo.svg",
+        "obtained": "2026-10-25"
+      }
+    }
+  ],
+  "order": 11,
+  "styles": true
+}

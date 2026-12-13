@@ -1420,7 +1420,7 @@
     ctx.fillRect(380, 116, 900, 680);
     ctx.fillStyle = '#8f96a8';
     ctx.font = '600 18px "Segoe UI", sans-serif';
-    ctx.fillText('Haitup Workbench · WhatsApp 会话', 110, 98);
+    ctx.fillText('海拓 · 会话', 110, 98);
     ctx.fillStyle = '#eef0f6';
     ctx.font = '600 21px "Segoe UI", sans-serif';
     ctx.fillText('Léa Martin · +33 6 12 34 56 78', 420, 160);

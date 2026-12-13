@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "cocezd",
+  "name": "Cocezd",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "cocezd",
+      "name": "Cocezd",
+      "icon": "CZ",
+      "tag": "私域",
+      "coming": true,
+      "order": 26,
+      "note": "Cocezd 无公开可核验的官方素材。"
+    }
+  ],
+  "order": 26,
+  "styles": true
+}

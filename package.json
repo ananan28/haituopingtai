@@ -12,28 +12,24 @@
     "test:db": "node staff-security.tmp.js",
     "test:ui": "electron platform-preview.tmp.js",
     "test:ocr": "node ocr-security.tmp.js",
-    "ci": "npm run test:vm && npm run test:local && npm run test:db && npm run test:service && npm run test:channels && npm run test:messages && npm run test:whatsapp && npm run test:whatsapp:store && npm run test:whatsapp:frames && npm run test:whatsapp:electron && npm run test:signal && npm run test:ui && npm run test:ocr",
+    "ci": "node --test tests/*.test.js && npm run test:vm && npm run test:db && npm run test:ui && npm run test:ocr",
     "test:channels": "node --test tests/channel-isolation.test.js",
     "test:package": "node scripts/verify-package.js",
     "test:messages": "node --test tests/message-store.test.js tests/messages-ipc.test.js",
-    "prepare:signal": "node scripts/prepare-signal-native.js",
-    "test:signal": "node --test tests/signal-profile-runtime.test.js tests/signal-service.test.js",
-    "test:signal:electron": "electron tests/signal-native-electron.js",
-    "prestart": "npm run prepare:signal",
-    "predist": "npm run prepare:signal",
-    "test:signal:view": "electron tests/signal-view-electron.js",
+    "prestart": "npm run prepare:plugins",
+    "predist": "npm run prepare:plugins",
     "test:local": "node --test tests/local-workspace.test.js",
-    "test:whatsapp": "node --test tests/translation-cache.test.js tests/whatsapp-cache.test.js",
-    "test:whatsapp:electron": "electron tests/whatsapp-cache-electron.js",
     "test:service": "node --test tests/platform-service.test.js tests/platform-service-db.test.js",
-    "test:whatsapp:store": "node --test tests/translation-store.test.js tests/wa-ipc.test.js tests/wa-preload.test.js tests/wa-dom-hook.test.js",
-    "test:whatsapp:frames": "electron tests/wa-before-paint-electron.js",
     "dist:mac": "electron-builder --mac dmg --arm64 --publish never",
-    "predist:mac": "npm run prepare:signal && node scripts/prepare-signal-macos.js",
-    "start:core": "electron . --without-signal",
+    "predist:mac": "node scripts/prepare-plugins.js --mac",
+    "start:core": "electron . --without-plugins",
     "dist:core": "electron-builder --config scripts/core-build.cjs --publish never",
     "test:host": "node --test tests/optional-channel.test.js tests/channel-isolation.test.js tests/channel-manager.test.js",
-    "test:host:electron": "electron tests/host-electron.js"
+    "test:host:electron": "electron tests/host-electron.js",
+    "prepare:plugins": "node scripts/prepare-plugins.js",
+    "test:plugins": "node --test tests/*.test.js",
+    "dist:selected": "electron-builder --config scripts/selected-build.cjs --publish never",
+    "test:core": "node scripts/verify-core.js && electron tests/host-electron.js --test-core"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.16",
@@ -69,15 +65,16 @@
       "app-settings.js",
       "package.json",
       "src/**",
-      "signal/**",
-      "assets/**",
+      "plugins/**",
+      "assets/ocr.ps1",
       "!**/.env*",
       "!**/*.tmp.js",
       "!**/*.log",
       "message-store.js",
       "messages-ipc.js",
       "platform-translation.js",
-      "!signal/bundles/main.js"
+      "!plugins/*/bundles/main.js",
+      "!plugins/*/prepare-*.js"
     ],
     "asar": true,
     "win": {
@@ -107,8 +104,8 @@
       "deleteAppDataOnUninstall": false
     },
     "asarUnpack": [
-      "signal/node_modules/**",
-      "signal/bundles/workers/**"
+      "plugins/*/node_modules/**",
+      "plugins/*/bundles/workers/**"
     ],
     "mac": {
       "target": [

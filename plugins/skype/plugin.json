@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "skype",
+  "name": "Skype",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "skype",
+      "name": "Skype",
+      "icon": "Sk",
+      "tag": "通话",
+      "coming": true,
+      "order": 16,
+      "retired": true
+    }
+  ],
+  "order": 16,
+  "styles": true
+}

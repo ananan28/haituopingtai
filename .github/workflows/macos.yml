@@ -4,7 +4,7 @@ on:
     branches: [codex/whatsapp-persistent-bubbles]
     paths:
       - '.github/workflows/macos.yml'
-      - 'scripts/prepare-signal-macos.js'
+      - 'plugins/signal/prepare-macos.js'
       - 'scripts/verify-package.js'
       - 'package.json'
   workflow_dispatch:
@@ -23,14 +23,14 @@ jobs:
       - name: Verify Apple Silicon builder
         run: test "$(uname -m)" = arm64
       - run: npm ci
-      - run: npm run prepare:signal
-      - run: node scripts/prepare-signal-macos.js
+      - run: npm run prepare:plugins
+      - run: node plugins/signal/prepare-macos.js
       - name: Local cache, IPC and isolation tests
-        run: npm run test:whatsapp:store && npm run test:channels && npm run test:signal
+        run: node --test tests/translation-store.test.js tests/wa-ipc.test.js tests/wa-preload.test.js tests/wa-dom-hook.test.js && npm run test:channels && node --test tests/signal-profile-runtime.test.js tests/signal-service.test.js
       - name: WhatsApp first-frame fixture
-        run: npm run test:whatsapp:frames
+        run: npx --no-install electron tests/wa-before-paint-electron.js
       - name: Signal native SQLCipher and isolated views
-        run: npm run test:signal:electron && npm run test:signal:view
+        run: npx --no-install electron tests/signal-native-electron.js && npx --no-install electron tests/signal-view-electron.js
       - name: Build M4-compatible ARM64 DMG
         run: npm run dist:mac
       - name: Verify package and executable architecture

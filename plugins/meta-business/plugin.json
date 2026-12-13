@@ -1,0 +1,25 @@
+{
+  "api": 1,
+  "id": "meta-business",
+  "name": "Meta Business",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "meta-business",
+      "name": "Meta Business",
+      "icon": "MB",
+      "tag": "商务",
+      "coming": true,
+      "order": 33,
+      "art": "meta-business.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:Meta Platforms Inc. logo.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:Meta_Platforms_Inc._logo.svg",
+        "obtained": "2026-10-25"
+      },
+      "wordmark": true
+    }
+  ],
+  "order": 33,
+  "styles": true
+}

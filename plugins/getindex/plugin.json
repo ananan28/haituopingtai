@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "getindex",
+  "name": "GetIndex",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "getindex",
+      "name": "GetIndex",
+      "icon": "GI",
+      "tag": "客服",
+      "coming": true,
+      "order": 30,
+      "art": "getindex.png"
+    }
+  ],
+  "order": 30,
+  "styles": true
+}

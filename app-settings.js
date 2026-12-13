@@ -11,9 +11,7 @@ const access = require('./runtime-access');
 
 const DEFAULTS = Object.freeze({
   theme: 'dark',            // 'dark' | 'light' | 'system'
-  signalEnabled: true,
-  telegramEnabled: true,
-  whatsappEnabled: true,
+  ...Object.fromEntries(require('./src/plugin-registry').active.map(p=>[p.id+'Enabled',true])),
   idleMinutes: 0,
   autoUpdate: true,         // 自动检查/下载更新（发布前自测通过才推包）
   openAtLogin: false,       // 开机自启动
@@ -42,11 +40,10 @@ function sanitize(raw) {
   const out = { ...DEFAULTS };
   if (!raw || typeof raw !== 'object') return out;
   if (THEMES.includes(raw.theme)) out.theme = raw.theme;
-  for (const key of ['whatsappEnabled','telegramEnabled']) {
+  for (const key of Object.keys(DEFAULTS).filter(k=>k.endsWith('Enabled'))) {
     if (typeof raw[key] === 'boolean') out[key] = raw[key];
   }
   if ([0, 5, 15, 30, 60].includes(raw.idleMinutes)) out.idleMinutes = raw.idleMinutes;
-  if (typeof raw.signalEnabled === 'boolean') out.signalEnabled = raw.signalEnabled;
   if (typeof raw.autoUpdate === 'boolean') out.autoUpdate = raw.autoUpdate;
   if (typeof raw.openAtLogin === 'boolean') out.openAtLogin = raw.openAtLogin;
   if (CLOSE_BEHAVIORS.includes(raw.closeBehavior)) out.closeBehavior = raw.closeBehavior;
@@ -192,8 +189,7 @@ function registerIpc() {
   handle('app-settings:release', () => mainWinRef?.manager?.releaseIdle());
   handle('app-settings:get', () => ({
     ok: true,
-    component: mainWinRef?.component,
-    signalState: mainWinRef?.signalChannel?.status(),
+    pluginStates: pluginStates(),
     settings: { ...settings },
     effectiveTheme: effectiveTheme(),
     platform: process.platform,
@@ -212,15 +208,16 @@ function registerIpc() {
       return { ok: false, error: '设置保存失败' };
     }
     mainWinRef?.manager?.configure(next);
-    if (previous.signalEnabled !== next.signalEnabled) {
-      mainWinRef?.signalChannel?.setEnabled(next.signalEnabled);
-      await mainWinRef?.signalChannel?.drained();
+    for (const [id,adapter] of mainWinRef.adapters) {
+      if(previous[id+'Enabled']===next[id+'Enabled'])continue;
+      adapter.setEnabled(next[id+'Enabled']);
+      await adapter.drained();
     }
     if (themeChanged) applyTheme();
     applyOpenAtLogin();
     syncTray();
     if (autoUpdater) autoUpdater.autoDownload = settings.autoUpdate;
-    return { ok: saved, component: mainWinRef?.component, signalState: mainWinRef?.signalChannel?.status(), settings: { ...settings }, effectiveTheme: effectiveTheme() };
+    return { ok: saved, pluginStates: pluginStates(), settings: { ...settings }, effectiveTheme: effectiveTheme() };
   });
 
   handle('app-settings:checkUpdate', () => checkForUpdates());
@@ -228,13 +225,16 @@ function registerIpc() {
 
 /* ---------- 初始化 ---------- */
 
+function pluginStates(){
+  return Object.fromEntries(require('./src/plugin-registry').active.map(p=>[p.id,mainWinRef.status(p.id)]));
+}
 function init(options) {
   options = options || {};
   mainWinRef = options;
   brand = options.brand || brand;
   load();
   options.manager?.configure(settings);
-  options.signalChannel?.setEnabled(settings.signalEnabled);
+  for(const [id,adapter] of options.adapters) adapter.setEnabled(settings[id+'Enabled']);
   applyTheme();
   applyOpenAtLogin();
   syncTray();

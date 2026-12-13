@@ -1,0 +1,4 @@
+.ch-tile[data-channel="line"]{
+  background: linear-gradient(135deg, #c98d1c, #f0b429);
+  color: #201703;
+}

@@ -1,11 +1,7 @@
 'use strict';
 
 // Host owns the list. The renderer cannot register code or supply module paths.
-const groups = new Map([
-  ['whatsapp', 'whatsapp'], ['whatsapp-pure', 'whatsapp'], ['whatsapp-business', 'whatsapp'],
-  ['telegram', 'telegram'], ['telegram-k', 'telegram'], ['telegram-a', 'telegram'],
-  ['signal', 'signal']
-]);
+const { groups } = require('./plugin-registry');
 
 function channelManager({ now = Date.now, schedule = setTimeout, cancel = clearTimeout } = {}) {
   const records = new Map();
@@ -54,7 +50,7 @@ function channelManager({ now = Date.now, schedule = setTimeout, cancel = clearT
   function configure(settings) {
     const minutes = settings.idleMinutes;
     idleMs = [5, 15, 30, 60].includes(minutes) ? minutes * 60000 : 0;
-    for (const name of ['whatsapp', 'telegram']) {
+    for (const name of new Set(groups.values())) {
       if (settings[name + 'Enabled'] === false) permitted.delete(name);
       else permitted.add(name);
     }

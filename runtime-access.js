@@ -6,7 +6,7 @@ const COMMON = ['home', 'account', 'accounts', 'usage', 'appearance', 'other', '
 const TRANSLATE = ['translate', 'basic-translate', 'advanced-translate', 'screenshot'];
 // 权限点按《权限能力范围方案》矩阵白名单化；agent 已并入 user（代理=商户，同一角色）。
 const RULES = {
-  owner: [...COMMON, ...TRANSLATE, 'recharge', 'system', 'tg', 'catalog', 'account-edit', 'account-delete',
+  owner: [...COMMON, ...TRANSLATE, 'recharge', 'system', 'content-feed', 'catalog', 'account-edit', 'account-delete',
     'providers', 'announcements', 'writing', 'proxy', 'fingerprint',
     'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view', 'role:manage', 'pricing'],
   admin: [...COMMON, ...TRANSLATE, 'system', 'announcements', 'providers', 'pricing', 'catalog', 'account-edit',
@@ -17,7 +17,7 @@ const RULES = {
 };
 const LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 const ROLES = ['owner', 'admin', 'user', 'staff'];
-const ACCOUNT_IDS = ['wa-lea', 'tg-chen', 'wa-group', 'sg-sophie'];
+const registry = require('./src/plugin-registry');
 let current = null;
 let demo = false;
 let local = false;
@@ -46,7 +46,7 @@ function identity(user, isDemo) {
     scope: isDemo ? 'demo:' + role : 'server:' + user.id,
     permissions: Object.freeze((RULES[role] || []).slice()),
     ...(!isDemo && Array.isArray(user.accounts) ? {accounts:Object.freeze(user.accounts.map(a=>Object.freeze({...a})))} : {}),
-    accountIds: Object.freeze(isDemo ? (role === 'staff' ? ['demo:wa-lea'] : ACCOUNT_IDS.map((id) => 'demo:' + id)) : serverAccounts)
+    accountIds: Object.freeze(isDemo ? registry.demo.filter(a=>role!=='staff'||a.staff).map(a=>a.id) : serverAccounts)
   });
 }
 
@@ -130,7 +130,7 @@ async function enterLocal() {
       id: 'local-workspace', email: '本机渠道工作区', role: 'user', label: '本机渠道工作区',
       demo: false, local: true, revision: generation, scope: 'local:workspace',
       permissions: Object.freeze([...COMMON, 'catalog', 'account-edit', 'account-delete', 'screenshot']),
-      accountIds: Object.freeze(['local:whatsapp-1', 'local:telegram-k-1', 'local:telegram-a-1', 'local:signal-1', 'local:signal-2'])
+      accountIds: Object.freeze(registry.local.map(a=>a.id))
     });
     return { ok: true, user: current };
   } catch { return denied('无法清除旧会话，未进入本机工作区'); }

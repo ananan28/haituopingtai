@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { TranslationCache, register } = require('../src/translation-cache');
+const { TranslationCache, register } = require('../plugins/whatsapp/translation-cache');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'haituo-wa-electron-'));
 app.setPath('userData', path.join(directory, 'app'));
 let win, store;
@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
   win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
   win.setSize(1280, 820);
   const view = new WebContentsView({ webPreferences: { session: isolated, sandbox: true, contextIsolation: true, nodeIntegration: false,
-    preload: path.join(__dirname, '../src/whatsapp-cache-preload.js') } });
+    preload: path.join(__dirname, '../plugins/whatsapp/whatsapp-cache-preload.js') } });
   win.contentView.addChildView(view); view.setBounds({ x: 0, y: 0, width: 1280, height: 820 });
   const wc = view.webContents;
   const errors = []; wc.on('preload-error', (_e, _file, error) => errors.push(String(error)));

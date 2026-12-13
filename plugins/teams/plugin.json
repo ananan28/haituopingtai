@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "teams",
+  "name": "Microsoft Teams",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "teams",
+      "name": "Microsoft Teams",
+      "icon": "T",
+      "tag": "商务",
+      "coming": true,
+      "order": 17,
+      "art": "teams.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:Microsoft Office Teams (2025–present).svg",
+        "url": "https://commons.wikimedia.org/wiki/File:Microsoft_Office_Teams_(2025%E2%80%93present).svg",
+        "obtained": "2026-10-25"
+      }
+    }
+  ],
+  "order": 17,
+  "styles": true
+}

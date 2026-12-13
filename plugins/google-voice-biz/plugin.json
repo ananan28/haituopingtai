@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "google-voice-biz",
+  "name": "Google Voice 商务",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "google-voice-biz",
+      "name": "Google Voice 商务",
+      "icon": "GB",
+      "tag": "语音",
+      "coming": true,
+      "order": 15,
+      "art": "google-voice.svg"
+    }
+  ],
+  "order": 15,
+  "styles": true
+}

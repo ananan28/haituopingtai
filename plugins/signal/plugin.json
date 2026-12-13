@@ -1,0 +1,102 @@
+{
+  "api": 1,
+  "id": "signal",
+  "name": "Signal",
+  "kind": "native",
+  "filter": 1,
+  "catalog": [
+    {
+      "id": "signal",
+      "name": "Signal",
+      "icon": "S",
+      "tag": "加密",
+      "coming": false,
+      "order": 4,
+      "art": "signal.svg"
+    }
+  ],
+  "order": 4,
+  "local": [
+    {
+      "id": "local:signal-1",
+      "name": "Signal 1",
+      "channel": "signal",
+      "avatar": "",
+      "account": "本机渠道 · 等待配对",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": true,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    },
+    {
+      "id": "local:signal-2",
+      "name": "Signal 2",
+      "channel": "signal",
+      "avatar": "",
+      "account": "本机渠道 · 等待配对",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": true,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ],
+  "demo": [
+    {
+      "id": "demo:sg-sophie",
+      "name": "Sophie Bernard",
+      "channel": "signal",
+      "avatar": "",
+      "account": "+33 7 88 20 14 09",
+      "status": "sleep",
+      "unread": 0,
+      "partition": "persist:sg-43d0",
+      "loggedIn": true,
+      "demo": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      },
+      "order": 3,
+      "staff": false
+    }
+  ],
+  "samples": [
+    {
+      "side": "in",
+      "name": "Sophie Bernard",
+      "avatar": "SB",
+      "time": "昨天 18:20",
+      "text": "Merci pour le devis, je le transmets à mon responsable.",
+      "tr": "谢谢您的报价，我转交给负责人。"
+    },
+    {
+      "side": "out",
+      "name": "我",
+      "avatar": "我",
+      "time": "昨天 18:26",
+      "text": "好的，如果需要调整数量或交期，随时告诉我。",
+      "tr": "Très bien, n’hésitez pas à me dire si vous devez ajuster la quantité ou le délai."
+    },
+    {
+      "side": "in",
+      "name": "Sophie Bernard",
+      "avatar": "SB",
+      "time": "昨天 18:31",
+      "text": "Parfait, je reviens vers vous demain.",
+      "tr": "太好了，我明天再联系您。"
+    }
+  ],
+  "styles": true
+}

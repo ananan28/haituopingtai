@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "instagram",
+  "name": "Instagram",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "icon": "IG",
+      "tag": "社媒",
+      "coming": true,
+      "order": 13,
+      "art": "instagram.svg",
+      "source": {
+        "source": "Wikimedia Commons · File:Instagram logo 2022.svg",
+        "url": "https://commons.wikimedia.org/wiki/File:Instagram_logo_2022.svg",
+        "obtained": "2026-10-25"
+      }
+    }
+  ],
+  "order": 13,
+  "styles": true
+}

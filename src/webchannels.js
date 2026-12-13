@@ -1,11 +1,10 @@
-// WhatsApp / Telegram 网页版渠道内嵌（主进程）。
 // 每渠道账号一个 WebContentsView + 独立 persist session 分区，登录态互不串。
 // 本模块只在主进程被 main.js 引入；纯函数（channelUrl / partitionFor / siteAllowed）无 electron 依赖，便于单测。
 const { WebContentsView, ipcMain, app } = require('electron');
 const { storageToken, accountAllowed } = require('./channel-identity');
-const path = require('node:path');
-const translations = require('./translation-store');
-const waHooks = require('./wa-dom-hook');
+const {web,local} = require('./plugin-registry');
+const extensions = new Set([...web.values()].map(p=>p.extension).filter(Boolean));
+function flush(){ for(const ext of extensions) ext.flush?.(); }
 
 // 延迟引入 runtime-access：本文件顶层保持无副作用，避免单测时加载 auth/dotenv。
 let access = null;
@@ -15,21 +14,14 @@ function getAccess() {
 }
 
 // 渠道 → 官方网页版地址（白名单，渲染层不可传任意 URL）。
-const CHANNEL_URLS = Object.freeze({
-  whatsapp: 'https://web.whatsapp.com/',
-  'whatsapp-pure': 'https://web.whatsapp.com/',
-  'whatsapp-business': 'https://web.whatsapp.com/',
-  telegram: 'https://web.telegram.org/k/',
-  'telegram-k': 'https://web.telegram.org/k/',
-  'telegram-a': 'https://web.telegram.org/a/'
-});
+const CHANNEL_URLS = Object.freeze(Object.fromEntries([...web].map(([key,p])=>[key,p.url])));
 
-// 账号 ID 允许 scope 前缀（如 demo:wa-lea）；仅排除路径分隔符与空白，防分区名注入。
+// 账号 ID 允许 scope 前缀；仅排除路径分隔符与空白，防分区名注入。
 const ACCOUNT_ID_RE = /^[^\s/\\]{1,128}$/;
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
 
 function channelUrl(channel) {
-  return CHANNEL_URLS[channel] || null;
+  return web.get(channel)?.url || null;
 }
 
 // Persist sessions by verified identity + channel + exact account ID.
@@ -91,7 +83,7 @@ function notify(accountId, type, detail) {
 function destroy(accountId) {
   const entry = views.get(accountId);
   if (!entry) return;
-  translations.flush();
+  web.get(entry.channel)?.extension?.flush?.();
   const win = mainWindow();
   if (win) {
     try { win.contentView.removeChildView(entry.view); } catch { /* 已移除则忽略 */ }
@@ -113,14 +105,14 @@ function incomingPrefs(value) {
     lang:['zh-CN','en','fr'].includes(value?.lang) ? value.lang : 'zh-CN'};
 }
 function updateIncoming(entry, prefs) {
-  if (!entry.channel.startsWith('whatsapp')) return;
+  if (!web.get(entry.channel)?.extension) return;
   entry.incoming = incomingPrefs(prefs);
   entry.view.webContents.send('translation:incoming', entry.incoming);
 }
 function createView(accountId, channel, prefs) {
   if (manager && !manager.allows(channel)) return { ok: false, error: '渠道已关闭' };
   const identity = getAccess().current();
-  if (identity?.local && accountId !== 'local:' + channel + '-1') return { ok:false, error:'本机账号渠道不匹配' };
+  if (identity?.local && !local.some(a=>a.id===accountId && a.channel===channel)) return { ok:false, error:'本机账号渠道不匹配' };
   const accounts=identity?.accounts;
   if(accounts && !accounts.some(a=>a.id===accountId && a.channel===channel)) return {ok:false,error:'账号渠道不匹配'};
   const url = channelUrl(channel);
@@ -136,6 +128,7 @@ function createView(accountId, channel, prefs) {
     return { ok: true, url, created: false };
   }
 
+  const ext=web.get(channel)?.extension;
   const view = new WebContentsView({
     webPreferences: {
       partition: partitionFor(accountId, getAccess().current().scope, channel),
@@ -144,7 +137,7 @@ function createView(accountId, channel, prefs) {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : {})
+      ...(ext?.preload ? { preload: ext.preload,sandbox:false } : {})
     }
   });
 
@@ -152,7 +145,7 @@ function createView(accountId, channel, prefs) {
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', (event, navUrl) => {
     let host = '';
-    try { host = new URL(navUrl).hostname; } catch { /* 非法 URL 拒绝 */ }
+    try { const nav=new URL(navUrl); if(nav.protocol==='https:') host=nav.hostname; } catch { /* 非法 URL 拒绝 */ }
     if (!siteAllowed(channel, host)) event.preventDefault();
   });
   wc.setUserAgent(CHROME_UA);
@@ -171,9 +164,9 @@ function createView(accountId, channel, prefs) {
   entry.senderId = wc.id;
   views.set(accountId,entry);senders.set(entry.senderId,entry);
   wc.on('destroyed',()=>senders.delete(entry.senderId));
-  wc.on('did-start-navigation',()=>{if(channel.startsWith('whatsapp'))translations.flush();});
+  wc.on('did-start-navigation',()=>{ext?.flush?.();});
   (async()=>{
-    if(channel.startsWith('whatsapp'))await waHooks.install(wc);
+    await ext?.install?.(wc);
     if(wc.isDestroyed()||views.get(accountId)!==entry||getAccess().current()?.scope!==entry.scope)return;
     await wc.loadURL(url);
   })().catch(()=>notify(accountId,'did-fail-load',{code:-1,desc:'渠道预加载或缓存初始化失败'}));
@@ -189,11 +182,11 @@ function init(options = {}) {
     registered = true;
     app.on('before-quit', destroyAll);
     getAccess().onChange(destroyAll);
-    require('../ipc').registerWhatsAppTranslations({app,ipcMain,access:getAccess(),resolve(event){
+    for(const extension of extensions) extension.register({app,ipcMain,access:getAccess(),resolve(event){
       const entry=senders.get(event?.sender?.id);if(!entry)return null;
       const wc=entry.view.webContents;
       if(wc.isDestroyed()||event.sender!==wc||!event.senderFrame||event.senderFrame!==wc.mainFrame)return null;
-      try{return new URL(event.senderFrame.url).origin==='https://web.whatsapp.com'?entry:null;}catch{return null;}
+      try{return web.get(entry.channel)?.extension===extension && new URL(event.senderFrame.url).origin===new URL(entry.url).origin?entry:null;}catch{return null;}
     }});
   } else {
     return;
@@ -244,4 +237,4 @@ function init(options = {}) {
   });
 }
 
-module.exports = { init, channelUrl, partitionFor, siteAllowed, CHANNEL_URLS, destroyAll };
+module.exports = { flush, init, channelUrl, partitionFor, siteAllowed, CHANNEL_URLS, destroyAll };

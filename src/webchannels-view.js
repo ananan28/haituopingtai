@@ -4,10 +4,7 @@
   const api = window.haituo && window.haituo.webchannels;
   const Icons = window.HaituoChannelIcons;
 
-  const SUPPORTED = Object.freeze([
-    'whatsapp', 'whatsapp-pure', 'whatsapp-business',
-    'telegram', 'telegram-k', 'telegram-a'
-  ]);
+  const SUPPORTED = window.haituo.plugins.filter(p=>p.kind==='web').flatMap(p=>[p.id,...p.catalog.map(c=>c.id)]);
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -29,10 +26,8 @@
   }
 
   function channelLabel(channel) {
-    if (channel === 'telegram-a') return 'Telegram A';
-    if (channel === 'telegram-k' || channel === 'telegram') return 'Telegram K';
-    if (channel && channel.startsWith('whatsapp')) return 'WhatsApp';
-    return String(channel || '');
+    const plugin=pluginFor(channel);
+    return plugin?.catalog.find(c=>c.id===channel)?.name || plugin?.name || '';
   }
 
   function anyOverlayOpen() {
@@ -110,7 +105,7 @@
         </div>
         <div class="em-actions">
           <span class="em-embed-note webch-note">内嵌官方站点 · 会话隔离</span>
-          <button class="bar-icon" type="button" data-webch="refresh" title="刷新">${SVG.refresh}</button>
+          <button class="bar-icon" type="button" data-em-refresh data-webch="refresh" title="刷新">${SVG.refresh}</button>
           <button class="bar-icon" type="button" data-webch="sleep" title="休眠并释放内存">${SVG.sleep}</button>
           <button class="bar-icon" type="button" data-webch="more" title="账号菜单">${SVG.more}</button>
         </div>
@@ -195,5 +190,5 @@
   // 身份切换（登录/退出/演示角色切换）时释放全部视图：接入 access.js 既有钩子。
   window.__haituoResetTransient = destroyAll;
 
-  window.HaituoWebChannels = Object.freeze({ supports, build, onBeforeRender, destroy });
+  window.HaituoWebChannels = Object.freeze({ supports, build, onBeforeRender, destroy, destroyAll });
 })();

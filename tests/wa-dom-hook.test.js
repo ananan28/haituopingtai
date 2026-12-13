@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict');const{install}=require('../src/wa-dom-hook');
+const test=require('node:test'),assert=require('node:assert/strict');const{install}=require('../plugins/whatsapp/wa-dom-hook');
 test('CDP setup stops an existing load, attaches, enables Page and installs with runImmediately before caller navigation',async()=>{
   const calls=[];const wc={isLoading:()=>true,stop:()=>calls.push('stop'),debugger:{isAttached:()=>false,attach:v=>calls.push(['attach',v]),
     sendCommand:async(name,value)=>{calls.push([name,value]);return{};}}};

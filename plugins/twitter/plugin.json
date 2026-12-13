@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "twitter",
+  "name": "Twitter / X",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "twitter",
+      "name": "Twitter / X",
+      "icon": "X",
+      "tag": "社媒",
+      "coming": true,
+      "order": 10,
+      "art": "twitter.png"
+    }
+  ],
+  "order": 10,
+  "styles": true
+}

@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "google-voice",
+  "name": "Google Voice",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "google-voice",
+      "name": "Google Voice",
+      "icon": "GV",
+      "tag": "语音",
+      "coming": true,
+      "order": 14,
+      "art": "google-voice.svg"
+    }
+  ],
+  "order": 14,
+  "styles": true
+}

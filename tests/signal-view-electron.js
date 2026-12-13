@@ -5,9 +5,9 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { ProfileRuntime } = require('../signal/profile-runtime');
-const profiles = require('../signal/profiles');
-const signal = require('../signal/index.js');
+const { ProfileRuntime } = require('../plugins/signal/profile-runtime');
+const profiles = require('../plugins/signal/profiles');
+const signal = require('../plugins/signal/index.js');
 let runtime, directory, win;
 const views = [];
 app.disableHardwareAcceleration();
@@ -24,7 +24,7 @@ async function run() {
   const identity = { scope: 'test:signal-ui', demo: false, accountIds: ['one', 'two'] };
   const access = { current: () => identity, revision: () => 1, can: () => true };
   runtime = new ProfileRuntime({ directory: path.join(directory, 'profiles'), safeStorage: safeStorage.isEncryptionAvailable() ? safeStorage : localEncryption });
-  require('../signal/service').mount({ electron: { app, ipcMain, nativeTheme, clipboard, systemPreferences }, runtime, profiles, access });
+  require('../plugins/signal/service').mount({ electron: { app, ipcMain, nativeTheme, clipboard, systemPreferences }, runtime, profiles, access });
   win = new BrowserWindow({ width: 1200, height: 800, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
   win.setSize(1200, 800);
   for (const accountId of identity.accountIds) {

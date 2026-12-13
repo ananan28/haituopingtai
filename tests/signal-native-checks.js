@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { ProfileRuntime } = require('../signal/profile-runtime');
+const { ProfileRuntime } = require('../plugins/signal/profile-runtime');
 
 async function nativeChecks(safeStorage) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'haituo-signal-p4-'));

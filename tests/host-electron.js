@@ -21,16 +21,26 @@ async function until(check, label) {
   throw Error('Timeout: ' + label);
 }
 async function run() {
-  assert.equal(await js('haituo.signalState'), core ? 'absent' : 'ready');
+  assert.equal(await js("haituo.plugins.find(p=>p.id==='signal')?.state || 'absent'"), core ? 'absent' : 'ready');
   await js('(async()=>{ const r=await HaituoAccess.enterLocal(); if(!r.ok) throw Error(r.error); showApp(); })()');
   assert.ok(await js("document.querySelector('#acct-bar').getBoundingClientRect().bottom <= document.querySelector('#content').getBoundingClientRect().top"));
   assert.ok(await js("document.querySelector('#fx-panel').inert && document.querySelector('#fx-panel').offsetWidth === 0"));
   const filterIds = () => js("Array.from(document.querySelectorAll('#platform-filters button:not([hidden])'), b=>b.dataset.filter).join(',')");
-  assert.equal(await filterIds(), core ? 'all,whatsapp' : 'all,signal,whatsapp');
+  assert.equal(await filterIds(), core ? 'all' : 'all,signal,whatsapp');
   assert.equal(await js("Array.from(document.querySelectorAll('.acct-bar-right > button'), b=>b.id).join(',')"), 'refresh-btn,acct-add,account-settings');
   assert.ok(await js("Array.from(document.querySelectorAll('#platform-filters img')).every(img=>img.naturalWidth>0)"));
   const count = () => js("state.accounts.filter(a => a.channel === 'signal').length");
   assert.equal(await count(), core ? 0 : 2);
+  if (core) {
+    assert.equal(await js('state.accounts.length'),0);
+    assert.equal(await js('haituo.plugins.length'),0);
+    assert.ok(!fs.existsSync(path.join(root,'plugins')));
+    await js("selectPage('appsettings')");
+    assert.ok(await js("document.querySelector('#as-release') !== null"));
+    assert.equal(windows,1);
+    console.log('PASS single-window core, no plugins installed');
+    return;
+  }
   assert.ok(await js("state.accounts.some(a => a.channel === 'whatsapp')"));
   await js(`(() => {
     const [one,two] = document.querySelectorAll('#acct-chips [data-account]');
@@ -62,16 +72,13 @@ async function run() {
   assert.equal(await js("document.querySelector('#acct-chips [data-account]').dataset.account"), 'local:telegram-k-1');
   console.log('PASS standard icon order, persisted drag order and channel filtering');
   console.log('PASS independent web controls and idle policy');
-  if (core) {
-    assert.ok(!fs.existsSync(path.join(root, 'signal')));
-    assert.equal(await js("catalog().some(c=>c.id==='signal')"), false);
-  } else {
+  {
     await js("selectAccount('local:signal-1')");
     await until(() => win.contentView.children.some(v => v.webContents?.getURL().endsWith('background.html') && v.getVisible()), 'embedded Signal');
     const view = win.contentView.children.find(v => v.webContents?.getURL().endsWith('background.html'));
     let contents = view.webContents;
     await until(() => contents.executeJavaScript("!document.querySelector('.app-loading-screen--before-app-load') && !!document.body.innerText.trim()"), 'real Signal content');
-    assert.equal((await js("haituo.signal.open('local:whatsapp-1')")).ok, false);
+    assert.equal((await js("haituo.adapters.signal.open('local:whatsapp-1')")).ok, false);
     await js("document.querySelector('[data-filter=signal]').click()");
     assert.equal(await js("document.querySelectorAll('#acct-chips [data-account]').length"), 2);
     await js("document.querySelector('[data-filter=all]').click()");
@@ -149,7 +156,7 @@ async function run() {
     console.log('PASS active view retained, background released and reopened');
     await js("selectPage('appsettings'); document.querySelector('#as-signal').click()");
     await until(async () => (await count()) === 0 && contents.isDestroyed(), 'release view');
-    assert.equal((await js("haituo.signal.open('local:signal-1')")).ok, false);
+    assert.equal((await js("haituo.adapters.signal.open('local:signal-1')")).ok, false);
     assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'app-settings.json'))).signalEnabled, false);
     await js("document.querySelector('#as-signal').click()");
     await until(async () => (await count()) === 2, 'restore Signal');

@@ -1,0 +1,25 @@
+{
+  "api": 1,
+  "id": "tigergpt",
+  "name": "TigerGPT",
+  "kind": "catalog",
+  "catalog": [
+    {
+      "id": "tigergpt",
+      "name": "TigerGPT",
+      "icon": "TG",
+      "tag": "AI 客服",
+      "coming": true,
+      "order": 28,
+      "art": "tigergpt.png",
+      "source": {
+        "source": "tigergpt.com official site (logo_tigergpt.png)",
+        "url": "https://www.tigergpt.com/",
+        "obtained": "2026-10-25"
+      },
+      "wordmark": true
+    }
+  ],
+  "order": 28,
+  "styles": true
+}
