@@ -119,5 +119,7 @@
     "web.whatsapp.com",
     "www.whatsapp.com",
     "whatsapp.com"
-  ]
+  ],
+  "composer": "#main footer [role=\"textbox\"][contenteditable=\"true\"]",
+  "inbound": "#main .message-in [data-pre-plain-text] .selectable-text"
 }

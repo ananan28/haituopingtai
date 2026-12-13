@@ -129,7 +129,7 @@ async function enterLocal() {
     current = Object.freeze({
       id: 'local-workspace', email: '本机渠道工作区', role: 'user', label: '本机渠道工作区',
       demo: false, local: true, revision: generation, scope: 'local:workspace',
-      permissions: Object.freeze([...COMMON, 'catalog', 'account-edit', 'account-delete', 'screenshot']),
+      permissions: Object.freeze([...COMMON, 'catalog', 'account-edit', 'account-delete', 'screenshot','basic-translate']),
       accountIds: Object.freeze(registry.local.map(a=>a.id))
     });
     return { ok: true, user: current };

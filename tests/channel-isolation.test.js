@@ -108,6 +108,7 @@ function fixture(file) {
       if (name === './index.js') return signal;
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
+      if (name === './chat-language')return require('../src/chat-language');
       if (name === './plugin-registry') {
         const registry=require('../src/plugin-registry');
         const extension={preload:require.resolve('../plugins/whatsapp/wa-preload'), register(options){resolveTranslation=options.resolve;}};

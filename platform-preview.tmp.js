@@ -80,7 +80,7 @@ async function run() {
   require('./src/webchannels').init({ getMainWindow: () => win });
   const registry=require('./src/plugin-registry');
   require('electron').ipcMain.on('plugins:list',event=>{
-    event.returnValue=event.sender===win.webContents ? registry.plugins.map(p=>({...p,state:p.kind==='catalog'?'catalog':'ready'})) : [];
+    event.returnValue=event.sender===win.webContents ? registry.plugins.map(p=>({...p,state:p.kind==='catalog'?'catalog':p.defaultEnabled===false?'disabled':'ready'})) : [];
   });
   for(const p of registry.active.filter(p=>p.kind==='native')){
     require(path.join(registry.root,p.id,'channel.js')).init({getMainWindow:()=>win});
@@ -275,7 +275,7 @@ async function run() {
   await shot('14-login-minimum');
   await login('owner');
   await click('[data-local-workspace]');
-  await wait(`HaituoAccess.get()?.local===true&&state.accounts.length===5`);
+  await wait(`HaituoAccess.get()?.local===true&&state.accounts.length===9`);
   check('local workspace exposes real channels without server privileges', await js(`return state.accounts.every(a=>!a.demo&&a.local)&&!HaituoAccess.can('staff:manage')&&!HaituoAccess.can('recharge')&&!HaituoAccess.can('providers')&&document.querySelector('#role-badge').textContent.includes('无服务器权限');`));
   check('local workspace cannot call staff backend', await js(`const r=await haituo.staff.list();return !r.ok;`));
   await logout();

@@ -125,6 +125,7 @@ async function createView(accountId) {
   view.setVisible(false);
   win.contentView.addChildView(view);
   views.set(accountId, { view, profile });
+  manager?.attach?.('signal',accountId,view);
   const lost = () => {
     if (views.get(accountId)?.view !== view) return;
     destroy(accountId);

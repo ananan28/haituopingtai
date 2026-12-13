@@ -727,23 +727,11 @@ function pageWrap(node) {
 }
 
 function refreshIncomingSettings(panel) {
-  const mode = panel?.querySelector('#incoming-mode');
-  if (!mode) return;
-  const acc = activeAccount();
-  const lang = panel.querySelector('#incoming-lang');
-  const settings = acc && Platform.read('incoming-display', {}, acc.id);
-  const incoming = pluginFor(acc?.channel)?.incoming && !acc.demo;
-  mode.disabled = !(acc?.demo || incoming);
-  lang.disabled = !incoming;
-  mode.value = settings?.mode === 'translation' ? 'translation' : 'both';
-  lang.value = settings?.lang || 'zh-CN';
-  if (!lang.value) lang.value = 'zh-CN';
-  panel.querySelector('#incoming-help').textContent = mode.disabled
-    ? '请先选择支持译文的渠道或演示账号。'
-    : acc.name + ' · ' + (acc.demo ? '演示消息使用预置译文。' : acc.local ? '本机模式仅显示已有译文。' : '切换目标语言可能消耗翻译额度。') + ' 无译文时保留原文。';
+  if(panel) ChatPanel.refresh(panel,state.view==='account'?activeAccount():null);
 }
 
 function renderContent() {
+  ChatPanel.syncAuto(state.view==='account'?activeAccount():null);
   refreshIncomingSettings(panelCache.get('basic-translate'));
   content.dataset.incoming = Platform.read('incoming-display', {}, activeAccount()?.id)?.mode === 'translation' ? 'translation' : 'both';
   eachView('onBeforeRender');
@@ -1013,7 +1001,7 @@ function buildEmptyWorkspace() {
   wrap.innerHTML = `<div class="em-state">
     <span class="em-state-icon">${ICONS.plus}</span>
     <h2>还没有渠道账号</h2>
-    <p>37 个渠道和自定义 URL 当前仅保存配置草稿，真实渠道尚未接入。</p>
+    <p>请在应用设置中启用已安装的渠道，或联系管理员分配账号。</p>
     ${Access.can('catalog') ? '<button class="hp-primary em-state-btn" type="button" data-add-channel>查看渠道目录</button>' : '<p>请联系商户分配账号。</p>'}
   </div>`;
   return wrap;
@@ -1442,27 +1430,7 @@ function buildFeaturePanel(id) {
         <p class="fx-note">支持分类、变量与原文 / 译文双版本。</p>
       </div>`;
   } else if (id === 'basic-translate') {
-    wrap.innerHTML = `<div class="fx-block">
-        ${fxField('接收目标语言', `<select id="incoming-lang" class="fx-select"><option value="zh-CN">中文（简体）</option><option value="en">English</option><option value="fr">Français</option></select>`)}
-        ${fxField('收到的消息', '<select class="fx-select" id="incoming-mode"><option value="both">双语 · 原文＋译文</option><option value="translation">单语 · 仅译文</option></select>')}
-        <p class="fx-note" id="incoming-help"></p>
-        ${fxField('翻译模式', `<select class="fx-select"><option>自动翻译收到的消息</option><option>仅手动触发</option></select>`)}
-      </div>
-      <div class="fx-block">
-        <div class="fx-block-title">服务商偏好</div>
-        ${window.HaituoStudio ? window.HaituoStudio.customerDefaultSelectHtml() : ''}
-      </div>
-      <div class="fx-block">
-        ${hpToggle('始终翻译', '收到的消息自动翻译', true)}
-        ${hpToggle('历史消息补翻', '进入会话时翻译最近 30 条', true)}
-        ${hpToggle('发出消息也翻译', '发送前翻译为对方语言', false)}
-      </div>
-      <div class="fx-block">
-        <div class="fx-block-title">翻译额度</div>
-        <div class="fx-quota-line"><strong>1,284,600</strong><span>字符可用</span></div>
-        <div class="fx-meter"><span></span></div>
-        <button class="hp-ghost" type="button" data-page="recharge">前往充值中心</button>
-      </div>`;
+    ChatPanel.mount(wrap);
   } else if (id === 'advanced-translate') {
     wrap.innerHTML = `<div class="fx-block">
         ${fxField('对话记忆条数', '<input class="fx-input" type="number" min="0" max="200" value="30" />', '翻译时参考最近 N 条对话上下文')}
@@ -1719,22 +1687,7 @@ function buildFeaturePanel(id) {
 }
 
 function bindPanelEvents(root) {
-  root.addEventListener('change', event => {
-    if (!event.target.matches('#incoming-mode, #incoming-lang')) return;
-    const acc = activeAccount();
-    if (!acc || !Access.can('basic-translate') || event.target.disabled) return;
-    const prefs = {mode:root.querySelector('#incoming-mode').value, lang:root.querySelector('#incoming-lang').value};
-    if (!Platform.write('incoming-display', prefs, acc.id)) {
-      refreshIncomingSettings(root);
-      return showGlobalToast('无法保存显示设置');
-    }
-    content.dataset.incoming = prefs.mode;
-    if (!acc.demo && pluginFor(acc.channel)?.incoming) {
-      window.haituo.webchannels.incoming(acc.id, prefs).then(result => {
-        if (!result.ok) showGlobalToast('设置已保存，重新打开账号后生效');
-      }).catch(() => showGlobalToast('设置已保存，重新打开账号后生效'));
-    }
-  });
+
   root.addEventListener('click', (e) => {
     if (!requirePermission(root.dataset.featurePermission)) return;
     const seg = e.target.closest('[data-seg]');

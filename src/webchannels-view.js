@@ -105,7 +105,8 @@
           </div>
         </div>
         <div class="em-actions">
-          <span class="em-embed-note webch-note">内嵌官方站点 · 会话隔离</span>
+          <span class="em-embed-note webch-note" data-web-origin></span>
+          <button type="button" class="hp-ghost" data-webch="home" title="保留当前登录会话，返回官方入口">返回入口</button>
           <button class="bar-icon" type="button" data-em-refresh data-webch="refresh" title="刷新">${SVG.refresh}</button>
           <button class="bar-icon" type="button" data-webch="sleep" title="休眠并释放内存">${SVG.sleep}</button>
           <button class="bar-icon" type="button" data-webch="more" title="账号菜单">${SVG.more}</button>
@@ -121,6 +122,7 @@
 
     const host = root.querySelector('.webch-host');
     const statusEl = root.querySelector('[data-webch-status]');
+    const originEl = root.querySelector('[data-web-origin]');
     const loadingEl = root.querySelector('.webch-loading');
     const loadingText = root.querySelector('.webch-loading-text');
 
@@ -129,6 +131,7 @@
       if (ev.type === 'navigation-blocked') {
         statusEl.textContent = '此登录方式需要新窗口或未授权站点，请使用站内登录。';
       } else if (ev.type === 'page-response') {
+        originEl.textContent=ev.detail?.host || '';
         statusEl.textContent = '已连接 · 正在加载 '+label;
       } else if (ev.type === 'did-finish-load') {
         if(active) active.failed=false;
@@ -158,6 +161,7 @@
       if (res && res.ok) {
         active.opened = true;
         if (!res.created) {
+          originEl.textContent=res.host||'';
           active.failed=!!res.failed;
           statusEl.textContent=res.failed?'上次加载失败，请刷新':'已恢复 · '+label;
           loadingEl.classList.toggle('is-hidden',!res.failed);
@@ -178,14 +182,16 @@
       statusEl.textContent = '打开失败：服务不可用';
     });
 
-    root.querySelector('[data-webch="refresh"]').addEventListener('click', () => {
+    function reload(home) {
       if (!isValid()) return;
-      api.refresh(acc.id);
+      api.refresh(acc.id,home);
       if (active) active.failed = false;
       loadingEl.classList.remove('is-hidden');
       loadingText.textContent = '正在刷新…';
-      statusEl.textContent = '刷新中…';
-    });
+      statusEl.textContent = home?'正在返回官方入口…':'刷新中…';
+    }
+    root.querySelector('[data-webch="home"]').onclick=()=>reload(true);
+    root.querySelector('[data-webch="refresh"]').onclick=()=>reload(false);
     root.querySelector('[data-webch="sleep"]').addEventListener('click', () => {
       if (!isValid()) return;
       actions.setSleep(true);

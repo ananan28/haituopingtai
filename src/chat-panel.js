@@ -1,0 +1,153 @@
+'use strict';
+const ChatPanel=(()=>{
+  const languages={'zh-CN':'简体中文',en:'English',fr:'Français',es:'Español',de:'Deutsch',ja:'日本語',ko:'한국어',vi:'Tiếng Việt',th:'ไทย',ru:'Русский',pt:'Português',id:'Indonesia',ar:'العربية'};
+  const panels=new WeakMap();
+  let timer;
+  function syncAuto(acc){
+    clearInterval(timer);
+    if(!acc?.local||!pluginFor(acc.channel)?.inbound||!Access.can('basic-translate'))return;
+    const prefs=Platform.read('incoming-display',{},acc.id);
+    if(prefs.auto!==true)return;
+    timer=setInterval(()=>{
+      if(state.view!=='account'||activeAccount()!==acc||!Access.account(acc.id)){
+        clearInterval(timer);return;
+      }
+      window.haituo.channel.assist(acc.id,{op:'scan',lang:prefs.lang,mode:prefs.mode,engine:prefs.engine}).catch(()=>{});
+    },1000);
+  }
+  function mount(panel){
+    const choices=Object.entries(languages).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
+    panel.innerHTML=`<div class="fx-block">
+      <div class="fx-block-title" id="chat-account"></div>
+      <label class="fx-field"><span>收到的消息</span><select class="fx-select" id="incoming-mode">
+        <option value="both">双语 · 原文＋译文</option><option value="translation">单语 · 仅译文</option></select></label>
+      <label class="fx-field"><span>接收目标语言</span><select class="fx-select" id="incoming-lang">${choices}</select></label>
+      <label class="fx-field"><span>回复目标语言</span><select class="fx-select" id="outgoing-lang">${choices}</select></label>
+      <label class="fx-field" id="chat-engine-wrap"><span>本机翻译</span><select class="fx-select" id="chat-engine">
+        <option value="phrases">内置中英短语</option><option value="local">LibreTranslate · 本机服务</option></select></label>
+      <label id="chat-auto-wrap"><input id="chat-auto" type="checkbox"> 自动翻译可见来信（本机试验）</label>
+      <p class="fx-note" id="incoming-help"></p>
+    </div>
+    <div class="fx-block" id="chat-tools">
+      <button class="hp-ghost" type="button" id="chat-pick">读取选中的消息</button>
+      <label class="fx-field"><span>消息原文或回复草稿</span><textarea class="fx-textarea" id="chat-text" rows="3" maxlength="4000" placeholder="粘贴消息，或输入要翻译的回复"></textarea></label>
+      <div class="chat-actions"><button type="button" class="hp-primary" id="chat-read">翻译收到的消息</button>
+      <button type="button" class="hp-ghost" id="chat-reply">翻译回复</button></div>
+      <p class="fx-note" role="status" id="chat-note"></p>
+      <div id="chat-result" hidden>
+        <p id="chat-original" dir="auto"></p>
+        <p id="chat-answer" dir="auto"></p>
+        <div class="chat-actions"><button class="hp-ghost" type="button" id="chat-copy">复制译文</button>
+        <button class="hp-primary" type="button" id="chat-insert">填入空白输入框</button></div>
+      </div>
+      <div class="chat-actions"><button class="hp-ghost" type="button" id="chat-new">写新回复</button><button class="hp-ghost" type="button" id="chat-clear">清除译文</button></div>
+    </div>`;
+    const el=id=>panel.querySelector('#'+id);
+    const auto=el('chat-auto'),mode=el('incoming-mode'),lang=el('incoming-lang'),out=el('outgoing-lang'),engine=el('chat-engine');
+    const source=el('chat-text'),note=el('chat-note'),answer=el('chat-answer'),original=el('chat-original');
+    let account,token,epoch=0,direction;
+    function clear(){
+      epoch++;token=null;direction=null;note.textContent='';answer.textContent='';original.textContent='';
+      el('chat-result').hidden=true;
+      for(const button of panel.querySelectorAll('button'))button.disabled=false;
+    }
+    function renderMode(){
+      original.hidden=direction==='in' && mode.value==='translation';
+      source.hidden=direction==='in' && mode.value==='translation' && !!answer.textContent;
+      source.closest('label').hidden=source.hidden;
+    }
+    function help(){
+      const limited=account?.local && engine.value==='phrases';
+      for(const select of [lang,out]){
+        for(const choice of select.options)choice.disabled=limited && !['zh-CN','en'].includes(choice.value);
+        if(select.selectedOptions[0]?.disabled)select.value=select===lang?'zh-CN':'en';
+      }
+      el('incoming-help').textContent=!account?'请先打开一个账号。':account.demo?'演示会话使用预置译文。':
+        account.local?(engine.value==='phrases'?'仅匹配中英常用短语，例如“你好”和“多少钱？”。':'需先启动 127.0.0.1:5000 的翻译服务。'):
+        '点击翻译会将输入内容传给平台翻译服务，可能消耗额度。';
+    }
+    function refresh(acc){
+      if(account!==acc){account=acc;clear();source.value='';}
+      const prefs=acc && Platform.read('incoming-display',{},acc.id);
+      mode.value=prefs?.mode==='translation'?'translation':'both';
+      lang.value=Object.hasOwn(languages,prefs?.lang)?prefs.lang:'zh-CN';
+      out.value=Object.hasOwn(languages,prefs?.out)?prefs.out:'en';
+      engine.value=prefs?.engine==='local'?'local':'phrases';
+      mode.disabled=!acc;
+      lang.disabled=out.disabled=!acc||!!acc.demo;
+      el('chat-engine-wrap').hidden=!acc?.local;
+      el('chat-auto-wrap').hidden=!acc?.local||!pluginFor(acc.channel)?.inbound;
+      auto.checked=prefs?.auto===true;
+      el('chat-account').textContent=acc?.name || '聊天翻译';
+      el('chat-tools').hidden=!acc||!!acc.demo;
+      help();renderMode();
+    }
+    panels.set(panel,refresh);
+    function active(){
+      return account && activeAccount()===account && state.view==='account' && Access.can('basic-translate');
+    }
+    function call(payload){
+      return window.haituo.channel.assist(account.id,payload).catch(()=>({ok:false,error:'渠道暂时不可用'}));
+    }
+    panel.addEventListener('change',e=>{
+      if(!active()||![mode,lang,out,engine,auto].includes(e.target))return;
+      help();
+      const prefs={mode:mode.value,lang:lang.value,out:out.value,engine:engine.value,auto:auto.checked};
+      if(!Platform.write('incoming-display',prefs,account.id)){refresh(account);return showGlobalToast('无法保存设置');}
+      if(e.target!==mode){clear();}
+      renderMode();
+      content.dataset.incoming=prefs.mode;
+      if(account.demo)return;
+      syncAuto(account);
+      if(e.target!==out)call({op:e.target===mode?'mode':'clear',mode:prefs.mode});
+      if(pluginFor(account.channel)?.incoming && (e.target===mode||e.target===lang)){
+        window.haituo.webchannels.incoming(account.id,prefs).catch(()=>showGlobalToast('请重新打开该账号'));
+      }
+    });
+    source.oninput=()=>{clear();renderMode();};
+    async function run(action){
+      if(!active()||account.demo)return;
+      const stamp=++epoch;
+      const valid=()=>stamp===epoch && active();
+      if(action==='chat-new'){source.value='';clear();renderMode();source.focus();return;}
+      if(action==='chat-clear'){if(auto.checked){auto.checked=false;auto.dispatchEvent(new Event('change',{bubbles:true}));}source.value='';clear();renderMode();await call({op:'clear'});return;}
+      if(action==='chat-copy'){
+        const result=await window.haituo.clipboard.write(answer.textContent);
+        if(valid())note.textContent=result.ok?'已复制，请在聊天窗口粘贴并确认发送。':'复制失败';
+        return;
+      }
+      if(action==='chat-insert'){
+        const result=await call({op:'insert',text:answer.textContent});
+        if(valid())note.textContent=result.ok?'已填入，请核对收件人和译文后手动发送。':result.error;
+        return;
+      }
+      if(action==='chat-pick'){
+        const result=await call({op:'pick'});
+        if(!valid())return;
+        clear();renderMode();source.value=result.ok?result.text:'';
+        token=result.token;note.textContent=result.ok?'请核对选中的文字，再点击翻译。':result.error;
+        return;
+      }
+      const text=source.value.trim();
+      if(!text){note.textContent='请先读取或输入消息。';return;}
+      direction=action==='chat-reply'?'out':'in';
+      el('chat-result').hidden=true;
+      el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=true;
+      note.textContent='翻译中…';
+      const result=await call({op:'translate',text,direction,token,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value});
+      if(!valid())return;
+      el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=false;
+      answer.textContent=result.ok?result.text:'';
+      original.textContent=text;
+      el('chat-result').hidden=!result.ok;
+      el('chat-insert').hidden=direction!=='out'||!pluginFor(account.channel)?.composer;
+      note.textContent=!result.ok?result.error:result.provider+' · '+(direction==='out'?'请核对译文，手动发送。':result.inline?'已显示在消息旁。':'译文仅显示在右栏。');
+      renderMode();
+    }
+    panel.onclick=e=>{
+      const id=e.target.closest('button')?.id;
+      if(id)run(id).catch(()=>{note.textContent='操作失败，请重试。';});
+    };
+  }
+  return {mount,syncAuto,refresh:(panel,account)=>panels.get(panel)?.(account)};
+})();

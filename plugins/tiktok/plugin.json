@@ -48,5 +48,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "composer": "[data-e2e=\"message-input-area\"] [contenteditable=\"true\"]"
 }

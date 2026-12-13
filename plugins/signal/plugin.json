@@ -98,5 +98,7 @@
       "tr": "太好了，我明天再联系您。"
     }
   ],
-  "styles": true
+  "styles": true,
+  "composer": ".module-composition-input__quill .ql-editor[contenteditable=\"true\"]",
+  "inbound": ".module-message--incoming .module-message__text--incoming, .module-message__container--incoming .module-message__text"
 }

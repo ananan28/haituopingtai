@@ -19,6 +19,16 @@ function registerIpc({ status, manager } = {}) {
       }
     });
 
+  let assist;
+  handle('channel:assist',(id,request)=>{
+    if(!manager?.currentView)return {ok:false,error:'请打开本机渠道或授权账号'};
+    assist ||= require('./src/chat-assist').createAssist({
+      access, manager, registry:require('./src/plugin-registry'),
+      translate:require('./platform-translation').createTranslator({access,getClient:auth.getClient})
+    });
+    return assist(id,request);
+  });
+
   handle('auth:status', () => ({ configured: auth.isConfigured() }));
   handle('auth:signup', (email, password) => access.authenticate('signUp', email, password));
   handle('auth:signin', (email, password) => access.authenticate('signIn', email, password));

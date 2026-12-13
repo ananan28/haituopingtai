@@ -44,5 +44,7 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "composer": "#message-input textarea, textarea#message-input",
+  "inbound": ".message.incoming .message-text, .message.received .message-text"
 }

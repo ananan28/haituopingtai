@@ -45,5 +45,7 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "composer": "gv-message-input textarea",
+  "inbound": "gv-text-message-item .incoming .message-text, gv-text-message-item .inbound .message-text"
 }

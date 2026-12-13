@@ -42,5 +42,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "composer": "[data-slate-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]"
 }

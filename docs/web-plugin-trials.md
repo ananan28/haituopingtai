@@ -36,7 +36,7 @@
 ## 限制
 
 - Messenger 使用 Facebook 消息页面，XChat 使用 X 聊天入口，Google Voice 的个人与商务入口使用 Google 账号登录。各插件分区相互独立，账号权限由网站决定。[Google 登录帮助](https://support.google.com/accounts/answer/7675428?hl=en)说明嵌入式浏览器可能被拒绝。
-- 所有试接入口都只在当前 WebContentsView 内导航。新窗口、未列入插件清单的跳转及第三方弹窗登录不受支持。没有接管第三方认证，也没有为这些新入口安装消息翻译脚本。
+- 所有试接入口都只在当前 WebContentsView 内导航。新窗口、未列入插件清单的跳转及第三方弹窗登录不受支持。登录由第三方页面处理。翻译功能与限制见[个人号聊天与翻译试用](personal-chat.md)。
 - LINE Biz 和 LINE WORKS 是商务服务。个人 LINE 的 Windows 嵌入试验仍单独研发。Teams 的个人及工作网页入口在本机均返回 HTTP 404。Skype 已停服。007Chats、灶边话、Cocezd、TigerGPT 和 GetIndex 缺少能确认归属的聊天登录入口，保留目录状态。
 - [PingMe 网页短信入口](https://pingme.tel/sms-texting-web-chat-messages/)、[TextFree Web 登录说明](https://textfree.zendesk.com/hc/en-us/articles/360037764271-Troubleshooting-TextFree-Web-issues)、[Textr Team 官方入口](https://help-team.textrapp.com/en/support/solutions/articles/151000041658)。
 

@@ -36,6 +36,12 @@ jobs:
       - name: Test web plugin lifecycle with network blocked
         run: npx --no-install electron tests/web-plugins-electron.js
 
+      - name: Test message display and draft insertion with offline fixtures
+        run: |
+          node --test tests/chat-assist.test.js
+          npx --no-install electron tests/chat-assist-electron.js
+          npx --no-install electron tests/incoming-display-electron.js
+
       - name: Test VM security (runtime-security)
         run: npm run test:vm
 

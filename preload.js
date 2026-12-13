@@ -18,7 +18,7 @@ const adapters=Object.fromEntries(plugins.filter(p=>p.kind==='native').map(({id}
 contextBridge.exposeInMainWorld('haituo', {
   brand,
   plugins, adapters,
-  channel: { create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
+  channel: { assist:(id,request)=>ipcRenderer.invoke('channel:assist',id,request), create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
   messages: {
     list: (value) => ipcRenderer.invoke('messages:list', value),
     put: (value) => ipcRenderer.invoke('messages:put', value),
@@ -83,7 +83,7 @@ contextBridge.exposeInMainWorld('haituo', {
     setBounds: (accountId, rect) => ipcRenderer.invoke('webchannels:setBounds', accountId, rect),
     setVisible: (accountId, visible, background = false) => ipcRenderer.invoke('webchannels:setVisible', accountId, visible, background),
     sleep: (accountId) => ipcRenderer.invoke('webchannels:sleep', accountId),
-    refresh: (accountId) => ipcRenderer.invoke('webchannels:refresh', accountId),
+    refresh: (accountId, home=false) => ipcRenderer.invoke('webchannels:refresh', accountId, home),
     destroyAll: () => ipcRenderer.invoke('webchannels:destroyAll'),
     onEvent: (cb) => {
       const listener = (_e, payload) => cb(payload);

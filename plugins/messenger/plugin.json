@@ -51,5 +51,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "composer": "[role=\"main\"] [role=\"textbox\"][contenteditable=\"true\"][data-lexical-editor=\"true\"][aria-label=\"Message\"]"
 }

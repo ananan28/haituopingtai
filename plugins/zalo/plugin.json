@@ -44,5 +44,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "inbound": ".chat-item:not(.me) .message-in .text"
 }

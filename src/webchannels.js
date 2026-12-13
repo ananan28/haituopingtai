@@ -95,7 +95,7 @@ function destroyAll() {
 
 function incomingPrefs(value) {
   return {mode:value?.mode === 'translation' ? 'translation' : 'both',
-    lang:['zh-CN','en','fr'].includes(value?.lang) ? value.lang : 'zh-CN'};
+    lang:require('./chat-language').languages.has(value?.lang) ? value.lang : 'zh-CN'};
 }
 function updateIncoming(entry, prefs) {
   if (!web.get(entry.channel)?.extension) return;
@@ -118,7 +118,7 @@ function createView(accountId, channel, prefs) {
     if (existing.channel !== channel) return { ok: false, error: '账号渠道不匹配' };
     updateIncoming(existing, prefs);
     manager?.background(channel, accountId, false);
-    return { ok: true, url, created: false, failed:!!existing.failed };
+    return { ok: true, url, created: false, host:existing.host, failed:!!existing.failed };
   }
 
   const ext=web.get(channel)?.extension;
@@ -162,9 +162,10 @@ function createView(accountId, channel, prefs) {
     wc.setUserAgent(ua.replace(/[^\x20-\x7e]+/g,'Haituo'));
   }
   wc.on('did-navigate',(_event,_url,code)=>{
+    try { entry.host = new URL(_url).hostname; } catch { entry.host=''; }
     entry.failed = code >= 400;
     if(entry.failed) report('did-fail-load',{code,desc:'HTTP '+code});
-    else report('page-response');
+    else report('page-response',{host:entry.host});
   });
   wc.on('did-finish-load',()=>{if (!entry.failed) report('did-finish-load');});
   wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
@@ -180,6 +181,7 @@ function createView(accountId, channel, prefs) {
   entry.untrack = manager?.track(channel, accountId, () => {
     if (views.get(accountId) === entry) destroy(accountId);
   });
+  manager?.attach?.(channel,accountId,view);
   entry.senderId = wc.id;
   views.set(accountId,entry);senders.set(entry.senderId,entry);
   wc.on('destroyed',()=>senders.delete(entry.senderId));
@@ -246,11 +248,11 @@ function init(options = {}) {
     destroy(accountId);
     return { ok: true };
   });
-  ipcMain.handle('webchannels:refresh', (event, accountId) => {
+  ipcMain.handle('webchannels:refresh', (event, accountId, home) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
-    if(entry.failed) {
+    if(entry.failed || home===true) {
       entry.failed=false;
       entry.view.webContents.loadURL(entry.url).catch(()=>{});
     } else entry.view.webContents.reload();

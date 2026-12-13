@@ -150,6 +150,11 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
           if(record.id&&!record.hitReported){record.hitReported=true;send('translation:cache:hit',{chatId:chat,translationId:record.id});}
           continue;
         }
+        if(bootstrap.local){
+          node.removeAttribute('data-ht-cache-check');
+          if(slot.dataset.htState!=='empty'||slot.dataset.htKey!==key){state(slot,'empty',key);slot.replaceChildren();}
+          continue;
+        }
         const info=failures.get(key);
         if(info&&(info.count>=3||info.retryAt>Date.now())){node.removeAttribute('data-ht-cache-check');errorSlot(slot,key,info);continue;}
         // A cold/evicted record is checked before exposing its source, so a known

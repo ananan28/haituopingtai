@@ -2349,3 +2349,13 @@ button {
 }
 
 #content[data-incoming="translation"] .em-msg:not(.is-out) .em-bubble:has(+ .em-tr) { display: none; }
+
+#chat-tools [hidden], #chat-engine-wrap[hidden], #chat-tools[hidden]{display:none!important}
+#chat-tools .chat-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#chat-tools .chat-actions button{flex:1 1 auto;min-width:0;padding:7px 8px}
+#chat-tools .fx-field{margin-top:10px}
+#chat-result{border-left:3px solid #8876f4;border-radius:6px;background:rgba(123,103,239,.09);padding:10px}
+#chat-original,#chat-answer{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;line-height:1.6;margin:0}
+#chat-original{opacity:.75;padding-bottom:6px;border-bottom:1px solid #8876f44a}
+#chat-answer{font-size:15px;padding-top:4px}
+#chat-note:empty{display:none}

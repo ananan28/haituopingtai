@@ -43,5 +43,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "composer": "[data-testid=\"dmComposerTextInput\"] [contenteditable=\"true\"]"
 }

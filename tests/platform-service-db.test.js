@@ -25,6 +25,16 @@ test('platform service migration: ownership, reservation, settlement, refund, re
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[uid]);return tx.query(sql,params);
   });
   const port=(await as('authenticated',ids[0],"select public.create_channel_port('whatsapp','first') as v")).rows[0].v.id;
+  await t.test('web plugin ports are scoped to their owner and reject catalog-only channels',async()=>{
+    const registry=require('../src/plugin-registry');
+    for(const p of registry.active.filter(p=>p.preview)){
+      const result=await as('authenticated',ids[0],"select public.create_channel_port($1,$2) as v",[p.id,p.name]);
+      const {id,channel}=result.rows[0].v;
+      assert.equal(channel,p.id);
+      assert.equal((await as('authenticated',ids[1],"select id from public.channel_ports where id=$1",[id])).rows.length,0);
+    }
+    await assert.rejects(as('authenticated',ids[0],"select public.create_channel_port('unknown-plugin','invalid')"));
+  });
   const request='20000000-0000-0000-0000-000000000001',hash='a'.repeat(64);
   async function reserve(uid=ids[0],req=request,chars=5,h=hash){return (await as('service_role','',
     'select public.reserve_platform_translation($1,$2,$3,$4,$5,$6) as v',[uid,req,port,h,chars,'zh-CN'])).rows[0].v;}

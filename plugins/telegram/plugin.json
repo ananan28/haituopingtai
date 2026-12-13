@@ -115,5 +115,7 @@
   "hosts": [
     "web.telegram.org",
     "telegram.org"
-  ]
+  ],
+  "composer": ".input-message-input[contenteditable=\"true\"], #editable-message-text[contenteditable=\"true\"]",
+  "inbound": ".bubble:not(.is-out) .message .translatable-message, .Message:not(.own) .text-content"
 }

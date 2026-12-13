@@ -5,6 +5,17 @@ const { groups } = require('./plugin-registry');
 
 function channelManager({ now = Date.now, schedule = setTimeout, cancel = clearTimeout } = {}) {
   const records = new Map();
+  const targets = new Map();
+  function attach(channel,id,view) {
+    if (!allows(channel)) return;
+    const target={view,channel};
+    targets.set(id,target);
+    view.webContents.once('destroyed',()=>{ if(targets.get(id)===target)targets.delete(id); });
+  }
+  function currentView(id) {
+    const target=targets.get(id);
+    if(target && allows(target.channel) && records.has(key(target.channel,id)))return target;
+  }
   let idleMs = 0;
   const permitted = new Set(groups.values());
   const allows = channel => permitted.has(groups.get(channel));
@@ -67,6 +78,6 @@ function channelManager({ now = Date.now, schedule = setTimeout, cancel = clearT
     const results = await Promise.allSettled(targets.map(release));
     return { ok: results.every(r => r.status === 'fulfilled'), released: results.filter(r => r.status === 'fulfilled').length, ...stats() };
   }
-  return { allows, configure, track, background, stats, releaseIdle };
+  return { attach, currentView, allows, configure, track, background, stats, releaseIdle };
 }
 module.exports = { channelManager };
