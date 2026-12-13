@@ -100,6 +100,7 @@
   ],
   "styles": true,
   "composer": ".module-composition-input__quill .ql-editor[contenteditable=\"true\"]",
-  "inbound": ".module-message--incoming .module-message__text--incoming, .module-message__container--incoming .module-message__text",
-  "loginHint": "手机扫码 · 链接设备"
+  "inbound": ".module-message--incoming .module-message__text--incoming:not(.module-message__text--error):not(.module-message__text--delete-for-everyone), .module-message__container--incoming .module-message__text:not(.module-message__text--outgoing):not(.module-message__text--error):not(.module-message__text--delete-for-everyone)",
+  "loginHint": "手机扫码 · 链接设备",
+  "chatTitle": "[data-testid=\"conversation-header\"] h1, header h1, .module-ConversationHeader__header, .module-conversation-header__title, [data-testid=\"conversation-title\"]"
 }

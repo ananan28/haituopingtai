@@ -4,10 +4,11 @@ const {app,BrowserWindow,WebContentsView}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const wait=require('node:timers/promises').setTimeout;
-const root=process.argv.includes('--test-full')?path.resolve('dist/win-unpacked/resources/app.asar'):path.resolve(__dirname,'..');
+const personal=process.argv.includes('--personal');
+const root=personal?path.resolve('dist/personal-chat/win-unpacked/resources/app.asar'):process.argv.includes('--test-full')?path.resolve('dist/win-unpacked/resources/app.asar'):path.resolve(__dirname,'..');
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'ht-chat-')));
 app.disableHardwareAcceleration();
-const fixture=`<!doctype html><meta charset="utf-8"><main id="main">
+const fixture=`<!doctype html><meta charset="utf-8"><main id="main"><header class="chat-info"><span class="peer-title" dir="auto">Chat 1</span></header>
   <div class="bubble"><div class="message"><span class="translatable-message">谢谢</span></div></div>
   <div class="bubble is-out"><div class="message"><span class="translatable-message">谢谢</span></div></div>
   <p><span id="text">你好，今天有时间吗？</span></p>
@@ -29,7 +30,7 @@ async function until(fn){
   throw Error('Timeout '+fn.toString());
 }
 async function testBubbles(win){
-  const {invokePage}=require(path.join(root,'src/chat-assist'));
+  const {invokePage,createAssist}=require(path.join(root,'src/chat-assist'));
   const {active}=require(path.join(root,'src/plugin-registry'));
   const layouts={
     signal:'<div class="module-message--incoming"><span class="module-message__text--incoming">你好</span></div>',
@@ -52,7 +53,69 @@ async function testBubbles(win){
     assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'Hello');
     await invokePage(wc,{op:'clear'});
     assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'你好');
+    if(['signal','telegram','whatsapp'].includes(p.id)){
+      const account='local:test',entry={view,channel:p.id};
+      const assist=createAssist({
+        access:{current:()=>({scope:'test',local:true,accountIds:[account]}),revision:()=>1,can:()=>true},
+        manager:{currentView:()=>entry},registry:require(path.join(root,'src/plugin-registry'))
+      });
+      const engine=personal?'offline':'phrases';
+      const request={op:'scan',mode:'both',engine,lang:'zh-CN'};
+      const line=personal?'The train will arrive tomorrow morning.':'Thank you';
+      const incoming=html.replace('你好',line);
+      await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+incoming+incoming));
+      assert.ok((await assist(account,request)).ok,p.id);
+      assert.ok((await assist(account,request)).ok,p.id);
+      assert.equal((await assist(account,request)).ok,false);
+      const displayed=()=>wc.executeJavaScript("document.body.innerText");
+      assert.ok((await displayed()).includes(line));
+      assert.equal(await wc.executeJavaScript("document.querySelectorAll('[data-ht-inline=auto]').length"),2);
+      await assist(account,{op:'mode',mode:'translation'});
+      assert.ok(!(await displayed()).includes(line));
+      assert.match(await displayed(),/[一-龥]/);
+      await assist(account,{op:'clear'});
+      assert.ok((await displayed()).includes(line));
+      const editor={
+        signal:'<div class="module-ConversationHeader__header">One</div><div class="module-composition-input__quill"><div class="ql-editor" contenteditable="true"></div></div>',
+        telegram:'<div class="chat-info"><span class="peer-title">One</span></div><div id="editable-message-text" contenteditable="true"></div>',
+        whatsapp:'<div id="main"><header><span dir="auto">One</span></header><footer><div role="textbox" contenteditable="true"></div></footer></div>'
+      }[p.id];
+      const action=(op,token='draft')=>invokePage(wc,{op,token,composer:p.composer,chatTitle:p.chatTitle});
+      await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+editor));
+      assert.ok((await action('snapshot')).ok);
+      assert.ok((await action('focus')).ok);
+      await wc.executeJavaScript('document.querySelector('+JSON.stringify(p.chatTitle)+').textContent="Two"');
+      assert.equal((await action('focus')).ok,false);
+      assert.ok((await action('snapshot')).ok);
+      await wc.executeJavaScript("document.querySelector('[contenteditable]').textContent='unsent'");
+      assert.equal((await action('focus')).ok,false);
+      await wc.executeJavaScript("document.querySelector('[contenteditable]').textContent=''");
+      assert.ok((await action('focus')).ok);
+      const reply=await assist(account,{op:'translate',direction:'out',engine,lang:'en',text:personal?'我们明天上午在火车站见面。':'谢谢'});
+      assert.ok(reply.ok);
+      assert.match(reply.text,/[a-zA-Z]/);
+      assert.ok((await assist(account,{op:'insert',text:reply.text})).ok);
+      assert.equal(await wc.executeJavaScript("document.querySelector('[contenteditable]').textContent"),reply.text);
+      assert.equal((await assist(account,{op:'insert',text:reply.text})).ok,false);
+      console.log('PASS composer, draft and chat switch',p.id);
+    }
     console.log('PASS auto fixture',p.id);
+  }
+  const telegram=active.find(p=>p.id==='telegram');
+  if(telegram){
+    const html='<div class="Message" data-message-id="1"><div class="text-content">你好</div></div><div class="Message own"><div class="text-content">out</div></div>';
+    await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+html));
+    const scan=()=>invokePage(wc,{op:'scan',token:'a',inbound:telegram.inbound});
+    assert.equal((await scan()).text,'你好');
+    await invokePage(wc,{op:'retry',token:'a',delay:25});
+    assert.equal((await scan()).ok,false);
+    await wait(35);
+    assert.equal((await scan()).text,'你好');
+    await invokePage(wc,{op:'show',auto:true,token:'a',text:'你好',translation:'Hello',mode:'translation'});
+    await wc.executeJavaScript("document.querySelector('.Message').dataset.messageId='2'");
+    await until(()=>wc.executeJavaScript("!document.querySelector('[data-ht-inline]')"));
+    assert.equal((await scan()).text,'你好');
+    console.log('PASS Telegram A retry, own message exclusion and recycled row');
   }
   win.contentView.removeChildView(view);wc.close();
 }
@@ -89,6 +152,7 @@ async function run(win){
       await until(()=>guest("document.querySelector('#text').offsetHeight===0"));
       await guest("document.querySelector('#text').textContent='message edited'");
       await until(()=>guest("!document.querySelector('[data-ht-inline=manual]') && document.querySelector('#text').offsetHeight>0"));
+      if(personal)await js("if(document.querySelector('#chat-auto').checked)document.querySelector('#chat-auto').click()");
       if(acc.channel==='telegram-k'){
         await js("document.querySelector('#chat-auto').click()");
         await until(()=>guest("!!document.querySelector('.bubble [data-ht-inline]')"));
@@ -97,7 +161,14 @@ async function run(win){
         await js("document.querySelector('#chat-auto').click()");
         await until(()=>guest("!document.querySelector('.bubble [data-ht-inline]')"));
       }
-      await js("document.querySelector('#chat-new').click();document.querySelector('#chat-text').value='多少钱？';document.querySelector('#chat-reply').click()");
+      if(['whatsapp','telegram'].includes(p.id)){
+        await js(`(()=>{
+          document.querySelector('#chat-new').click();
+          const preview=document.querySelector('#chat-preview'),text=document.querySelector('#chat-text');
+          if(!preview.checked)preview.click();
+          for(const value of ['你好','多少钱？']){text.value=value;text.dispatchEvent(new Event('input'));}
+        })()`);
+      }else await js("document.querySelector('#chat-new').click();document.querySelector('#chat-text').value='多少钱？';document.querySelector('#chat-reply').click()");
       await until(()=>js("document.querySelector('#chat-answer').textContent==='How much is it?'"));
       if(['whatsapp','telegram'].includes(p.id)){
         await guest("document.querySelector('[contenteditable]').textContent='draft'");
@@ -127,4 +198,9 @@ app.once('browser-window-created',(_event,win)=>{
   win.webContents.once('did-finish-load',()=>run(win).then(()=>app.quit(),e=>{console.error(e);app.exit(1);}));
 });
 setTimeout(()=>app.exit(1),120000).unref();
-require(path.join(root,'main.js'));
+// Hide the test host before creation so it never takes desktop focus.
+const Module=require('node:module'),file=path.join(root,'main.js'),host=new Module(file);
+host.filename=file;host.paths=Module._nodeModulePaths(root);
+const source=fs.readFileSync(file,'utf8');
+assert.ok(source.includes('new BrowserWindow({'));
+host._compile(source.replace('new BrowserWindow({','new BrowserWindow({show:false,'),file);

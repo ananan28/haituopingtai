@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const wait=require('node:timers/promises').setTimeout;
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'personal-smoke-')));
 app.disableHardwareAcceleration();
-const root=path.resolve('dist/personal-v2/win-unpacked/resources/app.asar');
+const root=path.resolve('dist',process.argv.includes('--offline-chat')?'personal-chat':'personal-v2','win-unpacked/resources/app.asar');
 async function until(fn,ms=10000){
   const deadline=Date.now()+ms;
   do{try{if(await fn())return true;}catch{}await wait(250);}while(Date.now()<deadline);

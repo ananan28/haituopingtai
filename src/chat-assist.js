@@ -3,16 +3,32 @@ const {accountAllowed}=require('./channel-identity');
 const {languages,localTranslate}=require('./chat-language');
 
 // Runs in an isolated world. Inspect selections or opt-in message selectors, excluding editable fields.
-function pageAction({op,token,text,translation,mode,composer,inbound,auto}) {
+function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTitle,delay}) {
   const state=globalThis.__htAssist ||= {pairs:new Map()};
-  const forbidden='input,textarea,select,form,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-ht-slot],[data-ht-inline],[data-testid="quoted-message"],button,script,style';
+  const forbidden='input,textarea,select,form,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-ht-slot],[data-ht-inline],[data-testid="quoted-message"],[data-spoiler],.quoted-message,.reply,.ReplyMessage,.module-quote,.spoiler:not(.revealed),[aria-hidden="true"],button,script,style';
   const visible=node=>node?.isConnected && node.getClientRects().length>0;
+  function messageKey(node){
+    const row=node.closest('[data-message-id],[data-id],[data-mid]');
+    return row&&(row.getAttribute('data-message-id')||row.getAttribute('data-id')||row.getAttribute('data-mid'));
+  }
+  const title=()=>chatTitle?[...document.querySelectorAll(chatTitle)].find(visible):null;
+  const editors=()=>[...document.querySelectorAll(composer)].filter(el=>visible(el)&&!el.closest('[aria-disabled="true"],[inert]'));
+  if(op==='snapshot'&&composer){
+    const targets=editors(),heading=title();
+    state.reply={token,editor:targets.length===1?targets[0]:null,heading,name:heading?.textContent};
+    return {ok:!!state.reply.editor};
+  }
+  if(op==='retry'){
+    const pick=state.next;
+    if(pick?.token===token)state.seen.set(pick.node,{source:pick.source,until:Date.now()+delay});
+    return {ok:true};
+  }
   function restore(node,pair) {
     if(pair.hidden)node.style.display=pair.display;
-    pair.label.remove(); state.pairs.delete(node);
+    pair.label.remove(); state.pairs.delete(node);state.seen?.delete(node);
   }
   function update(node,pair,only){
-    if(!node.isConnected || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source){
+    if(!node.isConnected || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source || (pair.inbound&&!node.matches(pair.inbound)) || pair.key!==messageKey(node)){
       restore(node,pair); return;
     }
     if(only!==pair.hidden){
@@ -24,20 +40,23 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto}) {
     for(const [node,pair] of state.pairs){
       if(op==='clear')restore(node,pair); else update(node,pair,mode==='translation');
     }
-    if(op==='clear'){delete state.pick;delete state.next;delete state.seen;}
+    if(op==='clear'){delete state.pick;delete state.next;delete state.seen;delete state.reply;}
     return {ok:true};
   }
   if(op==='scan' && inbound){
     state.seen ||= new WeakMap();
-    for(const node of [...document.querySelectorAll(inbound)].reverse().slice(0,40)){
+    const nodes=document.querySelectorAll(inbound);
+    for(let i=nodes.length-1;i>=0;i--){
+      const node=nodes[i];
       if(!(node instanceof HTMLElement)||!visible(node)||node.closest(forbidden)||node.querySelector(forbidden)||node.querySelector('img,a,svg,video') ||
         node.parentElement.querySelector('[data-ht-slot][data-ht-state="hit"]') || state.pairs.has(node))continue;
       const rect=node.getBoundingClientRect();
-      if(rect.bottom<0||rect.top>innerHeight)continue;
+      if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)continue;
       const source=node.textContent;
-      if(!source.trim()||source.length>2000||state.seen.get(node)===source)continue;
-      state.seen.set(node,source);
-      state.next={node,source,token};
+      const seen=state.seen.get(node);
+      if(!source.trim()||source.length>2000||(seen?.source===source&&seen.until>Date.now()))continue;
+      state.seen.set(node,{source,until:Date.now()+20000});
+      state.next={node,source,token,inbound,key:messageKey(node)};
       return {ok:true,text:source.trim()};
     }
     return {ok:false};
@@ -54,41 +73,44 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto}) {
     if(!value||value.length>4000)return {ok:false};
     if(node instanceof HTMLElement && node.textContent.trim()===value && !node.querySelector('a,img,video,audio,svg') &&
         !node.matches('body,html,a') && !node.closest('a') && node.children.length<=8){
-      state.pick={node,source:node.textContent,token};
+      state.pick={node,source:node.textContent,token,key:messageKey(node)};
     }
     return {ok:true,text:value,inline:!!state.pick};
   }
   if(op==='show'){
     const pick=auto?state.next:state.pick;
     if(!pick||pick.token!==token||!visible(pick.node)||pick.node.textContent!==pick.source||
-       pick.source.trim()!==text || pick.node.closest(forbidden))return {ok:false};
+       pick.source.trim()!==text || pick.key!==messageKey(pick.node) || pick.node.closest(forbidden))return {ok:false};
     const node=pick.node;
+    if(auto&&(!node.matches(pick.inbound)||state.pairs.has(node)))return {ok:false};
     if(state.pairs.has(node))restore(node,state.pairs.get(node));
     if(state.pairs.size>=80)restore(...state.pairs.entries().next().value);
     const label=document.createElement('span');
-    label.setAttribute('data-ht-inline','manual');
+    label.setAttribute('data-ht-inline',auto?'auto':'manual');
     label.dir='auto';
     label.style.cssText='display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0;font-size:inherit;line-height:1.5;color:inherit';
     label.textContent=translation;
     node.after(label);
-    const pair={label,source:pick.source,display:node.style.display,hidden:false};
+    const pair={label,key:pick.key,inbound:pick.inbound,source:pick.source,display:node.style.display,hidden:false};
     state.pairs.set(node,pair);
     update(node,pair,mode==='translation');
     if(!state.observer){
       state.observer=new MutationObserver(()=>{
         for(const [el,item] of state.pairs)update(el,item,item.hidden);
       });
-      state.observer.observe(document,{subtree:true,childList:true,characterData:true});
+      state.observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-message-id','data-id','data-mid']});
     }
     return {ok:true};
   }
   if(op==='focus' && composer){
-    const targets=[...document.querySelectorAll(composer)].filter(el=>visible(el)&&
-      !el.closest('[aria-disabled="true"],[inert]') && !el.querySelector('img,video,[contenteditable="false"]') &&
-      ((el.isContentEditable && !el.textContent.trim()) || (el.tagName==='TEXTAREA' && !el.value && !el.readOnly && !el.disabled)));
-    if(targets.length!==1)return {ok:false};
+    const targets=editors(),saved=state.reply;
+    if(targets.length!==1||!saved||saved.token!==token||targets[0]!==saved.editor||
+       saved.heading!==title()||saved.name!==saved.heading?.textContent)return {ok:false};
+    const empty=el=>!el.querySelector('img,video,[contenteditable="false"]') &&
+      ((el.isContentEditable && !el.textContent.trim()) || (el.tagName==='TEXTAREA' && !el.value && !el.readOnly && !el.disabled));
+    if(!empty(targets[0]))return {ok:false};
     targets[0].focus();
-    return {ok:document.activeElement===targets[0]};
+    return {ok:document.activeElement===targets[0]&&empty(targets[0])};
   }
   return {ok:false};
 }
@@ -99,7 +121,7 @@ function invokePage(wc,command){
 
 function createAssist({access,manager,registry,translate,local=localTranslate,invoke=invokePage}){
   const pending=new WeakSet();
-  const results=new WeakMap(),scans=new WeakMap();
+  const results=new WeakMap(),scans=new WeakMap(),modes=new WeakMap();
   return async function assist(id,request){
     const identity=access.current(),revision=access.revision();
     const entry=manager?.currentView(id),wc=entry?.view.webContents;
@@ -111,21 +133,25 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     const current=()=>valid()&&wc.mainFrame===page&&wc.getURL()===url;
     const {op,lang,text,engine,mode}=request;
     if(op==='mode'||op==='clear'){
-      scans.delete(wc);
-      if(op==='clear')results.delete(wc);
+      modes.set(wc,mode);
+      if(op==='clear'){scans.delete(wc);results.delete(wc);}
       return invoke(wc,{op,mode});
     }
     if(op==='scan'){
       const p=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
-      if(!identity.local||!p?.inbound||!languages.has(lang)||!['local','phrases'].includes(engine)||scans.has(wc))return {ok:false};
+      if(!identity.local||!p?.inbound||!languages.has(lang)||!['local','phrases','offline'].includes(engine)||scans.has(wc))return {ok:false};
       const token=require('node:crypto').randomUUID();
-      scans.set(wc,token);
+      scans.set(wc,token);modes.set(wc,mode);
       try{
         const next=await invoke(wc,{op,token,inbound:p.inbound});
         if(!next.ok||!current()||scans.get(wc)!==token)return {ok:false};
         const answer=await local(next.text,lang,engine);
-        if(!answer.ok||!current()||scans.get(wc)!==token)return {ok:false};
-        return await invoke(wc,{op:'show',token,text:next.text,translation:answer.text,mode,auto:true});
+        if(!current()||scans.get(wc)!==token)return {ok:false};
+        if(!answer.ok||answer.text===next.text){
+          await invoke(wc,{op:'retry',token,delay:engine==='phrases'||answer.ok?300000:10000});
+          return {ok:false,skipped:answer.ok,error:answer.error};
+        }
+        return await invoke(wc,{op:'show',token,text:next.text,translation:answer.text,mode:modes.get(wc),auto:true});
       }finally{if(scans.get(wc)===token)scans.delete(wc);}
     }
     if(op==='pick'){
@@ -139,7 +165,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
       if(!p?.composer||!result||result.url!==url||result.page!==page||result.answer!==text || !current())
         return {ok:false,error:'请复制译文到当前聊天输入框。'};
       wc.focus();
-      const focused=await invoke(wc,{op:'focus',composer:p.composer});
+      const focused=await invoke(wc,{op:'focus',composer:p.composer,chatTitle:p.chatTitle,token:result.token});
       if(!current()||!focused.ok)return {ok:false,error:'未找到唯一的空白聊天输入框，请复制译文。'};
       await wc.insertText(result.answer);
       results.delete(wc);
@@ -150,6 +176,15 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     pending.add(wc);
     try{
       let result;
+      const token=require('node:crypto').randomUUID();
+      if(request.direction==='out'){
+        results.delete(wc);
+        const p=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
+        if(p?.composer){
+          try{await invoke(wc,{op:'snapshot',composer:p.composer,chatTitle:p.chatTitle,token});}catch{/* Copy only. */}
+          if(!current())return {ok:false,error:'会话已切换。'};
+        }
+      }
       if(identity.local)result=await local(text,lang,engine);
       else{
         if(!access.can('translate')||!(await access.authorize('translate')).ok||!current())return {ok:false,error:'翻译权限已过期'};
@@ -157,7 +192,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
       }
       if(!current())return {ok:false,error:'页面已切换，已丢弃旧译文。'};
       if(!result.ok)return result;
-      if(request.direction==='out')results.set(wc,{url,page,answer:result.text});
+      if(request.direction==='out')results.set(wc,{url,page,answer:result.text,token});
       if(request.direction==='in' && typeof request.token==='string'){
         result.inline=(await invoke(wc,{op:'show',token:request.token,mode,text,translation:result.text}).catch(()=>({ok:false}))).ok;
       }

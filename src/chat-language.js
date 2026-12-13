@@ -50,6 +50,11 @@ async function localTranslate(text,lang,engine,request=loopback){
     const answer=lookup.get(lang+':'+norm(text));
     return answer?{ok:true,text:answer,provider:'本机短语库'}:{ok:false,error:'短语库没有匹配，请使用本机翻译服务或平台翻译。'};
   }
+  if(engine==='offline'){
+    const phrase=lookup.get(lang+':'+norm(text));
+    const answer=phrase||await require('./offline-chat').offline(text,lang);
+    return answer?{ok:true,text:answer,provider:'离线中英翻译'}:{ok:false,error:'离线翻译失败，请缩短消息或切换翻译服务。'};
+  }
   if(engine!=='local')throw Error('engine');
   try{
     const response=await request('http://127.0.0.1:5000/translate',{

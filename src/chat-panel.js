@@ -2,18 +2,30 @@
 const ChatPanel=(()=>{
   const languages={'zh-CN':'简体中文',en:'English',fr:'Français',es:'Español',de:'Deutsch',ja:'日本語',ko:'한국어',vi:'Tiếng Việt',th:'ไทย',ru:'Русский',pt:'Português',id:'Indonesia',ar:'العربية'};
   const panels=new WeakMap();
-  let timer;
+  const offline=window.haituo.brand?.offlineChat===true;
+  function preferences(acc){
+    const saved=Platform.read('incoming-display',{},acc.id);
+    return {lang:'zh-CN',mode:'both',out:'en',auto:offline&&saved.engine!=='local',preview:offline&&saved.engine!=='local',...saved,
+      engine:saved.engine==='local'?'local':offline&&saved.engine!=='phrases'?'offline':'phrases'};
+  }
+  let timer,scanGeneration=0;
   function syncAuto(acc){
-    clearInterval(timer);
+    clearTimeout(timer);
+    const generation=++scanGeneration;
     if(!acc?.local||!pluginFor(acc.channel)?.inbound||!Access.can('basic-translate'))return;
-    const prefs=Platform.read('incoming-display',{},acc.id);
-    if(prefs.auto!==true)return;
-    timer=setInterval(()=>{
-      if(state.view!=='account'||activeAccount()!==acc||!Access.account(acc.id)){
-        clearInterval(timer);return;
-      }
-      window.haituo.channel.assist(acc.id,{op:'scan',lang:prefs.lang,mode:prefs.mode,engine:prefs.engine}).catch(()=>{});
-    },1000);
+    const prefs=preferences(acc);
+    if(!prefs.auto)return;
+    const current=()=>generation===scanGeneration&&state.view==='account'&&activeAccount()===acc&&Access.account(acc.id);
+    async function tick(){
+      if(!current())return;
+      const result=await window.haituo.channel.assist(acc.id,{op:'scan',lang:prefs.lang,mode:prefs.mode,engine:prefs.engine}).catch(()=>null);
+      if(!current())return;
+      const status=document.getElementById('chat-auto-status');
+      if(status&&result?.error)status.textContent=result.error+' · 原文已保留';
+      if(status&&result?.ok)status.textContent='已自动翻译来信';
+      timer=setTimeout(tick,result?.ok||result?.skipped?100:700);
+    }
+    timer=setTimeout(tick,100);
   }
   function mount(panel){
     const choices=Object.entries(languages).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
@@ -24,8 +36,10 @@ const ChatPanel=(()=>{
       <label class="fx-field"><span>接收目标语言</span><select class="fx-select" id="incoming-lang">${choices}</select></label>
       <label class="fx-field"><span>回复目标语言</span><select class="fx-select" id="outgoing-lang">${choices}</select></label>
       <label class="fx-field" id="chat-engine-wrap"><span>本机翻译</span><select class="fx-select" id="chat-engine">
-        <option value="phrases">内置中英短语</option><option value="local">LibreTranslate · 本机服务</option></select></label>
-      <label id="chat-auto-wrap"><input id="chat-auto" type="checkbox"> 自动翻译可见来信（本机试验）</label>
+        ${offline?'<option value="offline">离线中英翻译</option>':''}<option value="phrases">内置中英短语</option><option value="local">LibreTranslate · 本机服务</option></select></label>
+      <label id="chat-auto-wrap"><input id="chat-auto" type="checkbox"> 自动翻译可见来信</label>
+      <p class="fx-note" id="chat-auto-status" role="status"></p>
+      <label id="chat-preview-wrap"><input id="chat-preview" type="checkbox"> 输入回复时自动预览译文</label>
       <p class="fx-note" id="incoming-help"></p>
     </div>
     <div class="fx-block" id="chat-tools">
@@ -45,9 +59,10 @@ const ChatPanel=(()=>{
     const el=id=>panel.querySelector('#'+id);
     const auto=el('chat-auto'),mode=el('incoming-mode'),lang=el('incoming-lang'),out=el('outgoing-lang'),engine=el('chat-engine');
     const source=el('chat-text'),note=el('chat-note'),answer=el('chat-answer'),original=el('chat-original');
-    let account,token,epoch=0,direction;
+    const preview=el('chat-preview');
+    let account,token,epoch=0,direction,debounce,busy=false,composing=false;
     function clear(){
-      epoch++;token=null;direction=null;note.textContent='';answer.textContent='';original.textContent='';
+      clearTimeout(debounce);epoch++;token=null;direction=null;note.textContent='';answer.textContent='';original.textContent='';
       el('chat-result').hidden=true;
       for(const button of panel.querySelectorAll('button'))button.disabled=false;
     }
@@ -57,27 +72,30 @@ const ChatPanel=(()=>{
       source.closest('label').hidden=source.hidden;
     }
     function help(){
-      const limited=account?.local && engine.value==='phrases';
+      const limited=account?.local && engine.value!=='local';
       for(const select of [lang,out]){
         for(const choice of select.options)choice.disabled=limited && !['zh-CN','en'].includes(choice.value);
         if(select.selectedOptions[0]?.disabled)select.value=select===lang?'zh-CN':'en';
       }
       el('incoming-help').textContent=!account?'请先打开一个账号。':account.demo?'演示会话使用预置译文。':
-        account.local?(engine.value==='phrases'?'仅匹配中英常用短语，例如“你好”和“多少钱？”。':'需先启动 127.0.0.1:5000 的翻译服务。'):
+        account.local?(engine.value==='offline'?'中英互译在此电脑上完成。右栏输入回复，核对译文后手动发送。':engine.value==='phrases'?'仅匹配中英常用短语，例如“你好”和“多少钱？”。':'需先启动 127.0.0.1:5000 的翻译服务。'):
         '点击翻译会将输入内容传给平台翻译服务，可能消耗额度。';
     }
     function refresh(acc){
-      if(account!==acc){account=acc;clear();source.value='';}
-      const prefs=acc && Platform.read('incoming-display',{},acc.id);
+      if(account!==acc){account=acc;composing=false;clear();source.value='';}
+      const prefs=acc && preferences(acc);
       mode.value=prefs?.mode==='translation'?'translation':'both';
       lang.value=Object.hasOwn(languages,prefs?.lang)?prefs.lang:'zh-CN';
       out.value=Object.hasOwn(languages,prefs?.out)?prefs.out:'en';
-      engine.value=prefs?.engine==='local'?'local':'phrases';
+      engine.value=prefs?.engine||'phrases';
       mode.disabled=!acc;
       lang.disabled=out.disabled=!acc||!!acc.demo;
       el('chat-engine-wrap').hidden=!acc?.local;
       el('chat-auto-wrap').hidden=!acc?.local||!pluginFor(acc.channel)?.inbound;
       auto.checked=prefs?.auto===true;
+      preview.checked=prefs?.preview===true;
+      el('chat-preview-wrap').hidden=!acc?.local||!pluginFor(acc.channel)?.composer;
+      el('chat-auto-status').textContent='';
       el('chat-account').textContent=acc?.name || '聊天翻译';
       el('chat-tools').hidden=!acc||!!acc.demo;
       help();renderMode();
@@ -90,10 +108,12 @@ const ChatPanel=(()=>{
       return window.haituo.channel.assist(account.id,payload).catch(()=>({ok:false,error:'渠道暂时不可用'}));
     }
     panel.addEventListener('change',e=>{
-      if(!active()||![mode,lang,out,engine,auto].includes(e.target))return;
+      if(!active()||![mode,lang,out,engine,auto,preview].includes(e.target))return;
       help();
-      const prefs={mode:mode.value,lang:lang.value,out:out.value,engine:engine.value,auto:auto.checked};
+      const prefs={mode:mode.value,lang:lang.value,out:out.value,engine:engine.value,auto:auto.checked,preview:preview.checked};
       if(!Platform.write('incoming-display',prefs,account.id)){refresh(account);return showGlobalToast('无法保存设置');}
+      if(e.target===preview){clearTimeout(debounce);if(!preview.checked&&busy){clear();renderMode();}return;}
+      el('chat-auto-status').textContent='';
       if(e.target!==mode){clear();}
       renderMode();
       content.dataset.incoming=prefs.mode;
@@ -104,9 +124,23 @@ const ChatPanel=(()=>{
         window.haituo.webchannels.incoming(account.id,prefs).catch(()=>showGlobalToast('请重新打开该账号'));
       }
     });
-    source.oninput=()=>{clear();renderMode();};
+    function scheduleReply(){
+      clear();renderMode();
+      if(!active()||!account.local||!preview.checked||composing||!source.value.trim())return;
+      const stamp=epoch;
+      const check=()=>{
+        if(stamp!==epoch||!active()||!preview.checked||composing)return;
+        if(busy){debounce=setTimeout(check,150);return;}
+        run('chat-reply').catch(()=>{if(active())note.textContent='预览失败，请手动翻译。';});
+      };
+      debounce=setTimeout(check,550);
+    }
+    source.oncompositionstart=()=>{composing=true;clearTimeout(debounce);};
+    source.oncompositionend=()=>{composing=false;scheduleReply();};
+    source.oninput=scheduleReply;
     async function run(action){
       if(!active()||account.demo)return;
+      clearTimeout(debounce);
       const stamp=++epoch;
       const valid=()=>stamp===epoch && active();
       if(action==='chat-new'){source.value='';clear();renderMode();source.focus();return;}
@@ -134,7 +168,9 @@ const ChatPanel=(()=>{
       el('chat-result').hidden=true;
       el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=true;
       note.textContent='翻译中…';
-      const result=await call({op:'translate',text,direction,token,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value});
+      if(direction==='out')token=null;
+      busy=true;
+      const result=await call({op:'translate',text,direction,token,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value}).finally(()=>{busy=false;});
       if(!valid())return;
       el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=false;
       answer.textContent=result.ok?result.text:'';

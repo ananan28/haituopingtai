@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createAssist}=require('../src/chat-assist');
 const {localTranslate}=require('../src/chat-language');
-function fixture({local=false,invoke,translate}={}){
+function fixture({local=false,invoke,translate,engine}={}){
   let visible=true,revision=1,url='https://example.invalid/chat';
   const identity={scope:'test',local,accountIds:['a']};
   const inserted=[];
@@ -12,7 +12,7 @@ function fixture({local=false,invoke,translate}={}){
   const manager={currentView:id=>id==='a'?entry:null};
   const access={current:()=>identity,can:()=>true,authorize:async()=>({ok:true}),revision:()=>revision};
   const registry={active:[{id:'p',composer:'#editor',inbound:'.received'}],groups:new Map([['p','p']])};
-  return {assist:createAssist({access,manager,registry,invoke,translate}),inserted,
+  return {assist:createAssist({access,manager,registry,invoke,translate,local:engine}),inserted,
     hide(){visible=false;},change(){revision++;},navigate(){url+='/new';}};
 }
 const request={op:'translate',direction:'out',text:'你好',lang:'en',engine:'phrases'};
@@ -51,4 +51,32 @@ test('platform request checks account and discards delayed results on account, p
     assert.equal((await f.assist('a',request)).ok,false);
     assert.equal((await f.assist('a',{op:'scan',engine:'local',lang:'en'})).ok,false);
   }
+});
+
+test('in-flight automatic translation follows mode changes and is discarded after clearing or switching',async()=>{
+  for(const change of ['mode','clear','navigate','hide']){
+    const calls=[];
+    const work=Promise.withResolvers(),started=Promise.withResolvers();
+    const f=fixture({local:true,engine:async()=>{started.resolve();return work.promise;},
+      invoke:async(_wc,msg)=>{calls.push(msg);return {ok:true,text:'Hello'};}});
+    const pending=f.assist('a',{op:'scan',lang:'zh-CN',engine:'offline',mode:'both'});
+    await started.promise;
+    if(['navigate','hide'].includes(change))f[change]();
+    else await f.assist('a',{op:change,mode:'translation'});
+    work.resolve({ok:true,text:'你好'});
+    assert.equal((await pending).ok,change==='mode');
+    const shown=calls.find(msg=>msg.op==='show');
+    if(change==='mode')assert.equal(shown.mode,'translation');
+    else assert.equal(shown,undefined);
+  }
+});
+test('failed auto translation schedules a retry and leaves the source visible',async()=>{
+  const calls=[];
+  const f=fixture({local:true,engine:async()=>({ok:false,error:'offline'}),
+    invoke:async(_wc,msg)=>{calls.push(msg);return {ok:true,text:'Hello'};}});
+  const result=await f.assist('a',{op:'scan',lang:'zh-CN',engine:'offline',mode:'translation'});
+  assert.equal(result.error,'offline');
+  assert.deepEqual(calls.map(msg=>msg.op),['scan','retry']);
+  assert.equal(calls[0].token,calls[1].token);
+  assert.ok(calls[1].delay>=1000);
 });

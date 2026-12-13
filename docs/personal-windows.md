@@ -16,3 +16,17 @@ node node_modules/electron/cli.js tests/personal-electron.js --public-pages --na
 ```
 
 第二条命令在临时账号目录内检查打包版竖排布局、拖动排序、共享尺寸和 Signal 真实配对码是否出现。只检查图形元素，不记录码内容。去掉 --native-only 会同时联网打开网页渠道登录页。测试不代表已经扫码、收发消息或验证已有账号升级。
+
+## 带离线翻译的个人号构建
+
+使用 Python 3.13、CTranslate2 4.9.3、SentencePiece 0.2.3、NumPy、PyInstaller。模型来自 Argos Translate 1.9 的 OPUS-MT 中英双向包。下载文件名分别为 translate-zh_en-1_9.argosmodel 和 translate-en_zh-1_9.argosmodel。将它们放入单独的模型目录，命名为 zh_en.model 及 en_zh.model。准备脚本会检查两个文件的 SHA-256，复制各自的模型、分词器与归属说明。模型包与二进制运行时不纳入 Git。
+
+```powershell
+python -m PyInstaller --onedir --console --collect-binaries ctranslate2 --collect-binaries sentencepiece --name HaituoTranslate scripts/local-chat.py
+python scripts/prepare-chat-models.py $env:MODEL_DIR dist/HaituoTranslate
+$env:HAITUO_CHAT_ENGINE = (Resolve-Path dist/HaituoTranslate).Path
+npm.cmd run build:personal
+node node_modules/electron/cli.js tests/chat-assist-electron.js --personal
+```
+
+分发前随运行时附上 Python、CTranslate2、SentencePiece 的许可文件。成品在 dist/personal-chat。实用说明见[三平台个人号中英互译](three-channel-chat.md)。

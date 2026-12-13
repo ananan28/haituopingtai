@@ -15,12 +15,19 @@ for(const [name,item] of Object.entries(require('../package-lock.json').packages
   if(item.optional&&!fs.existsSync(path.join(root,name)))continue;
   fs.cpSync(path.join(root,name),path.join(project,name),{recursive:true});
 }
+const engine=process.env.HAITUO_CHAT_ENGINE && path.resolve(process.env.HAITUO_CHAT_ENGINE);
+if(engine){
+  for(const f of ['HaituoTranslate.exe',...['zh_en','en_zh'].flatMap(dir=>['sentencepiece.model','model/model.bin','model/config.json','model/shared_vocabulary.json'].map(name=>dir+'/'+name))]){
+    if(!fs.statSync(path.join(engine,f)).isFile())throw Error('Missing translation resource '+f);
+  }
+}
 const config={
+  extraResources:engine?[{from:engine,to:'translation-engine',filter:['**/*','!**/*.log']}]:[],
   ...base,extends:null,npmRebuild:false,
   appId:'com.haituo.personal.preview',
   productName:'海拓个人号测试版',
-  extraMetadata:{name:'haituo-personal-preview',productName:'海拓个人号测试版',localStart:true},
-  directories:{...base.directories,output:path.join(root,'dist/personal-v2')}
+  extraMetadata:{name:'haituo-personal-preview',productName:'海拓个人号测试版',localStart:true,offlineChat:!!engine},
+  directories:{...base.directories,output:path.join(root,engine?'dist/personal-chat':'dist/personal-v2')}
 };
 const builder=require('electron-builder');
 builder.build({projectDir:project,config,targets:builder.Platform.WINDOWS.createTarget('dir',builder.Arch.x64),publish:'never'}).catch(e=>{console.error(e);process.exitCode=1});
