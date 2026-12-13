@@ -2,14 +2,14 @@
   "api": 1,
   "id": "tiktok",
   "name": "TikTok",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "tiktok",
       "name": "TikTok",
       "icon": "TT",
       "tag": "短视频",
-      "coming": true,
+      "coming": false,
       "order": 18,
       "art": "tiktok.svg",
       "source": {
@@ -20,5 +20,33 @@
     }
   ],
   "order": 18,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "tiktok": "https://www.tiktok.com/messages"
+  },
+  "hosts": [
+    "www.tiktok.com",
+    "tiktok.com"
+  ],
+  "preview": true,
+  "defaultEnabled": true,
+  "local": [
+    {
+      "id": "local:tiktok-1",
+      "name": "TikTok 1",
+      "channel": "tiktok",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

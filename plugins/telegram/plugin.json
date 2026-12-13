@@ -111,5 +111,9 @@
       "tr": "好的，数量确认后我再安排顺丰寄出。"
     }
   ],
-  "styles": true
+  "styles": true,
+  "hosts": [
+    "web.telegram.org",
+    "telegram.org"
+  ]
 }

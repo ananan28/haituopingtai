@@ -2,14 +2,14 @@
   "api": 1,
   "id": "snapchat",
   "name": "Snapchat",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "snapchat",
       "name": "Snapchat",
       "icon": "SC",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 35,
       "art": "snapchat.svg",
       "source": {
@@ -21,5 +21,34 @@
     }
   ],
   "order": 35,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "snapchat": "https://www.snapchat.com/web/"
+  },
+  "hosts": [
+    "www.snapchat.com",
+    "accounts.snapchat.com",
+    "web.snapchat.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:snapchat-1",
+      "name": "Snapchat 1",
+      "channel": "snapchat",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

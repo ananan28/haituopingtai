@@ -33,6 +33,9 @@ jobs:
           npx --no-install electron-builder --config scripts/core-build.cjs --win --x64 --dir --publish never
           npm run test:core
 
+      - name: Test web plugin lifecycle with network blocked
+        run: npx --no-install electron tests/web-plugins-electron.js
+
       - name: Test VM security (runtime-security)
         run: npm run test:vm
 

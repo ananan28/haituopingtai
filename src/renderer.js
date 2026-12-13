@@ -7,7 +7,7 @@ function availableChannel(id) {
   const p=pluginFor(id);
   return id==='custom' || p?.kind==='catalog' || pluginReady.has(p?.id);
 }
-const catalog = () => (window.HAITUO_CHANNEL_CATALOG || []).filter(c => availableChannel(c.id));
+const catalog = () => (window.HAITUO_CHANNEL_CATALOG || []).filter(c => availableChannel(c.id) || pluginFor(c.id)?.preview);
 const BRAND = (window.haituo && window.haituo.brand) || { name: '海拓商业版', version: '0.1.0' };
 const ROLE_LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 const Access = window.HaituoAccess;
@@ -819,7 +819,7 @@ function buildEmbed(acc) {
     root.innerHTML += `<div class="em-state">
       <span class="em-state-icon">${ICONS.moon}</span>
       <h2>服务已休眠</h2>
-      <p>${escapeHtml(acc.name)} 当前为休眠样例；尚未启动官方渠道进程，不代表真实释放内存。</p>
+      <p>${escapeHtml(acc.name)} 已休眠，唤醒后重新打开会话。</p>
       <span class="em-state-meta">独立分区 ${escapeHtml(acc.partition)} · ${acc.unread || 0} 条未读</span>
       <button class="hp-primary em-state-btn" type="button" data-wake="${escapeHtml(acc.id)}">唤醒服务</button>
     </div>`;
@@ -835,7 +835,7 @@ function buildEmbed(acc) {
     return root;
   }
 
-  if (!acc.loggedIn) {
+  if (acc.demo && !acc.loggedIn) {
     const meta = channelMeta(acc.channel);
     root.innerHTML += `<div class="em-login">
       <div class="login-card">
@@ -1925,7 +1925,7 @@ contextMenu.addEventListener('click', (e) => {
 function catalogCardHtml(channel) {
   const custom = Boolean(channel.custom);
   const status = window.HaituoChannelIcons.status(channel.id);
-  const label = !channel.coming ? '已安装' : { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
+  const label = pluginFor(channel.id)?.preview ? (availableChannel(channel.id)?'网页试接':'未启用 · 前往设置') : !channel.coming ? '已安装' : { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
   return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="来源核验不代表商标授权或官方合作">
     <span class="ch-tile cat-icon" data-channel="${escapeHtml(channel.id)}">${window.HaituoChannelIcons.html(channel.id)}</span>
     <span class="cat-name">${escapeHtml(channel.name)}</span>
@@ -1954,6 +1954,19 @@ function openConfig(channel) {
   if (!requirePermission('catalog') || !catalog().some((c) => c.id === channel.id)) return;
   channel = catalog().find((c) => c.id === channel.id);
   if (channel.retired) { showGlobalToast('该服务已停运，不创建渠道草稿'); return; }
+  if (pluginFor(channel.id)?.preview && !availableChannel(channel.id)) {
+    closeModal('channel-catalog');
+    selectPage('appsettings');
+    const box=document.getElementById('as-'+channel.id);
+    box?.scrollIntoView({block:'center'});
+    box?.focus();
+    return;
+  }
+  if (Access.get()?.local && pluginFor(channel.id)?.preview) {
+    const account=state.accounts.find(a=>a.channel===channel.id);
+    if(account){ closeModal('channel-catalog'); selectAccount(account.id); }
+    return;
+  }
   state.pendingChannel = channel;
   const custom = Boolean(channel.custom || channel.url);
   cfgChannelIcon.dataset.channel = channel.id;

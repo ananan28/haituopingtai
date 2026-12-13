@@ -92,6 +92,7 @@
     teardown();
 
     const label = channelLabel(acc.channel);
+    const plugin = pluginFor(acc.channel);
     const root = document.createElement('div');
     root.className = 'em webch-embed';
     root.innerHTML = `
@@ -115,7 +116,7 @@
       </div>
       <footer class="webch-bar">
         <span class="webch-bar-status" data-webch-status>初始化…</span>
-        <span class="webch-bar-hint">登录态与 Cookie 按账号独立分区存储</span>
+        <span class="webch-bar-hint">${esc(plugin?.notice || (plugin?.preview?'网页试接 · 请在官方页面登录':'登录态与 Cookie 按账号独立分区存储'))}</span>
       </footer>`;
 
     const host = root.querySelector('.webch-host');
@@ -125,7 +126,12 @@
 
     const unsub = api.onEvent((ev) => {
       if (ev.accountId !== acc.id || !root.isConnected) return;
-      if (ev.type === 'did-finish-load') {
+      if (ev.type === 'navigation-blocked') {
+        statusEl.textContent = '此登录方式需要新窗口或未授权站点，请使用站内登录。';
+      } else if (ev.type === 'page-response') {
+        statusEl.textContent = '已连接 · 正在加载 '+label;
+      } else if (ev.type === 'did-finish-load') {
+        if(active) active.failed=false;
         active && (active.opened = true);
         loadingEl.classList.add('is-hidden');
         statusEl.textContent = '已加载 · ' + label;
@@ -151,6 +157,12 @@
       if (!active || active.acc !== acc || !root.isConnected) return;
       if (res && res.ok) {
         active.opened = true;
+        if (!res.created) {
+          active.failed=!!res.failed;
+          statusEl.textContent=res.failed?'上次加载失败，请刷新':'已恢复 · '+label;
+          loadingEl.classList.toggle('is-hidden',!res.failed);
+          if(res.failed)loadingText.textContent='加载失败，请刷新';
+        }
         syncBounds();
       } else {
         active.failed = true;

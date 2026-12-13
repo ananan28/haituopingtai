@@ -2,14 +2,14 @@
   "api": 1,
   "id": "instagram",
   "name": "Instagram",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "instagram",
       "name": "Instagram",
       "icon": "IG",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 13,
       "art": "instagram.svg",
       "source": {
@@ -20,5 +20,34 @@
     }
   ],
   "order": 13,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "instagram": "https://www.instagram.com/direct/inbox/"
+  },
+  "hosts": [
+    "www.instagram.com",
+    "www.facebook.com",
+    "accountscenter.instagram.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:instagram-1",
+      "name": "Instagram 1",
+      "channel": "instagram",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

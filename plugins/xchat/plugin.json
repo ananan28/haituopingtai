@@ -2,18 +2,47 @@
   "api": 1,
   "id": "xchat",
   "name": "Xchat",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "xchat",
       "name": "Xchat",
       "icon": "Xc",
       "tag": "新版",
-      "coming": true,
+      "coming": false,
       "order": 12,
       "note": "主体/含义不明确，无可核验的官方标识。"
     }
   ],
   "order": 12,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "xchat": "https://x.com/i/chat"
+  },
+  "hosts": [
+    "x.com",
+    "twitter.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "notice": "通过 X 登录，聊天功能取决于账号权限。",
+  "local": [
+    {
+      "id": "local:xchat-1",
+      "name": "Xchat 1",
+      "channel": "xchat",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

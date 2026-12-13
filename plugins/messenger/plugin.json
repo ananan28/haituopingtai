@@ -2,14 +2,14 @@
   "api": 1,
   "id": "messenger",
   "name": "Messenger",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "messenger",
       "name": "Messenger",
       "icon": "M",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 9,
       "art": "messenger.svg",
       "source": {
@@ -20,5 +20,36 @@
     }
   ],
   "order": 9,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "messenger": "https://www.facebook.com/messages/"
+  },
+  "hosts": [
+    "www.facebook.com",
+    "facebook.com",
+    "m.facebook.com",
+    "www.messenger.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "notice": "通过 Facebook 消息页登录，和 Facebook 插件分开保存会话。",
+  "local": [
+    {
+      "id": "local:messenger-1",
+      "name": "Messenger 1",
+      "channel": "messenger",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

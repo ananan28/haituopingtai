@@ -2,18 +2,47 @@
   "api": 1,
   "id": "line-biz",
   "name": "LINE Biz",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "line-biz",
       "name": "LINE Biz",
       "icon": "LB",
       "tag": "商务",
-      "coming": true,
+      "coming": false,
       "order": 7,
       "note": "LINE Biz 独立字标无干净可核验的官方素材。"
     }
   ],
   "order": 7,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "line-biz": "https://manager.line.biz/"
+  },
+  "hosts": [
+    "manager.line.biz",
+    "account.line.biz",
+    "access.line.me"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:line-biz-1",
+      "name": "LINE Biz 1",
+      "channel": "line-biz",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

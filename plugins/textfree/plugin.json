@@ -2,18 +2,45 @@
   "api": 1,
   "id": "textfree",
   "name": "TextFree",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "textfree",
       "name": "TextFree",
       "icon": "TF",
       "tag": "短信",
-      "coming": true,
+      "coming": false,
       "order": 31,
       "art": "textfree.png"
     }
   ],
   "order": 31,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "textfree": "https://messages.textfree.com/login"
+  },
+  "hosts": [
+    "messages.textfree.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:textfree-1",
+      "name": "TextFree 1",
+      "channel": "textfree",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

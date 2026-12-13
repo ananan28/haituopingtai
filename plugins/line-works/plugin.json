@@ -2,19 +2,47 @@
   "api": 1,
   "id": "line-works",
   "name": "LINE WORKS",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "line-works",
       "name": "LINE WORKS",
       "icon": "LW",
       "tag": "商务",
-      "coming": true,
+      "coming": false,
       "order": 6,
       "art": "line-works.svg",
       "wordmark": true
     }
   ],
   "order": 6,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "line-works": "https://talk.worksmobile.com/"
+  },
+  "hosts": [
+    "talk.worksmobile.com",
+    "auth.worksmobile.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:line-works-1",
+      "name": "LINE WORKS 1",
+      "channel": "line-works",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

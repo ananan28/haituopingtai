@@ -2,19 +2,48 @@
   "api": 1,
   "id": "zoom",
   "name": "Zoom",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "zoom",
       "name": "Zoom",
       "icon": "ZM",
       "tag": "会议",
-      "coming": true,
+      "coming": false,
       "order": 34,
       "art": "zoom.png",
       "wordmark": true
     }
   ],
   "order": 34,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "zoom": "https://app.zoom.us/wc"
+  },
+  "hosts": [
+    "app.zoom.us",
+    "zoom.us",
+    "www.zoom.us"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:zoom-1",
+      "name": "Zoom 1",
+      "channel": "zoom",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

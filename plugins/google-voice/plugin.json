@@ -2,18 +2,48 @@
   "api": 1,
   "id": "google-voice",
   "name": "Google Voice",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "google-voice",
       "name": "Google Voice",
       "icon": "GV",
       "tag": "语音",
-      "coming": true,
+      "coming": false,
       "order": 14,
       "art": "google-voice.svg"
     }
   ],
   "order": 14,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "google-voice": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com%2F"
+  },
+  "hosts": [
+    "accounts.google.com",
+    "voice.google.com",
+    "workspace.google.com"
+  ],
+  "preview": true,
+  "defaultEnabled": true,
+  "notice": "Google 可能限制内嵌登录。需有可用的 Voice 号码。",
+  "local": [
+    {
+      "id": "local:google-voice-1",
+      "name": "Google Voice 1",
+      "channel": "google-voice",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

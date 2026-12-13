@@ -82,7 +82,7 @@ async function run() {
     await js("document.querySelector('[data-filter=signal]').click()");
     assert.equal(await js("document.querySelectorAll('#acct-chips [data-account]').length"), 2);
     await js("document.querySelector('[data-filter=all]').click()");
-    assert.equal(await js("document.querySelectorAll('#acct-chips [data-account]').length"), 5);
+    assert.equal(await js("document.querySelectorAll('#acct-chips [data-account]').length"), 9);
     assert.equal(contents.isDestroyed(), false);
     const before = view.getBounds();
     assert.ok(before.width > 0);

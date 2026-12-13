@@ -6,7 +6,8 @@
 
 - native 插件包含自己的兼容性检查 inspect.js、主进程 channel.js 和渲染层 view.js。Signal 客户端、数据库进程、图标和依赖均在 plugins/signal 中，旧客户端应用入口不参与打包。
 - web 插件提供每个渠道别名对应的 HTTPS 入口。海拓复用 WebContentsView 容器和隔离会话。Telegram 仅使用声明式配置，WhatsApp 另有 web.js 提供消息翻译和缓存。新增渠道不会自动获得任何已有渠道的翻译权限。
-- catalog 只展示图标、名称及状态，不授予联网、创建端口或访问账号的能力。32 个目录包中包含已停服的 Skype。LINE 的窗口研究保留在独立研究分支。
+- catalog 只展示图标、名称及状态，不授予联网、创建端口或访问账号的能力。8 个目录包中包含已停服的 Skype。LINE 的窗口研究保留在独立研究分支。
+- 新增的 24 个网页试接插件中，4 个默认启用，其余在应用设置中启用。详见[网页插件验证记录](web-plugin-trials.md)。
 - 全部 35 个包提供 37 个预置入口。两个额外入口来自 WhatsApp 双版本和 Telegram K/A。自定义服务仍为本地草稿。
 
 插件元数据由 plugin.json 声明。api 为 1，id 与目录名相同，kind 指定类型，catalog 保存按 order 排序的渠道列表。local 和 demo 分别限定本地账号与演示账号。主进程按已安装插件过滤服务器返回的端口，再按当前身份及启用状态检查操作。服务端新渠道仍需后端授权。

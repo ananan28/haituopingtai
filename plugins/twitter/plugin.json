@@ -2,18 +2,46 @@
   "api": 1,
   "id": "twitter",
   "name": "Twitter / X",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "twitter",
       "name": "Twitter / X",
       "icon": "X",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 10,
       "art": "twitter.png"
     }
   ],
   "order": 10,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "twitter": "https://x.com/messages"
+  },
+  "hosts": [
+    "x.com",
+    "twitter.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:twitter-1",
+      "name": "Twitter / X 1",
+      "channel": "twitter",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

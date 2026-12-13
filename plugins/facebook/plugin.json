@@ -2,14 +2,14 @@
   "api": 1,
   "id": "facebook",
   "name": "Facebook",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "facebook",
       "name": "Facebook",
       "icon": "f",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 8,
       "art": "facebook.svg",
       "source": {
@@ -20,5 +20,34 @@
     }
   ],
   "order": 8,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "facebook": "https://www.facebook.com/messages/"
+  },
+  "hosts": [
+    "www.facebook.com",
+    "facebook.com",
+    "m.facebook.com"
+  ],
+  "preview": true,
+  "defaultEnabled": true,
+  "local": [
+    {
+      "id": "local:facebook-1",
+      "name": "Facebook 1",
+      "channel": "facebook",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

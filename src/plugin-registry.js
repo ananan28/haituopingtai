@@ -17,7 +17,13 @@ function discover(root, disabled = false) {
         const keys = new Set([id,...p.catalog.map(c=>c.id)]);
         if ([...keys].some(k=>!/^[a-z0-9-]+$/.test(k) || reserved.has(k))) throw Error('duplicate channel');
         if (p.catalog.some(c=>c.art && !/^[a-z0-9-]+\.(svg|png)$/.test(c.art))) throw Error('art');
-        if (p.kind==='web' && [...keys].some(k=>new URL(p.urls[k]).protocol!=='https:')) throw Error('url');
+        if (p.kind==='web') {
+          const urls=[...keys].map(k=>new URL(p.urls[k]));
+          if (urls.some(u=>u.protocol!=='https:' || u.username || u.password || u.port)) throw Error('url');
+          p.hosts ??= [...new Set(urls.map(u=>u.hostname))];
+          if (!Array.isArray(p.hosts) || p.hosts.some(h=>typeof h!=='string' || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(h))
+              || urls.some(u=>!p.hosts.includes(u.hostname))) throw Error('hosts');
+        }
         if (p.kind==='native') {
           const result=require(path.join(dir,'inspect.js')).inspect(dir);
           if (result.status!=='compatible' || !fs.existsSync(path.join(dir,'view.js'))) throw Error('compatibility');
@@ -31,7 +37,7 @@ function discover(root, disabled = false) {
           const extension=p.kind==='web' && fs.existsSync(path.join(dir,'web.js')) ? require(path.join(dir,'web.js')) : null;
           for(const key of keys) {
             groups.set(key,id);
-            if(p.kind==='web')web.set(key,{id,url:p.urls[key],extension});
+            if(p.kind==='web')web.set(key,{id,url:p.urls[key],hosts:p.hosts,preview:!!p.preview,extension});
           }
         }
         for(const key of keys)reserved.add(key);

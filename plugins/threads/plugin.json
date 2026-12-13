@@ -2,14 +2,14 @@
   "api": 1,
   "id": "threads",
   "name": "Threads",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "threads",
       "name": "Threads",
       "icon": "@",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 11,
       "art": "threads.svg",
       "source": {
@@ -20,5 +20,34 @@
     }
   ],
   "order": 11,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "threads": "https://www.threads.com/"
+  },
+  "hosts": [
+    "www.threads.com",
+    "www.instagram.com",
+    "threads.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:threads-1",
+      "name": "Threads 1",
+      "channel": "threads",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

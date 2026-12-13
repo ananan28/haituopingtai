@@ -2,18 +2,48 @@
   "api": 1,
   "id": "google-voice-biz",
   "name": "Google Voice 商务",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "google-voice-biz",
       "name": "Google Voice 商务",
       "icon": "GB",
       "tag": "语音",
-      "coming": true,
+      "coming": false,
       "order": 15,
       "art": "google-voice.svg"
     }
   ],
   "order": 15,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "google-voice-biz": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com%2F"
+  },
+  "hosts": [
+    "accounts.google.com",
+    "voice.google.com",
+    "workspace.google.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "notice": "Google 可能限制内嵌登录。需有可用的 Voice 号码。",
+  "local": [
+    {
+      "id": "local:google-voice-biz-1",
+      "name": "Google Voice 商务 1",
+      "channel": "google-voice-biz",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

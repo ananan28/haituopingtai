@@ -21,7 +21,7 @@ test('local channels receive a frozen separate identity with no server authority
   assert.equal(result.ok, true); assert.equal(result.user.local, true); assert.equal(result.user.demo, false);
   assert.equal(result.user.role, 'user'); assert.equal(result.user.scope, 'local:workspace');
   assert.ok(Object.isFrozen(result.user)); assert.ok(Object.isFrozen(result.user.accountIds));
-  assert.equal(result.user.accountIds.length, 5);
+  assert.deepEqual(Array.from(result.user.accountIds), require('../src/plugin-registry').local.map(a=>a.id));
   for (const permission of ['staff:manage', 'quota:allocate', 'role:manage', 'recharge', 'providers', 'order:view', 'translate']) assert.equal(f.access.can(permission), false);
   assert.equal(f.access.can('account'), true);
   for (const permission of ['account', 'staff:manage', 'providers', 'role:manage']) assert.equal((await f.access.authorize(permission)).ok, false);

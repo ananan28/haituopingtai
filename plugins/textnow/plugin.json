@@ -2,19 +2,47 @@
   "api": 1,
   "id": "textnow",
   "name": "TextNow",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "textnow",
       "name": "TextNow",
       "icon": "TN",
       "tag": "短信",
-      "coming": true,
+      "coming": false,
       "order": 32,
       "art": "textnow.svg",
       "wordmark": true
     }
   ],
   "order": 32,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "textnow": "https://www.textnow.com/messaging"
+  },
+  "hosts": [
+    "www.textnow.com",
+    "textnow.com"
+  ],
+  "preview": true,
+  "defaultEnabled": true,
+  "local": [
+    {
+      "id": "local:textnow-1",
+      "name": "TextNow 1",
+      "channel": "textnow",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

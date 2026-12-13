@@ -29,16 +29,9 @@ function partitionFor(accountId, scope, channel) {
   return 'persist:haituo-web-' + storageToken(scope, channel, accountId);
 }
 
-// 导航白名单：只允许停留在渠道站点及其子域内，防内嵌视图被导航到任意站点。
+// Top-level web navigation is limited to exact origins declared by the plugin.
 function siteAllowed(channel, hostname) {
-  const url = channelUrl(channel);
-  if (!url || typeof hostname !== 'string') return false;
-  try {
-    const domain = new URL(url).hostname.replace(/^www\./, '').split('.').slice(-2).join('.');
-    return hostname === domain || hostname.endsWith('.' + domain);
-  } catch {
-    return false;
-  }
+  return web.get(channel)?.hosts.includes(hostname) === true;
 }
 
 let getMainWindow = () => null;
@@ -125,7 +118,7 @@ function createView(accountId, channel, prefs) {
     if (existing.channel !== channel) return { ok: false, error: '账号渠道不匹配' };
     updateIncoming(existing, prefs);
     manager?.background(channel, accountId, false);
-    return { ok: true, url, created: false };
+    return { ok: true, url, created: false, failed:!!existing.failed };
   }
 
   const ext=web.get(channel)?.extension;
@@ -142,17 +135,43 @@ function createView(accountId, channel, prefs) {
   });
 
   const wc = view.webContents;
-  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  wc.on('will-navigate', (event, navUrl) => {
-    let host = '';
-    try { const nav=new URL(navUrl); if(nav.protocol==='https:') host=nav.hostname; } catch { /* 非法 URL 拒绝 */ }
-    if (!siteAllowed(channel, host)) event.preventDefault();
+  const report = (type,detail) => {
+    if (views.get(accountId)?.view === view) notify(accountId,type,detail);
+  };
+  wc.setWindowOpenHandler(() => {
+    report('navigation-blocked');
+    return {action:'deny'};
   });
-  wc.setUserAgent(CHROME_UA);
-
-  wc.on('did-finish-load', () => notify(accountId, 'did-finish-load'));
+  function guard(event, navUrl, _inPlace, mainFrame) {
+    if (mainFrame===false || event.isMainFrame===false) return;
+    try {
+      const nav=new URL(event.url || navUrl);
+      if (nav.protocol==='https:' && !nav.port && !nav.username && !nav.password && siteAllowed(channel,nav.hostname)) return;
+    } catch { /* deny malformed destinations */ }
+    event.preventDefault();
+    report('navigation-blocked');
+  }
+  wc.on('will-navigate', guard);
+  wc.on('will-redirect', guard);
+  // Retain compatibility for the existing web adapters only.
+  if (!web.get(channel).preview) wc.setUserAgent(CHROME_UA);
+  else {
+    // Electron inserts the localized application name into an HTTP product token.
+    // Keep the real Chromium and Electron versions, with an ASCII application name.
+    const ua=wc.getUserAgent();
+    wc.setUserAgent(ua.replace(/[^\x20-\x7e]+/g,'Haituo'));
+  }
+  wc.on('did-navigate',(_event,_url,code)=>{
+    entry.failed = code >= 400;
+    if(entry.failed) report('did-fail-load',{code,desc:'HTTP '+code});
+    else report('page-response');
+  });
+  wc.on('did-finish-load',()=>{if (!entry.failed) report('did-finish-load');});
   wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
-    if (isMainFrame) notify(accountId, 'did-fail-load', { code, desc });
+    if (isMainFrame && code!==-3) {
+      entry.failed=true;
+      report('did-fail-load',{code,desc});
+    }
   });
 
   view.setVisible(false);
@@ -169,7 +188,11 @@ function createView(accountId, channel, prefs) {
     await ext?.install?.(wc);
     if(wc.isDestroyed()||views.get(accountId)!==entry||getAccess().current()?.scope!==entry.scope)return;
     await wc.loadURL(url);
-  })().catch(()=>notify(accountId,'did-fail-load',{code:-1,desc:'渠道预加载或缓存初始化失败'}));
+  })().catch(error=>{
+    if(error?.code==='ERR_ABORTED' || entry.failed) return;
+    entry.failed=true;
+    report('did-fail-load',{code:-1,desc:'站点加载失败，请检查网络或登录限制'});
+  });
 
   return { ok: true, url, created: true };
 }
@@ -227,7 +250,10 @@ function init(options = {}) {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
-    entry.view.webContents.reload();
+    if(entry.failed) {
+      entry.failed=false;
+      entry.view.webContents.loadURL(entry.url).catch(()=>{});
+    } else entry.view.webContents.reload();
     return { ok: true };
   });
   ipcMain.handle('webchannels:destroyAll', (event) => {

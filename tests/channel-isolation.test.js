@@ -81,7 +81,7 @@ function fixture(file) {
       Object.assign(wc, {
         id: created.length + 1, isDestroyed: () => closed,
         close: () => { closed = true; wc.emit('destroyed'); },
-        setWindowOpenHandler() {}, setUserAgent() {}, send() {},
+        setWindowOpenHandler(fn) {this.popup=fn;}, getUserAgent(){return '海拓商业版/1 Electron/44';}, setUserAgent(value) {this.ua=value;}, send() {},
         loadURL: async () => {}, loadFile: async () => {}, reload: () => { this.reloads = (this.reloads || 0) + 1; }
       });
       this.webContents = wc;
@@ -184,4 +184,31 @@ test('WhatsApp cache resolves only the registered view main frame at the exact H
   wc.mainFrame.url = 'https://web.whatsapp.com/';
   f.call('sleep', 'a:b');
   assert.equal(f.resolveTranslation({ sender: wc, senderFrame: wc.mainFrame }), null);
+});
+
+test('web previews use sandboxed profiles and exact HTTPS origins for redirects and navigation',async()=>{
+  const plugins=require('../src/plugin-registry').active.filter(p=>p.preview);
+  assert.ok(plugins.length>=24);
+  const partitions=new Set();
+  for(const p of plugins){
+    const f=fixture('src/webchannels.js');
+    assert.equal((await f.call('open','a:b',p.id)).ok,true);
+    const {webContents:wc,options:{webPreferences:prefs}}=f.created[0];
+    assert.ok(prefs.sandbox && prefs.contextIsolation && prefs.webSecurity);
+    assert.ok(!prefs.nodeIntegration && !prefs.preload);
+    assert.equal(wc.ua,'Haituo/1 Electron/44');
+    assert.equal(wc.popup().action,'deny');
+    partitions.add(prefs.partition);
+    for(const name of ['will-navigate','will-redirect']){
+      const allowed=url=>{
+        let prevented=false;
+        wc.emit(name,{preventDefault(){prevented=true;}},url,false,true);
+        return !prevented;
+      };
+      assert.ok(allowed(p.urls[p.id]));
+      for(const host of p.hosts)assert.ok(allowed('https://'+host+'/'));
+      for(const url of ['http://'+p.hosts[0],'https://'+p.hosts[0]+'.invalid/','https://'+p.hosts[0]+':8443/','https://user@'+p.hosts[0]+'/','file:///local','data:text/plain,test'])assert.equal(allowed(url),false);
+    }
+  }
+  assert.equal(partitions.size,plugins.length);
 });

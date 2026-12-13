@@ -2,14 +2,14 @@
   "api": 1,
   "id": "meta-business",
   "name": "Meta Business",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "meta-business",
       "name": "Meta Business",
       "icon": "MB",
       "tag": "商务",
-      "coming": true,
+      "coming": false,
       "order": 33,
       "art": "meta-business.svg",
       "source": {
@@ -21,5 +21,33 @@
     }
   ],
   "order": 33,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "meta-business": "https://business.facebook.com/latest/inbox/all"
+  },
+  "hosts": [
+    "business.facebook.com",
+    "www.facebook.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:meta-business-1",
+      "name": "Meta Business 1",
+      "channel": "meta-business",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

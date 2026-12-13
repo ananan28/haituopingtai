@@ -2,18 +2,49 @@
   "api": 1,
   "id": "livechat",
   "name": "LiveChat",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "livechat",
       "name": "LiveChat",
       "icon": "LC",
       "tag": "客服",
-      "coming": true,
+      "coming": false,
       "order": 23,
       "art": "livechat.svg"
     }
   ],
   "order": 23,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "livechat": "https://my.livechatinc.com/"
+  },
+  "hosts": [
+    "my.livechatinc.com",
+    "accounts.livechatinc.com",
+    "accounts.livechat.com",
+    "app.livechat.com",
+    "accounts.text.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:livechat-1",
+      "name": "LiveChat 1",
+      "channel": "livechat",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

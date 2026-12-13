@@ -2,18 +2,47 @@
   "api": 1,
   "id": "zalo",
   "name": "Zalo",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "zalo",
       "name": "Zalo",
       "icon": "Z",
       "tag": "越南",
-      "coming": true,
+      "coming": false,
       "order": 20,
       "art": "zalo.svg"
     }
   ],
   "order": 20,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "zalo": "https://chat.zalo.me/"
+  },
+  "hosts": [
+    "chat.zalo.me",
+    "id.zalo.me",
+    "id.zalo.vn"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:zalo-1",
+      "name": "Zalo 1",
+      "channel": "zalo",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

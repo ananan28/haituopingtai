@@ -2,18 +2,45 @@
   "api": 1,
   "id": "discord",
   "name": "Discord",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "discord",
       "name": "Discord",
       "icon": "D",
       "tag": "社群",
-      "coming": true,
+      "coming": false,
       "order": 19,
       "art": "discord.png"
     }
   ],
   "order": 19,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "discord": "https://discord.com/app"
+  },
+  "hosts": [
+    "discord.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:discord-1",
+      "name": "Discord 1",
+      "channel": "discord",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

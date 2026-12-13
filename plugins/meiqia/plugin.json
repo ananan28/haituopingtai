@@ -2,19 +2,46 @@
   "api": 1,
   "id": "meiqia",
   "name": "美洽",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "meiqia",
       "name": "美洽",
       "icon": "美",
       "tag": "客服",
-      "coming": true,
+      "coming": false,
       "order": 29,
       "art": "meiqia.svg",
       "wordmark": true
     }
   ],
   "order": 29,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "meiqia": "https://app.meiqia.com/signin"
+  },
+  "hosts": [
+    "app.meiqia.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:meiqia-1",
+      "name": "美洽 1",
+      "channel": "meiqia",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

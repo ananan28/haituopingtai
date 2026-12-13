@@ -2,18 +2,47 @@
   "api": 1,
   "id": "band",
   "name": "Band",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "band",
       "name": "Band",
       "icon": "B",
       "tag": "社媒",
-      "coming": true,
+      "coming": false,
       "order": 36,
       "art": "band.png"
     }
   ],
   "order": 36,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "band": "https://band.us/"
+  },
+  "hosts": [
+    "band.us",
+    "auth.band.us",
+    "www.band.us"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:band-1",
+      "name": "Band 1",
+      "channel": "band",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

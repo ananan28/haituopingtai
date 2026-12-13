@@ -11,7 +11,7 @@ const access = require('./runtime-access');
 
 const DEFAULTS = Object.freeze({
   theme: 'dark',            // 'dark' | 'light' | 'system'
-  ...Object.fromEntries(require('./src/plugin-registry').active.map(p=>[p.id+'Enabled',true])),
+  ...Object.fromEntries(require('./src/plugin-registry').active.map(p=>[p.id+'Enabled',p.defaultEnabled!==false])),
   idleMinutes: 0,
   autoUpdate: true,         // 自动检查/下载更新（发布前自测通过才推包）
   openAtLogin: false,       // 开机自启动

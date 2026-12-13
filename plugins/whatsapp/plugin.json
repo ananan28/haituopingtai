@@ -114,5 +114,10 @@
       "tr": "太好了，非常感谢！我确认下单。"
     }
   ],
-  "styles": true
+  "styles": true,
+  "hosts": [
+    "web.whatsapp.com",
+    "www.whatsapp.com",
+    "whatsapp.com"
+  ]
 }

@@ -82,9 +82,9 @@
 
       <section class="platform-card">
         <h2>渠道管理</h2>
-        ${window.haituo.plugins.filter(p=>p.kind!=='catalog').map(({id,name}) => `
+        ${window.haituo.plugins.filter(p=>p.kind!=='catalog').map(({id,name,preview,notice}) => `
           <label class="hp-toggle">
-            <span class="hp-toggle-copy"><strong>启用 ${esc(name)}</strong><small>关闭后释放该渠道的全部会话，保留本机数据。</small></span>
+            <span class="hp-toggle-copy"><strong>启用 ${esc(name)}</strong><small>${preview ? '网页试接 · '+esc(notice || '登录及聊天以官网实际支持为准。') : '关闭后释放该渠道的全部会话，保留本机数据。'}</small></span>
             <input id="as-${id}" data-plugin-id="${id}" type="checkbox" ${cached.pluginStates?.[id]==='ready' ? 'checked' : ''} />
             <span class="hp-switch"></span>
           </label>`).join('')}

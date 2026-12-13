@@ -2,18 +2,46 @@
   "api": 1,
   "id": "pingme",
   "name": "PingMe",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "pingme",
       "name": "PingMe",
       "icon": "PM",
       "tag": "短信",
-      "coming": true,
+      "coming": false,
       "order": 21,
       "art": "pingme.png"
     }
   ],
   "order": 21,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "pingme": "https://messages.pingme.tel/"
+  },
+  "hosts": [
+    "messages.pingme.tel",
+    "pingme.tel"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:pingme-1",
+      "name": "PingMe 1",
+      "channel": "pingme",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

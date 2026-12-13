@@ -2,18 +2,45 @@
   "api": 1,
   "id": "textr-team",
   "name": "Textr Team",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "textr-team",
       "name": "Textr Team",
       "icon": "TR",
       "tag": "短信",
-      "coming": true,
+      "coming": false,
       "order": 22,
       "note": "官方域名状态不明（textr.net 已跳转 morphem.net，textr.com 为待售页），无法唯一确认官方素材。"
     }
   ],
   "order": 22,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "textr-team": "https://team.textrapp.com/"
+  },
+  "hosts": [
+    "team.textrapp.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:textr-team-1",
+      "name": "Textr Team 1",
+      "channel": "textr-team",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

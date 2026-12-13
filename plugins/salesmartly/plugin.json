@@ -2,18 +2,46 @@
   "api": 1,
   "id": "salesmartly",
   "name": "SaleSmartly",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "salesmartly",
       "name": "SaleSmartly",
       "icon": "SS",
       "tag": "客服",
-      "coming": true,
+      "coming": false,
       "order": 27,
       "art": "salesmartly.svg"
     }
   ],
   "order": 27,
-  "styles": true
+  "styles": true,
+  "urls": {
+    "salesmartly": "https://app.salesmartly.com/"
+  },
+  "hosts": [
+    "app.salesmartly.com",
+    "www.salesmartly.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "local": [
+    {
+      "id": "local:salesmartly-1",
+      "name": "SaleSmartly 1",
+      "channel": "salesmartly",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

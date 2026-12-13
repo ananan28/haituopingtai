@@ -11,8 +11,12 @@ async function run(win){
   const plugins=await js('haituo.plugins');
   assert.equal(plugins.length,1);
   assert.equal(plugins[0].id,id);
-  assert.equal(plugins[0].state,'ready');
+  assert.equal(plugins[0].state,plugins[0].defaultEnabled===false?'disabled':'ready');
   await js("(async()=>{const r=await HaituoAccess.enterLocal();if(!r.ok)throw Error(r.error);showApp();})()");
+  if(plugins[0].state==='disabled'){
+    await js("selectPage('appsettings');document.querySelector('[data-plugin-id]').click()");
+    for(let i=0;i<100 && !await js("state.accounts.length");i++)await new Promise(r=>setTimeout(r,25));
+  }
   const accounts=await js('state.accounts.map(a=>a.id)');
   assert.ok(accounts.length);
   assert.deepEqual(accounts,plugins[0].local.map(a=>a.id));
