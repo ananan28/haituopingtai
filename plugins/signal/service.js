@@ -63,9 +63,17 @@ function mount({ electron, runtime, profiles, access }) {
   const preferredLocales = app.getPreferredSystemLanguages().flatMap(locale => {
     try { return Intl.getCanonicalLocales(locale.replace(/_/g, '-')); } catch { return []; }
   });
+  const packedLocale=fs.existsSync(path.join(ROOT,'_locales/keys.json'));
+  const locale=packedLocale?'zh-CN':'en';
+  function localeMessages(){
+    if(!packedLocale)return read('_locales/en/messages.json');
+    const keys=read('_locales/keys.json'),values=read('_locales/'+locale+'/values.json'),fallback=read('_locales/en/values.json');
+    if(keys.length!==values.length||keys.length!==fallback.length)throw Error('Invalid locale data');
+    return Object.fromEntries(keys.map((key,i)=>[key,{messageformat:values[i]??fallback[i]??undefined}]));
+  }
   sync('get-config', entry => ({
     ...config, name: 'Signal', version: signalPackage.version,
-    availableLocales: read('build/available-locales.json'), resolvedTranslationsLocale: 'en',
+    availableLocales: read('build/available-locales.json'), resolvedTranslationsLocale: locale,
     resolvedTranslationsLocaleDirection: 'ltr', hourCyclePreference: 'h23',
     preferredSystemLocales: preferredLocales.length ? preferredLocales : ['en'], localeOverride: null,
     environment: 'production', isMockTestEnvironment: false, ciMode: false, ciForceUnprocessed: false,
@@ -75,10 +83,11 @@ function mount({ electron, runtime, profiles, access }) {
     proxyUrl: undefined, cdnUrl0: config.cdn['0'], cdnUrl2: config.cdn['2'], cdnUrl3: config.cdn['3'],
     reducedMotionSetting: false, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     appStartInitialSpellcheckSetting: true, crashDumpsPath: app.getPath('crashDumps'), homePath: app.getPath('home'),
+    rendererLogFilePath:path.join(runtime.directory,entry.profile,'renderer.log'),tempPath:app.getPath('temp'),
     installPath: ROOT, userDataPath: path.join(runtime.directory, entry.profile),
     isMainWindowFullScreen: false, isMainWindowMaximized: false, argv: JSON.stringify([])
   }));
-  sync('locale-data', () => read('_locales/en/messages.json'));
+  sync('locale-data', localeMessages);
   sync('locale-display-names', () => read('build/locale-display-names.json'));
   sync('country-display-names', () => read('build/country-display-names.json'));
   sync('get-user-data-path', entry => path.join(runtime.directory, entry.profile));
@@ -86,7 +95,14 @@ function mount({ electron, runtime, profiles, access }) {
 
   for (const [name, method] of [['sql-channel:read', 'sqlReadSerialized'], ['sql-channel:write', 'sqlWriteSerialized']]) {
     handle(name, async (entry, _event, methodName, data) => {
-      try { return { ok: true, value: await entry.client[method](methodName, data) }; }
+      try {
+        if(signalPackage.version==='8.38.0'){
+          if(!Array.isArray(data))throw Error('Invalid SQL arguments');
+          const op=name==='sql-channel:read'?'sqlRead':'sqlWrite';
+          return {ok:true,value:await entry.client[op](methodName,...data)};
+        }
+        return { ok: true, value: await entry.client[method](methodName, data) };
+      }
       catch (error) { return { ok: false, error: { name: error.name, message: error.message } }; }
     });
   }

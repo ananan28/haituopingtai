@@ -121,5 +121,6 @@
     "whatsapp.com"
   ],
   "composer": "#main footer [role=\"textbox\"][contenteditable=\"true\"]",
-  "inbound": "#main .message-in [data-pre-plain-text] .selectable-text"
+  "inbound": "#main .message-in [data-pre-plain-text] .selectable-text",
+  "loginHint": "手机扫码 · 关联设备"
 }

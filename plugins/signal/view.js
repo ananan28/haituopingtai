@@ -98,7 +98,7 @@
         <div class="em-peer">
           <span class="ch-tile em-tile" data-channel="${esc(acc.channel)}">${Icons.html(acc.channel, acc.avatar)}</span>
           <div class="em-title">
-            <strong>${esc(acc.name)}<span class="em-status is-live">Signal 渠道</span></strong>
+            <strong>${esc(acc.name)}<span class="em-status is-live">Signal ${esc(window.haituo.plugins.find(p=>p.id==='signal')?.version||'')}</span></strong>
             <small>Signal · ${esc(acc.account)}<span class="em-partition">${esc(acc.partition)}</span></small>
           </div>
         </div>

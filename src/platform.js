@@ -57,8 +57,8 @@
     if (!access.can('home')) return denied();
     const user = access.get();
     const role = user.role;
-    if (user.local) return node('选择聊天账号', '点击上方账号或下方列表进入会话，首次使用请在聊天区扫码登录。',
-      '<div class="local-channels">' + (accounts.map(a => `<button class="local-channel" type="button" data-platform-account="${esc(a.id)}"><span class="ch-tile" data-channel="${esc(a.channel)}">${window.HaituoChannelIcons.html(a.channel,a.avatar)}</span><strong>${esc(a.name)}</strong><small>${pluginFor(a.channel)?.kind === 'native' ? '内嵌客户端' : '官方网页版'}</small><span aria-hidden="true">›</span></button>`).join('') || '<p>暂无可用渠道，请在应用设置中启用。</p>') + '</div>' +
+    if (user.local) return node('个人号工作区', '选择账号，在中间的官方界面登录或继续聊天。右侧可展开翻译工具。',
+      '<div class="local-channels">' + (accounts.map(a => `<button class="local-channel" type="button" data-platform-account="${esc(a.id)}"><span class="ch-tile" data-channel="${esc(a.channel)}">${window.HaituoChannelIcons.html(a.channel,a.avatar)}</span><strong>${esc(a.name)}</strong><small>${esc(pluginFor(a.channel)?.loginHint || (pluginFor(a.channel)?.kind === 'native' ? '内嵌客户端' : '官方网页版'))}</small><span aria-hidden="true">›</span></button>`).join('') || '<p>暂无可用渠道，请在应用设置中启用。</p>') + '</div>' +
       '<div class="platform-links">' + go('appearance', '外观设置') + '<button class="hp-ghost" type="button" data-platform-page="appsettings">管理渠道</button></div>' +
       note('本机工作区仅使用本机渠道，未连接服务器账号、AI 翻译或计费服务。'));
     const descriptions = {

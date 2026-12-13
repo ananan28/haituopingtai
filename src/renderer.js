@@ -27,7 +27,7 @@ function pagePermission(id) {
 const CHANNEL_ALIASES = Object.fromEntries(window.haituo.plugins.map(p=>[p.id,{name:p.name,icon:p.catalog[0].icon}]));
 
 const STORAGE = {
-  mode: 'haituo.workspace.layout.v2',
+  mode: BRAND.localStart?'haituo.personal.layout.v3':'haituo.workspace.layout.v2',
   hidden: 'haituo.workspace.hiddenFeatures',
   drafts: 'haituo.channelDrafts'
 };
@@ -417,7 +417,7 @@ function enterWorkspace() {
   if (window.HaituoStudio) window.HaituoStudio.resetSession();
   tabFilter = 'all';
   state.accounts = workspaceAccounts();
-  state.mode = readStorage(STORAGE.mode, 'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
+  state.mode = readStorage(STORAGE.mode, BRAND.localStart?'vertical':'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
   try { state.hiddenFx = JSON.parse(readStorage(STORAGE.hidden, '[]')).filter((id) => FEATURES.some((f) => f.id === id)); } catch { state.hiddenFx = []; }
   state.activeId = state.accounts[0] ? state.accounts[0].id : null;
   state.view = 'home';
@@ -431,6 +431,7 @@ function enterWorkspace() {
   fxRestore.hidden = true;
   collapseBtn.innerHTML = ICONS.collapse;
   collapseBtn.title = '收纳快捷功能栏';
+  setIconSize(Platform.read('account-icon-size',36));
   applyMode(state.mode, false);
   paintTitleTools();
   renderRailFeatures();
@@ -493,8 +494,8 @@ function chipHtml(acc) {
 function railAccountHtml(acc) {
   const meta = channelMeta(acc.channel);
   const active = state.view === 'account' && acc.id === state.activeId;
-  return `<button class="rail-account${active ? ' is-active' : ''}${acc.status === 'sleep' ? ' is-sleeping' : ''}" type="button" data-account="${escapeHtml(acc.id)}" title="${escapeHtml(acc.name)}">
-    <span class="ch-tile rail-avatar" data-channel="${escapeHtml(acc.channel)}">${window.HaituoChannelIcons.html(acc.channel, acc.avatar)}<i class="acct-presence"></i></span>
+  return `<button draggable="true" class="rail-account${active ? ' is-active' : ''}${acc.status === 'sleep' ? ' is-sleeping' : ''}" type="button" data-account="${escapeHtml(acc.id)}" title="${escapeHtml(acc.name)}">
+    <span class="ch-tile rail-avatar" data-channel="${escapeHtml(acc.channel)}">${tabIcon(acc)}<i class="acct-presence"></i></span>
     <span class="rail-account-copy">
       <strong>${escapeHtml(acc.name)}</strong>
       <small>${escapeHtml(meta.name)} · ${escapeHtml(accountStatusLabel(acc))}</small>
@@ -537,7 +538,7 @@ acctChips.addEventListener('keydown', event => {
 });
 function revealActiveChip() {
   requestAnimationFrame(syncTabScroll);
-  const chip = acctChips.querySelector('.acct-chip.is-active');
+  const chip = state.mode==='vertical' ? railAccounts.querySelector('.rail-account.is-active') : acctChips.querySelector('.acct-chip.is-active');
   if (chip) {
     requestAnimationFrame(() => {
       if (chip.isConnected) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -596,26 +597,32 @@ filters.addEventListener('click', e => {
 let dragSource = null;
 function clearDrag() {
   dragSource = null;
-  acctChips.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
+  appView.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
 }
-acctChips.addEventListener('dragstart', event => {
+for(const list of [acctChips,railAccounts]) {
+list.addEventListener('dragstart', event => {
   const chip = event.target.closest('[data-account]');
   if (!chip) return;
   dragSource = { id: chip.dataset.account, identity: Access.get() };
   event.dataTransfer.effectAllowed = 'move';
   event.dataTransfer.setData('application/x-haituo-tab','move');
 });
-acctChips.addEventListener('dragover', event => {
+list.addEventListener('dragover', event => {
   if (!dragSource || dragSource.identity !== Access.get()) return;
   event.preventDefault();
   const target = event.target.closest('[data-account]');
-  acctChips.querySelectorAll('[data-account]').forEach(el => el.classList.toggle('drop-target', el === target));
-  const rect = acctChips.getBoundingClientRect();
+  list.querySelectorAll('[data-account]').forEach(el => el.classList.toggle('drop-target', el === target));
+  const rect = list.getBoundingClientRect();
+  if(list===railAccounts){
+    if(event.clientY<rect.top+26)list.scrollTop-=20;
+    if(event.clientY>rect.bottom-26)list.scrollTop+=20;
+    return;
+  }
   if (event.clientX < rect.left + 26) acctChips.scrollLeft -= 20;
   if (event.clientX > rect.right - 26) acctChips.scrollLeft += 20;
 });
-acctChips.addEventListener('dragend', clearDrag);
-acctChips.addEventListener('drop', event => {
+list.addEventListener('dragend', clearDrag);
+list.addEventListener('drop', event => {
   event.preventDefault();
   const source = dragSource;
   clearDrag();
@@ -634,6 +641,7 @@ acctChips.addEventListener('drop', event => {
   if (!Platform.write('tab-order', order)) return showGlobalToast('账号顺序保存失败');
   renderAccounts();
 });
+}
 
 function renderAccounts() {
   updateFilters();
@@ -649,8 +657,8 @@ function renderAccounts() {
   acctChips.innerHTML = tabs.length
     ? tabs.map(chipHtml).join('')
     : '<button class="acct-empty" type="button" data-add-channel>+ 添加第一个渠道账号</button>';
-  railAccounts.innerHTML = state.accounts.length
-    ? state.accounts.map(railAccountHtml).join('')
+  railAccounts.innerHTML = tabs.length
+    ? tabs.map(railAccountHtml).join('')
     : '<p class="rail-empty">暂无账号，点击右上角 + 添加</p>';
   syncRailActive();
   revealActiveChip();
@@ -2123,6 +2131,17 @@ async function doLogout() {
   showAuth(result.ok ? '' : result.error || '退出未获确认，请重试');
 }
 
+const iconSlider=document.getElementById('account-icon-size');
+function setIconSize(value) {
+  iconSlider.value=Number.isFinite(value)?value:36;
+  appView.style.setProperty('--account-icon',iconSlider.value+'px');
+  document.getElementById('icon-pixels').textContent=iconSlider.value+'px';
+  requestAnimationFrame(syncTabScroll);
+}
+iconSlider.addEventListener('input',()=>setIconSize(iconSlider.valueAsNumber));
+iconSlider.addEventListener('change',()=>{
+  if(!Platform.write('account-icon-size',iconSlider.valueAsNumber))showGlobalToast('图标大小保存失败');
+});
 function applyMode(mode, notify) {
   state.mode = mode;
   requestAnimationFrame(syncTabScroll);
@@ -2131,7 +2150,7 @@ function applyMode(mode, notify) {
   modeToggle.innerHTML = mode === 'vertical' ? ICONS.layoutH : ICONS.layoutV;
   modeToggle.title = mode === 'vertical' ? '切换为水平布局' : '切换为垂直布局';
   syncRailActive();
-  if (mode === 'horizontal') revealActiveChip();
+  revealActiveChip();
   if (notify) showGlobalToast(mode === 'vertical' ? '已切换为垂直账号栏' : '已切换为水平账号栏');
 }
 
@@ -2396,8 +2415,7 @@ async function boot() {
   demoLogin.disabled = true;
   authSubmit.disabled = true;
   try {
-    // 预览版：打开直接进入平台（默认 owner 演示身份），无登录门禁；账号系统后续接入后加回登录页。
-    const result = await Access.enterDemo('owner');
+    const result = BRAND.localStart ? await Access.enterLocal() : await Access.enterDemo('owner');
     if (result.ok) showApp();
     else showAuth(result.error);
   } catch { showAuth('身份服务暂不可用，可稍后重试'); }

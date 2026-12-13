@@ -6,6 +6,7 @@
   "author": "海拓",
   "main": "main.js",
   "scripts": {
+    "build:personal": "node scripts/personal-build.cjs",
     "start": "electron .",
     "dist": "electron-builder --win nsis --x64",
     "test:vm": "node runtime-security.tmp.js",

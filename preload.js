@@ -6,6 +6,7 @@ function bootArg(prefix) {
 }
 
 const brand = {
+  localStart:bootArg('--haituo-local-start=')==='1',
   name: bootArg('--haituo-brand=') || '海拓商业版',
   version: bootArg('--haituo-version=') || ''
 };

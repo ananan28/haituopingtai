@@ -100,5 +100,6 @@
   ],
   "styles": true,
   "composer": ".module-composition-input__quill .ql-editor[contenteditable=\"true\"]",
-  "inbound": ".module-message--incoming .module-message__text--incoming, .module-message__container--incoming .module-message__text"
+  "inbound": ".module-message--incoming .module-message__text--incoming, .module-message__container--incoming .module-message__text",
+  "loginHint": "手机扫码 · 链接设备"
 }

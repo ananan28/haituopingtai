@@ -38,6 +38,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       additionalArguments: [
+        '--haituo-local-start=' + (pkg.localStart===true?'1':'0'),
         '--haituo-brand=' + encodeURIComponent(BRAND_NAME),
         '--haituo-version=' + encodeURIComponent(BRAND_VERSION)
       ]

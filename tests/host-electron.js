@@ -26,7 +26,7 @@ async function run() {
   assert.ok(await js("document.querySelector('#acct-bar').getBoundingClientRect().bottom <= document.querySelector('#content').getBoundingClientRect().top"));
   assert.ok(await js("document.querySelector('#fx-panel').inert && document.querySelector('#fx-panel').offsetWidth === 0"));
   const filterIds = () => js("Array.from(document.querySelectorAll('#platform-filters button:not([hidden])'), b=>b.dataset.filter).join(',')");
-  assert.equal(await filterIds(), core ? 'all' : 'all,signal,whatsapp');
+  assert.equal(await filterIds(), core ? 'all' : 'all,signal,whatsapp,telegram');
   assert.equal(await js("Array.from(document.querySelectorAll('.acct-bar-right > button'), b=>b.id).join(',')"), 'refresh-btn,acct-add,account-settings');
   assert.ok(await js("Array.from(document.querySelectorAll('#platform-filters img')).every(img=>img.naturalWidth>0)"));
   const count = () => js("state.accounts.filter(a => a.channel === 'signal').length");
