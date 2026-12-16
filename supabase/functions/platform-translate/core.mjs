@@ -43,6 +43,7 @@ export function createHandler({ authenticate, reserve, finish, releaseExpired, t
     let reservation;
     try {
       await releaseExpired();
+      if(typeof translate!=='function')return response(503,{error:'translation_unavailable'});
       reservation = await reserve({ userId:user.id,requestId:value.requestId,portId:value.accountId,
         fingerprint:binding,chars:[...value.question].length,language:value.language });
     } catch { return response(403,{ error:'port_or_quota_denied' }); }

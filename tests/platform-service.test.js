@@ -53,3 +53,15 @@ test('desktop adapter invokes only platform function, binds identity and discard
   assert.equal(requestId(value.scope,value),requestId(value.scope,value));
   assert.notEqual(requestId(value.scope,value),requestId(value.scope,{...value,question:'edit'}));
 });
+
+test('missing provider configuration cannot place a character hold',async()=>{
+  const {createHandler}=await import('../supabase/functions/platform-translate/core.mjs');
+  let reserved=false;
+  const handle=createHandler({authenticate:async()=>({id:user}),translate:null,
+    releaseExpired:async()=>{},reserve:async()=>{reserved=true;},finish:async()=>{}});
+  const response=await handle(new Request('https://fixture.invalid',{method:'POST',
+    headers:{authorization:'Bearer fixture'},body:JSON.stringify(input)}));
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).error,'translation_unavailable');
+  assert.equal(reserved,false);
+});

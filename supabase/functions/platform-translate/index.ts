@@ -4,14 +4,16 @@ import { createHandler, createProviderChain } from './core.mjs';
 // Secrets are read only in the deployed backend, never shipped in the EXE.
 const url = Deno.env.get('SUPABASE_URL')!;
 const keys = Deno.env.get('SUPABASE_SECRET_KEYS');
-const key = keys ? JSON.parse(keys).default : Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const key = (keys && JSON.parse(keys).default) || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const admin = createClient(url,key!,{ auth:{ persistSession:false,autoRefreshToken:false } });
 async function rpc(name:string,args:Record<string,unknown> = {}) {
   const {data,error} = await admin.rpc(name,args);
   if(error) throw new Error('Database operation denied');
   return data;
 }
-const providers = JSON.parse(Deno.env.get('HAITUO_TRANSLATION_PROVIDERS') || '[]');
+let providers;
+try { providers = JSON.parse(Deno.env.get('HAITUO_TRANSLATION_PROVIDERS') || '[]'); }
+catch { providers = []; }
 let translate;
 const slots={
   async take(entries:Array<{key:string,limit:number}>){
@@ -28,7 +30,7 @@ const slots={
   }
 };
 try { translate = createProviderChain(providers,fetch,slots); }
-catch { translate = async () => { throw new Error('Platform providers not configured'); }; }
+catch { translate = null; }
 Deno.serve(createHandler({
   authenticate: async (token:string) => {
     const {data,error} = await admin.auth.getUser(token);

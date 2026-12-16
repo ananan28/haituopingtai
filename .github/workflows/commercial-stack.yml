@@ -30,9 +30,11 @@ jobs:
           "$cli" init --help
           "$cli" start --help
           "$cli" status --help
-          "$cli" init
+          mkdir supabase
           node "$GITHUB_WORKSPACE/tests/prepare-supabase-stack.cjs"
-          "$cli" start -x studio,analytics,vector,imgproxy > "$RUNNER_TEMP/start.log"
-          SUPABASE_ANON_KEY=$("$cli" status -o json | node -e "const c=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(c.PUBLISHABLE_KEY||c.ANON_KEY)")
+          "$cli" start -x studio,logflare,vector,imgproxy,postgres-meta > "$RUNNER_TEMP/start.log"
+          "$cli" status -o env > "$RUNNER_TEMP/client.env"
+          SUPABASE_ANON_KEY=$(node "$GITHUB_WORKSPACE/tests/read-local-publishable.cjs" "$RUNNER_TEMP/client.env")
+          test -n "$SUPABASE_ANON_KEY"
           export SUPABASE_ANON_KEY SUPABASE_URL=http://127.0.0.1:54321
           node "$GITHUB_WORKSPACE/tests/supabase-stack.cjs"

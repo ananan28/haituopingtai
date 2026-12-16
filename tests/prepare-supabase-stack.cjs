@@ -20,4 +20,4 @@ const fixture=original.replace("Deno.env.get('HAITUO_TRANSLATION_PROVIDERS') || 
   },slots)`);
 assert.ok(fixture.includes('fixture.invalid')&&fixture.includes("content:'你好'"));
 fs.writeFileSync(file,fixture);
-fs.appendFileSync(path.join(dst,'config.toml'),'\n[functions.platform-translate]\nverify_jwt = false\n');
+fs.writeFileSync(path.join(dst,'config.toml'),'project_id = "ht-stack"\n[auth.email]\nenable_confirmations = false\n[functions.platform-translate]\nverify_jwt = false\n');
