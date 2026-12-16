@@ -26,7 +26,7 @@ const ChatPanel=(()=>{
       const status=document.getElementById('chat-auto-status');
       if(status&&result?.error)status.textContent=result.error+' · 原文已保留';
       if(status&&result?.ok)status.textContent=result.out?'已完成发送回译':'已自动翻译来信';
-      timer=setTimeout(tick,result?.ok||result?.skipped?100:700);
+      timer=setTimeout(tick,result?.ok||result?.skipped?(acc.local?35:100):700);
     }
     timer=setTimeout(tick,100);
   }
@@ -36,8 +36,11 @@ const ChatPanel=(()=>{
       <div class="fx-block-title" id="chat-account"></div>
       <label class="fx-field"><span>收到的消息</span><select class="fx-select" id="incoming-mode">
         <option value="both">双语 · 原文＋译文</option><option value="translation">单语 · 仅译文</option></select></label>
-      <label class="fx-field"><span>接收目标语言</span><select class="fx-select" id="incoming-lang">${choices}</select></label>
-      <label class="fx-field"><span>回复目标语言</span><select class="fx-select" id="outgoing-lang">${choices}</select></label>
+      <div class="chat-languages">
+      <label class="fx-field"><span>收到后译为</span><select class="fx-select" id="incoming-lang">${choices}</select></label>
+      <button id="chat-swap" class="hp-ghost" type="button" aria-label="交换接收和回复语言" title="交换接收和回复语言">⇄</button>
+      <label class="fx-field"><span>回复译为</span><select class="fx-select" id="outgoing-lang">${choices}</select></label>
+      </div>
       <label class="fx-field" id="chat-engine-wrap"><span>本机翻译</span><select class="fx-select" id="chat-engine">
         ${offline?'<option value="offline">离线中英翻译</option>':''}<option value="phrases">内置中英短语</option><option value="local">LibreTranslate · 本机服务</option></select></label>
       <label id="chat-auto-wrap"><input id="chat-auto" type="checkbox"> 自动翻译可见消息</label>
@@ -57,7 +60,7 @@ const ChatPanel=(()=>{
       <details id="chat-draft"><summary>展开翻译输入栏</summary>
       <label class="fx-field"><span>消息原文或回复草稿</span><textarea class="fx-textarea" id="chat-text" rows="3" maxlength="4000" placeholder="粘贴消息，或输入要翻译的回复"></textarea></label>
       <div class="chat-actions"><button type="button" class="hp-primary" id="chat-read">翻译收到的消息</button>
-      <button type="button" class="hp-ghost" id="chat-reply">翻译回复</button></div>
+      <button type="button" class="hp-ghost" id="chat-reply" title="开启发送回译时可按 Ctrl 或 ⌘ 加回车翻译，不会发送">翻译回复</button></div>
       <p class="fx-note" role="status" id="chat-note"></p>
       <div id="chat-result" hidden>
         <p id="chat-original" dir="auto"></p>
@@ -79,6 +82,7 @@ const ChatPanel=(()=>{
       for(const button of panel.querySelectorAll('button'))button.disabled=false;
     }
     function renderMode(){
+      el("chat-swap").disabled=lang.disabled||lang.value===out.value;
       original.hidden=direction==='in' && mode.value==='translation';
       source.hidden=direction==='in' && mode.value==='translation' && !!answer.textContent;
       source.closest('label').hidden=source.hidden;
@@ -151,16 +155,26 @@ const ChatPanel=(()=>{
         if(busy){debounce=setTimeout(check,150);return;}
         run('chat-reply').catch(()=>{if(active())note.textContent='预览失败，请手动翻译。';});
       };
-      debounce=setTimeout(check,550);
+      debounce=setTimeout(check,260);
     }
     source.oncompositionstart=()=>{composing=true;clearTimeout(debounce);};
     source.oncompositionend=()=>{composing=false;scheduleReply();};
     source.oninput=scheduleReply;
+    source.onkeydown=e=>{
+      if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey)||e.repeat||e.isComposing||composing||busy||!back.checked)return;
+      e.preventDefault();
+      el('chat-reply').click();
+    };
     async function run(action){
       if(!active()||account.demo)return;
       clearTimeout(debounce);
       const stamp=++epoch;
       const valid=()=>stamp===epoch && active();
+      if(action==='chat-swap'){
+        [lang.value,out.value]=[out.value,lang.value];
+        lang.dispatchEvent(new Event('change',{bubbles:true}));
+        return;
+      }
       if(action==='chat-new'){draft.open=true;source.value='';clear();renderMode();source.focus();return;}
       if(action==='chat-clear'){if(auto.checked||back.checked){back.checked=false;auto.checked=false;auto.dispatchEvent(new Event('change',{bubbles:true}));}source.value='';clear();renderMode();await call({op:'clear'});return;}
       if(action==='chat-copy'){
@@ -189,6 +203,7 @@ const ChatPanel=(()=>{
       el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=true;
       note.textContent='翻译中…';
       if(direction==='out')token=null;
+      const started=performance.now();
       busy=true;
       const result=await call({op:'translate',text,direction,token,retry,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value}).finally(()=>{busy=false;});
       if(!valid())return;
@@ -197,7 +212,7 @@ const ChatPanel=(()=>{
       original.textContent=text;
       el('chat-result').hidden=!result.ok;
       el('chat-insert').hidden=direction!=='out'||!pluginFor(account.channel)?.composer;
-      note.textContent=!result.ok?result.error:result.provider+' · '+(direction==='out'?'请核对译文，手动发送。':result.inline?'已显示在消息旁。':'译文仅显示在右栏。');
+      note.textContent=!result.ok?result.error:result.provider+' · '+Math.round(performance.now()-started)+' 毫秒 · '+(direction==='out'?'请核对译文，手动发送。':result.inline?'已显示在消息旁。':'译文仅显示在右栏。');
       renderMode();
     }
     panel.onclick=e=>{

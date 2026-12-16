@@ -34,5 +34,5 @@ jobs:
           done
           python scripts/prepare-chat-models.py "$RUNNER_TEMP" "$HAITUO_CHAT_ENGINE"
           npx --no-install electron tests/offline-model-electron.js
-          node --test tests/chat-assist.test.js
+          node --test tests/chat-assist.test.js tests/offline-queue.test.js
           npx --no-install electron tests/chat-assist-electron.js --fixtures-only --source-offline

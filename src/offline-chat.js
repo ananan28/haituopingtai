@@ -9,8 +9,42 @@ function sourcePython(){
   return process.defaultApp && path.basename(path.dirname(__dirname))!=='app.asar' &&
     exe && path.isAbsolute(exe) ? exe : null;
 }
+// Keep a single model in memory. Leave four waiting slots for interactive work.
+function createQueue(run){
+  const input=[],history=[];
+  let busy=false,closed=false,burst=0;
+  async function drain(){
+    if(busy)return;
+    busy=true;
+    try{
+      while(!closed&&(input.length||history.length)){
+        const immediate=input.length&&(!history.length||burst<3);
+        const job=(immediate?input:history).shift();
+        try{
+          if(job.current&&!job.current()){job.resolve(null);continue;}
+          burst=immediate?Math.min(3,burst+1):0;
+          const value=await run(job.text,job.target);
+          job.resolve(!closed&&(!job.current||job.current())?value:null);
+        }catch{job.resolve(null);}
+      }
+    }finally{busy=false;burst=0;}
+  }
+  return {
+    enqueue(text,target,{background=false,current}={}){
+      if(closed||input.length+history.length>=(background?12:16))return Promise.resolve(null);
+      return new Promise(resolve=>{
+        (background?history:input).push({text,target,current,resolve});
+        void drain();
+      });
+    },
+    close(){
+      closed=true;
+      for(const job of [...input.splice(0),...history.splice(0)])job.resolve(null);
+    }
+  };
+}
 function createOffline(directory){
-  let active,waiting=0,queue=Promise.resolve(),idle;
+  let active,idle;
   function stop(proc){
     if(proc!==active)return;
     clearTimeout(idle);
@@ -48,17 +82,14 @@ function createOffline(directory){
       proc.child.stdin.write(JSON.stringify({text,target})+'\n');
     });
   }
+  const queue=createQueue(run);
   return {
-    async translate(text,target){
-      if(!['en','zh-CN'].includes(target)||waiting>=4||!text||text.length>4000)return null;
-      waiting++;
-      try{
-        queue=queue.then(()=>run(text,target)).catch(()=>null);
-        const value=await queue;
-        return typeof value==='string'&&value.trim()&&value.length<=20000?value:null;
-      }finally{waiting--;}
+    async translate(text,target,options){
+      if(!['en','zh-CN'].includes(target)||!text||text.length>4000)return null;
+      const value=await queue.enqueue(text,target,options);
+      return typeof value==='string'&&value.trim()&&value.length<=20000?value:null;
     },
-    close(){if(active)stop(active);}
+    close(){queue.close();if(active)stop(active);}
   };
 }
 // Source runs may opt into an already installed worker, without an app build.
@@ -75,13 +106,13 @@ function engineDirectory(){
   catch{return null;}
 }
 let worker;
-async function offline(text,target){
+async function offline(text,target,options){
   const directory=worker?null:engineDirectory();
   if(!worker&&!directory)return null;
   if(!worker){
     worker=createOffline(directory);
     require('electron').app.once('will-quit',()=>worker.close());
   }
-  return worker.translate(text,target);
+  return worker.translate(text,target,options);
 }
-module.exports={offline,createOffline,engineDirectory};
+module.exports={createQueue,offline,createOffline,engineDirectory};

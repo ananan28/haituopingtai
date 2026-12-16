@@ -153,8 +153,9 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
   // Only deterministic offline results. Keep one conversation per view and
   // drop its recent results on navigation, user change, or explicit clear.
   const recent=new WeakMap();
-  async function localMessage(wc,scope,next,lang,engine){
-    if(engine!=='offline'||!next.conversation)return local(next.text,lang,engine);
+  async function localMessage(wc,scope,next,lang,engine,current){
+    const options={background:true,current};
+    if(engine!=='offline'||!next.conversation)return local(next.text,lang,engine,undefined,options);
     const partition=JSON.stringify([...scope,next.conversation,lang]);
     let memo=recent.get(wc);
     if(!memo||memo.partition!==partition||memo.page!==wc.mainFrame){
@@ -164,7 +165,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     const key=require('node:crypto').createHash('sha256').update(next.text).digest('hex');
     const hit=memo.values.get(key);
     if(hit)return hit;
-    const answer=await local(next.text,lang,engine);
+    const answer=await local(next.text,lang,engine,undefined,options);
     if(answer?.ok&&answer.text?.length<=2000&&recent.get(wc)===memo){
       if(memo.values.size>=48)memo.values.delete(memo.values.keys().next().value);
       memo.values.set(key,answer);
@@ -220,7 +221,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
             return {ok:false,error:'请检查翻译服务和字符余额'};
           }
           if(!current()||scans.get(wc)!==token||before.id!==(await context()).id)return {ok:false};
-        }else answer=await localMessage(wc,[identity.scope,id,revision,url],next,lang,engine);
+        }else answer=await localMessage(wc,[identity.scope,id,revision,url],next,lang,engine,()=>current()&&scans.get(wc)===token);
         if(!current()||scans.get(wc)!==token)return {ok:false};
         if(!answer.ok||answer.text===next.text){
           await invoke(wc,{op:'retry',token,delay:engine==='phrases'||answer.ok?300000:10000});
@@ -264,7 +265,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
           if(!current())return {ok:false,error:'会话已切换。'};
         }
       }
-      if(identity.local)result=await local(text,lang,engine);
+      if(identity.local)result=await local(text,lang,engine,undefined,{current});
       else{
         if(!access.can('translate')||!(await access.authorize('translate')).ok||!current())return {ok:false,error:'翻译权限已过期'};
         result={ok:true,...await translate({scope:identity.scope,accountId:id,conversationId:before?.id||token,

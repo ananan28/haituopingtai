@@ -44,7 +44,7 @@ function loopback(url,options){
     req.end(options.body);
   });
 }
-async function localTranslate(text,lang,engine,request=loopback){
+async function localTranslate(text,lang,engine,request=loopback,options){
   if(!languages.has(lang))throw Error('language');
   if(engine==='phrases'){
     const answer=lookup.get(lang+':'+norm(text));
@@ -52,7 +52,7 @@ async function localTranslate(text,lang,engine,request=loopback){
   }
   if(engine==='offline'){
     const phrase=lookup.get(lang+':'+norm(text));
-    const answer=phrase||await require('./offline-chat').offline(text,lang);
+    const answer=phrase||await require('./offline-chat').offline(text,lang,options);
     return answer?{ok:true,text:answer,provider:'离线中英翻译'}:{ok:false,error:'离线翻译失败，请缩短消息或切换翻译服务。'};
   }
   if(engine!=='local')throw Error('engine');

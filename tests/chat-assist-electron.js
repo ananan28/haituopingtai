@@ -216,6 +216,7 @@ async function run(win){
         await js("document.querySelector('#chat-back').click()");
         await until(()=>guest("document.querySelector('.is-out [data-ht-inline]')?.textContent==='回译 · Thank you'"));
       }
+      const previewStart=Date.now();
       if(['whatsapp','telegram'].includes(p.id)){
         await js(`(()=>{
           document.querySelector('#chat-new').click();
@@ -226,6 +227,28 @@ async function run(win){
       }else await js("document.querySelector('#chat-new').click();document.querySelector('#chat-text').value='多少钱？';document.querySelector('#chat-reply').click()");
       await until(()=>js("document.querySelector('#chat-answer').textContent==='How much is it?'"));
       if(['whatsapp','telegram'].includes(p.id)){
+        console.log('PREVIEW',p.id,Date.now()-previewStart,'ms');
+        assert.equal(await js(`(()=>{
+          const swap=document.querySelector('#chat-swap'),a=document.querySelector('#incoming-lang'),b=document.querySelector('#outgoing-lang');
+          if(!swap.disabled)return false;
+          a.value='zh-CN';a.dispatchEvent(new Event('change',{bubbles:true}));
+          const original=[a.value,b.value];
+          swap.click();
+          const ok=a.value===original[1]&&b.value===original[0]&&a.value!==b.value;
+          swap.click();
+          return ok&&a.value===original[0]&&b.value===original[1];
+        })()`),true);
+        await js(`(()=>{
+          const text=document.querySelector('#chat-text'),back=document.querySelector('#chat-back');
+          if(back.checked)back.click();
+          text.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true}));
+        })()`);
+        assert.equal(await js("document.querySelector('#chat-note').textContent"),'');
+        await js(`(()=>{
+          document.querySelector('#chat-back').click();
+          document.querySelector('#chat-text').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true}));
+        })()`);
+        await until(()=>js("document.querySelector('#chat-answer').textContent==='How much is it?'"));
         await guest("document.querySelector('[contenteditable]').textContent='draft'");
         await js("document.querySelector('#chat-insert').click()");
         await until(()=>js("document.querySelector('#chat-note').textContent.includes('未找到唯一')"));
