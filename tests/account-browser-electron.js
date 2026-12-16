@@ -102,6 +102,14 @@ async function run(){
     b.setVisible(false);a.setBounds({x:10,y:8,width:700,height:480});a.setVisible(true);
     await color(target,[64,32,128]);
     assert.equal(target.getBounds().width,700);
+    await wait(2100);
+    assert.equal(win.contentView.children.length,1);
+    a.setVisible(false);b.setVisible(true);
+    const restored=win.contentView.children.find(v=>v!==target);
+    assert.ok(restored);
+    for(let i=0;i<100&&!restored.getVisible();i++)await wait(100);
+    await color(restored,[32,64,96]);
+    console.log('PASS restored released surface');
     console.log('PASS pointer, text, switching, hidden input rejection and resize');
   }
   await wait(2000); // let the initial persistent write reach disk before abrupt exit

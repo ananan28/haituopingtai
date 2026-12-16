@@ -8,7 +8,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
   const root=instanceRoot(app.getPath('userData'),scope,channel,accountId);
   fs.mkdirSync(root,{recursive:true});
   const args=entryFile?[entryFile]:app.isPackaged?[]:[app.getAppPath()];
-  const child=spawn(process.execPath,[...args,'--js-flags=--optimize-for-size','--haituo-account-browser','--user-data-dir='+root],{
+  const child=spawn(process.execPath,[...args,'--haituo-account-browser','--user-data-dir='+root],{
     windowsHide:true,stdio:['ignore','ignore','ignore','ipc']
   });
   const wc=new EventEmitter(),pending=new Map();
@@ -19,7 +19,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
     if(disposed)return;
     disposed=true;clearTimeout(timeout);
     surface?.close();
-    if(native)native.stdin.end();
+    native?.close();
     for(const p of pending.values())p.reject(Error('Account closed'));
     pending.clear();
     if(child.connected)child.send({op:'close'},()=>{});
@@ -44,7 +44,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
     if(!attached||!rect||disposed)return;
     if(surface)return surface.layout(rect,visible);
     const {x,y,width,height}=rect;
-    native.stdin.write([x,y,width,height,Number(visible)].join(' ')+'\n');
+    native.layout([x,y,width,height,Number(visible)]);
   }
   child.once('exit',()=>close(true));child.once('error',()=>close(true));
   child.on('message',msg=>{
@@ -64,13 +64,10 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
         }).catch(()=>close(true));
       }catch{close(true);}
     }else if(msg.type==='window'&&process.platform==='win32'&&!native){
-      native=spawn(helper,[String(win.getNativeWindowHandle().readUInt32LE()),String(process.pid),String(msg.handle),String(child.pid)],
-        {windowsHide:true,stdio:['pipe','pipe','ignore']});
-      native.on('error',()=>close(true));native.on('exit',()=>close(true));
-      native.stdin.on('error',()=>close(true));
-      native.stdout.once('data',()=>{
+      native=require('./window-broker').attach(win,helper,msg.handle,child.pid,()=>{
+        if(disposed||attached)return;
         clearTimeout(timeout);attached=true;layout();post('home');
-      });
+      },()=>close(true));
     }else if(msg.type==='navigation'){
       epoch=msg.epoch;wc.mainFrame={};
     }else if(msg.type==='page-response'){

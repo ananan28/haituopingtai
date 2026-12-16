@@ -3,7 +3,7 @@
 function painter(win,send){
   const wc=win.webContents;
   let revision=0,show=false,busy=0,seq=0,dirty=false;
-  wc.setFrameRate(18);
+  wc.setFrameRate(24);
   wc.stopPainting();
   wc.on('paint',(_event,_dirty,image)=>{
     if(!show||image.isEmpty())return;

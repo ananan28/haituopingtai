@@ -10,8 +10,6 @@ if(!process.send)process.exit(1);
 process.once('disconnect',quit);
 const offscreen=process.platform==='darwin';
 if(offscreen)app.dock.hide();
-// Avoid allocating a dedicated GPU compositor for each chat document.
-if(!app.commandLine.hasSwitch('account-gpu'))app.disableHardwareAcceleration();
 let win,wc,config,native,paint,epoch=0;
 const allowed=value=>{
   try{
