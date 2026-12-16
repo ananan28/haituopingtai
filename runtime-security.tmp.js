@@ -61,7 +61,7 @@ function load(file, deps, globals = {}) {
     console: { log() {}, warn() {}, error() {} }, Buffer,
     ...globals
   });
-  new vm.Script(sources[file], { filename: path.join(ROOT, file) }).runInContext(context);
+  new vm.Script(require("node:module").wrap(sources[file]), { filename: path.join(ROOT, file) }).runInContext(context).call(module.exports, module.exports, context.require, module, context.__filename, ROOT);
   return module.exports;
 }
 const USER = role => ({ id: 'server-' + role, email: role + '@example.invalid', role, accountIds: [], accounts: [] });

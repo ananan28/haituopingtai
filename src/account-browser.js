@@ -1,0 +1,87 @@
+'use strict';
+const {app}=require('electron');
+const {spawn}=require('node:child_process');
+const {EventEmitter}=require('node:events');
+const fs=require('node:fs'),path=require('node:path');
+const {storageToken}=require('./channel-identity');
+function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
+  const root=path.join(app.getPath('userData'),'web',storageToken(scope,channel,accountId).slice(0,40));
+  fs.mkdirSync(root,{recursive:true});
+  const args=entryFile?[entryFile]:app.isPackaged?[]:[app.getAppPath()];
+  const child=spawn(process.execPath,[...args,'--haituo-account-browser','--user-data-dir='+root],{
+    windowsHide:true,stdio:['ignore','ignore','ignore','ipc']
+  });
+  const wc=new EventEmitter(),pending=new Map();
+  let native,attached=false,visible=false,disposed=false,serial=0,epoch=0;
+  let rect,host='',failed=false;
+  const timeout=setTimeout(()=>close(true),145000);
+  function close(crashed=false){
+    if(disposed)return;
+    disposed=true;clearTimeout(timeout);
+    if(native)native.stdin.end();
+    for(const p of pending.values())p.reject(Error('Account closed'));
+    pending.clear();
+    if(child.connected)child.send({op:'close'},()=>{});
+    if(child.exitCode===null)setTimeout(()=>{if(child.exitCode===null)child.kill();},3000).unref();
+    wc.emit('destroyed');
+    if(crashed)report('did-fail-load',{desc:'独立账号进程已停止，请刷新'});
+  }
+  function post(op,data={}){
+    if(disposed||!child.connected)return;
+    child.send({op,epoch,...data},error=>{if(error)close(true);});
+  }
+  function request(op,data){
+    if(disposed)return Promise.reject(Error('Account unavailable'));
+    const id=++serial;
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{pending.delete(id);reject(Error('Account timed out'));},15000);
+      pending.set(id,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});
+      post(op,{...data,id});
+    });
+  }
+  function layout(){
+    if(!attached||!rect||disposed)return;
+    const {x,y,width,height}=rect;
+    native.stdin.write([x,y,width,height,Number(visible)].join(' ')+'\n');
+  }
+  child.once('exit',()=>close(true));child.once('error',()=>close(true));
+  child.on('message',msg=>{
+    if(disposed)return;
+    if(msg.id){
+      const p=pending.get(msg.id);pending.delete(msg.id);
+      if(p)msg.failed?p.reject(Error('Account changed')):p.resolve(msg.result);
+      return;
+    }
+    if(msg.type==='window'&&!native){
+      native=spawn(helper,[String(win.getNativeWindowHandle().readUInt32LE()),String(process.pid),String(msg.handle),String(child.pid)],
+        {windowsHide:true,stdio:['pipe','pipe','ignore']});
+      native.on('error',()=>close(true));native.on('exit',()=>close(true));
+      native.stdin.on('error',()=>close(true));
+      native.stdout.once('data',()=>{
+        clearTimeout(timeout);attached=true;layout();post('home');
+      });
+    }else if(msg.type==='navigation'){
+      epoch=msg.epoch;wc.mainFrame={};
+    }else if(msg.type==='page-response'){
+      host=msg.host;failed=false;report(msg.type,{host});
+    }else if(msg.type==='did-fail-load'){
+      failed=true;report(msg.type,{desc:'请检查网络后刷新'});
+    }else if(msg.type==='navigation-blocked'||(msg.type==='did-finish-load'&&!failed))report(msg.type,{});
+  });
+  Object.assign(wc,{
+    isDestroyed:()=>disposed,mainFrame:{},getURL:()=>host+'#'+epoch,
+    assist:command=>request('assist',{command}),focus(){},
+    insertText:text=>request('insert',{text}),send(){},
+    close:()=>close(),reload:()=>post('reload'),loadURL:async()=>{failed=false;post('home');}
+  });
+  post('open',{channel,accountId});
+  return {webContents:wc,setBounds:r=>{rect=r;layout();},setVisible:v=>{visible=!!v;layout();},
+    getVisible:()=>visible&&attached&&!disposed,pids:()=>request('pid'),browserPid:child.pid};
+}
+function component(){
+  if(process.platform!=='win32'||!app.commandLine.hasSwitch('isolated-accounts'))return null;
+  const file=app.isPackaged?path.join(process.resourcesPath,'AccountWindow.exe'):path.join(__dirname,'../dist/AccountWindow.exe');
+  if(!fs.existsSync(file))throw Error('Missing account browser component');
+  return file;
+}
+module.exports={accountBrowser,component};

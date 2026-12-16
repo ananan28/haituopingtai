@@ -38,7 +38,7 @@ test('cache hit never calls a model; identity switch discards a delayed translat
 test('default adapter invokes the existing 0.1.7 platform-translate function with host-bound account and commits its answer',async()=>{
   const authPath=require.resolve('../auth'),old=require.cache[authPath],calls=[];
   require.cache[authPath]={exports:{getClient:()=>({functions:{invoke:async(name,args)=>{
-    calls.push([name,args]);return{data:{ok:true,text:'平台译文',provider:'platform'}};
+    calls.push([name,args]);const {fingerprint}=await import('../supabase/functions/platform-translate/core.mjs');return{data:{ok:true,requestId:args.body.requestId,binding:await fingerprint(args.body),text:'平台译文',provider:'platform'}};
   }}})}};
   try{
     const f=fixture();const value={chatId:'chat',lang:'zh-CN',sourceText:'Hello',sourceRevision:sourceHash('Hello'),messageId:'msg'};

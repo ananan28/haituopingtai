@@ -11,7 +11,7 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
   function setMode(mode){
     document.documentElement?.toggleAttribute('data-ht-translation-only',mode==='translation');
   }
-  let displayMode=bootstrap.mode;
+  let displayMode=bootstrap.mode,direct=bootstrap.direct!==false,group=bootstrap.group!==false,back=bootstrap.back!==false;
   const pending=new Map(),failures=new Map(),timers=new Set(),chatLoads=new Set(),knownMissing=new Set(),sentMissing=new Set();
   function remember(snapshot){
     for(const r of snapshot.rows||[])memory.set(keyFor(r.chatId,r.lang,r.sourceHash),r);
@@ -140,7 +140,8 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
       const descriptions=nodes.map(node=>({node,item:describe(node)}));
       memory.pin(descriptions.filter(v=>v.item&&near(v.node)).map(v=>keyFor(chat,languageFor(v.item),v.item.hash)));
       for(const {node,item}of descriptions){
-        if(!item){node.querySelectorAll('[data-ht-slot]').forEach(s=>s.remove());node.removeAttribute('data-ht-cache-check');continue;}
+        const enabled=chat?.endsWith('@g.us')?group:direct;
+        if(!item||!enabled||(item.out&&!back)){node.querySelectorAll('[data-ht-slot]').forEach(s=>s.remove());node.removeAttribute('data-ht-cache-check');continue;}
         const slot=slotFor(node,item),key=keyFor(chat,languageFor(item),item.hash),oldKey=slot.dataset.htKey;
         const sent=item.out?memory.sent(chat,norm(item.source)):undefined;
         if(sent){node.removeAttribute('data-ht-cache-check');show(slot,sent,key,true);continue;}
@@ -192,7 +193,10 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
   }
   document.addEventListener('copy',copy,true);
   return{scan,memory,flush,
-    setIncoming({mode,lang}){
+    setIncoming({mode,lang,direct:d=true,group:g=true,back:b=true}){
+      if(direct!==d||group!==g||back!==b){
+        direct=d;group=g;back=b;generation++;pending.clear();failures.clear();scan();
+      }
       displayMode=mode;
       setMode(mode);
       if(lang && lang!==language)this.setLanguage(lang);

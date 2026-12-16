@@ -1,3 +1,7 @@
+if(process.argv.includes('--haituo-account-browser')){
+  require('./src/account-browser-child');
+  return;
+}
 const { app, BrowserWindow, safeStorage } = require('electron');
 const path = require('path');
 const pkg = require('./package.json');

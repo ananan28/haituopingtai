@@ -3,7 +3,7 @@ const {accountAllowed}=require('./channel-identity');
 const {languages,localTranslate}=require('./chat-language');
 
 // Runs in an isolated world. Inspect selections or opt-in message selectors, excluding editable fields.
-function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTitle,delay}) {
+function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTitle,delay,outbound,groupChat,directChat,group,direct}) {
   const state=globalThis.__htAssist ||= {pairs:new Map()};
   const forbidden='input,textarea,select,form,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-ht-slot],[data-ht-inline],[data-testid="quoted-message"],[data-spoiler],.quoted-message,.reply,.ReplyMessage,.module-quote,.spoiler:not(.revealed),[aria-hidden="true"],button,script,style';
   const visible=node=>node?.isConnected && node.getClientRects().length>0;
@@ -13,6 +13,14 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   }
   const title=()=>chatTitle?[...document.querySelectorAll(chatTitle)].find(visible):null;
   const editors=()=>[...document.querySelectorAll(composer)].filter(el=>visible(el)&&!el.closest('[aria-disabled="true"],[inert]'));
+  if(op==='context'){
+    const heading=title(),name=heading?.textContent,editor=composer?editors()[0]:null;
+    const before=state.context;
+    if(!before||before.heading!==heading||before.name!==name||before.editor!==editor||before.url!==location.href){
+      state.context={heading,name,editor,url:location.href,id:token};
+    }
+    return {id:state.context.id};
+  }
   if(op==='snapshot'&&composer){
     const targets=editors(),heading=title();
     state.reply={token,editor:targets.length===1?targets[0]:null,heading,name:heading?.textContent};
@@ -31,6 +39,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     if(!node.isConnected || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source || (pair.inbound&&!node.matches(pair.inbound)) || pair.key!==messageKey(node)){
       restore(node,pair); return;
     }
+    if(pair.out)only=false;
     if(only!==pair.hidden){
       node.style.display=only?'none':pair.display;
       pair.hidden=only;
@@ -45,6 +54,10 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   }
   if(op==='scan' && inbound){
     state.seen ||= new WeakMap();
+    if(group===false||direct===false){
+      const g=!!(groupChat&&document.querySelector(groupChat)),d=!!(directChat&&document.querySelector(directChat));
+      if(g===d||!(g?group:direct))return {ok:false};
+    }
     const nodes=document.querySelectorAll(inbound);
     for(let i=nodes.length-1;i>=0;i--){
       const node=nodes[i];
@@ -56,7 +69,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
       const seen=state.seen.get(node);
       if(!source.trim()||source.length>2000||(seen?.source===source&&seen.until>Date.now()))continue;
       state.seen.set(node,{source,until:Date.now()+20000});
-      state.next={node,source,token,inbound,key:messageKey(node)};
+      state.next={node,source,token,inbound,key:messageKey(node),out:!!(outbound&&node.matches(outbound))};
       return {ok:true,text:source.trim()};
     }
     return {ok:false};
@@ -89,9 +102,9 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     label.setAttribute('data-ht-inline',auto?'auto':'manual');
     label.dir='auto';
     label.style.cssText='display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0;font-size:inherit;line-height:1.5;color:inherit';
-    label.textContent=translation;
+    label.textContent=pick.out?'回译 · '+translation:translation;
     node.after(label);
-    const pair={label,key:pick.key,inbound:pick.inbound,source:pick.source,display:node.style.display,hidden:false};
+    const pair={label,out:pick.out,key:pick.key,inbound:pick.inbound,source:pick.source,display:node.style.display,hidden:false};
     state.pairs.set(node,pair);
     update(node,pair,mode==='translation');
     if(!state.observer){
@@ -116,6 +129,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
 }
 
 function invokePage(wc,command){
+  if(wc.assist)return wc.assist(command);
   return wc.executeJavaScriptInIsolatedWorld(1007,[{code:'('+pageAction.toString()+')('+JSON.stringify(command)+')'}]);
 }
 
@@ -143,7 +157,10 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
       const token=require('node:crypto').randomUUID();
       scans.set(wc,token);modes.set(wc,mode);
       try{
-        const next=await invoke(wc,{op,token,inbound:p.inbound});
+        const outbound=request.back===true?p.outbound:null;
+        const inbound=[request.incoming===false?null:p.inbound,outbound].filter(Boolean).join(',');
+        if(!inbound)return {ok:false};
+        const next=await invoke(wc,{op,token,inbound,outbound,groupChat:p.groupChat,directChat:p.directChat,group:request.group!==false,direct:request.direct!==false});
         if(!next.ok||!current()||scans.get(wc)!==token)return {ok:false};
         const answer=await local(next.text,lang,engine);
         if(!current()||scans.get(wc)!==token)return {ok:false};
@@ -177,9 +194,12 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     try{
       let result;
       const token=require('node:crypto').randomUUID();
+      const p=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
+      const context=()=>invoke(wc,{op:'context',token:require('node:crypto').randomUUID(),composer:p?.composer,chatTitle:p?.chatTitle});
+      const before=p?.chatTitle?await context():null;
+      if(!current())return {ok:false,error:'页面已切换'};
       if(request.direction==='out'){
         results.delete(wc);
-        const p=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
         if(p?.composer){
           try{await invoke(wc,{op:'snapshot',composer:p.composer,chatTitle:p.chatTitle,token});}catch{/* Copy only. */}
           if(!current())return {ok:false,error:'会话已切换。'};
@@ -188,9 +208,10 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
       if(identity.local)result=await local(text,lang,engine);
       else{
         if(!access.can('translate')||!(await access.authorize('translate')).ok||!current())return {ok:false,error:'翻译权限已过期'};
-        result={ok:true,...await translate({scope:identity.scope,accountId:id,conversationId:'manual',question:text,language:lang})};
+        result={ok:true,...await translate({scope:identity.scope,accountId:id,conversationId:before?.id||token,
+          purpose:request.retry===true?'manual':'input',messageId:request.token||('draft-'+(before?.id||token)),question:text,language:lang})};
       }
-      if(!current())return {ok:false,error:'页面已切换，已丢弃旧译文。'};
+      if((before&&before.id!==(await context()).id)||!current())return {ok:false,error:'会话已切换，已丢弃旧译文。'};
       if(!result.ok)return result;
       if(request.direction==='out')results.set(wc,{url,page,answer:result.text,token});
       if(request.direction==='in' && typeof request.token==='string'){

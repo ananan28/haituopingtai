@@ -123,5 +123,8 @@
   "composer": "#main footer [role=\"textbox\"][contenteditable=\"true\"]",
   "inbound": "#main .message-in [data-pre-plain-text] .selectable-text",
   "loginHint": "手机扫码 · 关联设备",
-  "chatTitle": "#main header [title], #main header [dir=\"auto\"]"
+  "chatTitle": "#main header [title], #main header [dir=\"auto\"]",
+  "outbound": "#main .message-out [data-pre-plain-text] .selectable-text",
+  "groupChat": "#main[data-chat-id$=\"@g.us\"], #main [data-id*=\"@g.us_\"]",
+  "directChat": "#main [data-id*=\"@c.us_\"],#main [data-id*=\"@s.whatsapp.net_\"],#main [data-id*=\"@lid_\"]"
 }

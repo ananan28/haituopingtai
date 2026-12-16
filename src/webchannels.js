@@ -18,7 +18,6 @@ const CHANNEL_URLS = Object.freeze(Object.fromEntries([...web].map(([key,p])=>[k
 
 // 账号 ID 允许 scope 前缀；仅排除路径分隔符与空白，防分区名注入。
 const ACCOUNT_ID_RE = /^[^\s/\\]{1,128}$/;
-const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
 
 function channelUrl(channel) {
   return web.get(channel)?.url || null;
@@ -94,7 +93,7 @@ function destroyAll() {
 }
 
 function incomingPrefs(value) {
-  return {mode:value?.mode === 'translation' ? 'translation' : 'both',
+  return {direct:value?.direct!==false,group:value?.group!==false,back:value?.back!==false,mode:value?.mode === 'translation' ? 'translation' : 'both',
     lang:require('./chat-language').languages.has(value?.lang) ? value.lang : 'zh-CN'};
 }
 function updateIncoming(entry, prefs) {
@@ -121,6 +120,24 @@ function createView(accountId, channel, prefs) {
     return { ok: true, url, created: false, host:existing.host, failed:!!existing.failed };
   }
 
+  if(existing)destroy(accountId);
+  if(identity.local&&app.commandLine?.hasSwitch('isolated-accounts')&&process.platform==='win32'){
+    const helper=require('./account-browser').component();
+    const entry={channel,url,accountId,scope:identity.scope,incoming:incomingPrefs(prefs)};
+    const report=(type,detail)=>{
+      if(views.get(accountId)!==entry)return;
+      if(type==='page-response')entry.host=detail?.host;
+      if(type==='did-fail-load')entry.failed=true;
+      if(type==='did-finish-load')entry.failed=false;
+      notify(accountId,type,detail);
+    };
+    const view=require('./account-browser').accountBrowser({win,scope:identity.scope,accountId,channel,helper,report});
+    entry.view=view;
+    entry.untrack=manager?.track(channel,accountId,()=>{if(views.get(accountId)===entry)destroy(accountId);});
+    manager?.attach?.(channel,accountId,view);
+    views.set(accountId,entry);
+    return {ok:true,url,created:true};
+  }
   const ext=web.get(channel)?.extension;
   const view = new WebContentsView({
     webPreferences: {
@@ -153,14 +170,14 @@ function createView(accountId, channel, prefs) {
   }
   wc.on('will-navigate', guard);
   wc.on('will-redirect', guard);
-  // Retain compatibility for the existing web adapters only.
-  if (!web.get(channel).preview) wc.setUserAgent(CHROME_UA);
-  else {
-    // Electron inserts the localized application name into an HTTP product token.
-    // Keep the real Chromium and Electron versions, with an ASCII application name.
-    const ua=wc.getUserAgent();
-    wc.setUserAgent(ua.replace(/[^\x20-\x7e]+/g,'Haituo'));
-  }
+  // Preserve the actual browser and runtime versions. HTTP tokens are ASCII.
+  const ua=wc.getUserAgent();
+  if(/[^\x20-\x7e]/.test(ua))wc.setUserAgent(ua.replace(/[^\x20-\x7e]+/g,'Haituo'));
+  wc.on('render-process-gone',()=>{
+    if(views.get(accountId)!==entry)return;
+    entry.failed=true;
+    report('did-fail-load',{code:-1,desc:'此账号进程已停止，点击刷新重新加载'});
+  });
   wc.on('did-navigate',(_event,_url,code)=>{
     try { entry.host = new URL(_url).hostname; } catch { entry.host=''; }
     entry.failed = code >= 400;
@@ -251,7 +268,8 @@ function init(options = {}) {
   ipcMain.handle('webchannels:refresh', (event, accountId, home) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
-    if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
+    if(!entry)return {ok:false,error:'请重新打开账号'};
+    if(entry.view.webContents.isDestroyed())return createView(accountId,entry.channel,entry.incoming);
     if(entry.failed || home===true) {
       entry.failed=false;
       entry.view.webContents.loadURL(entry.url).catch(()=>{});

@@ -184,7 +184,11 @@
 
     function reload(home) {
       if (!isValid()) return;
-      api.refresh(acc.id,home);
+      api.refresh(acc.id,home).then(res=>{
+        if(!active||active.acc!==acc||!root.isConnected)return;
+        if(res?.created)syncBounds();
+        if(!res?.ok){active.failed=true;loadingText.textContent='刷新失败，请重新打开账号';}
+      });
       if (active) active.failed = false;
       loadingEl.classList.remove('is-hidden');
       loadingText.textContent = '正在刷新…';

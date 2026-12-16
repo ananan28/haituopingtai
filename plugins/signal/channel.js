@@ -99,6 +99,23 @@ async function createView(accountId) {
 
   const identity = getAccess().current();
   const revision = getAccess().revision();
+  if(identity.local&&app.commandLine?.hasSwitch('isolated-accounts')){
+    const {component,accountBrowser}=require('../../src/account-browser');
+    const helper=component();
+    if(helper)return new Promise(resolve=>{
+      let ready=false;
+      const view=accountBrowser({win,scope:identity.scope,accountId,channel:'signal',helper,report:type=>{
+        if(views.get(accountId)?.view!==view)return;
+        if(type==='did-finish-load'){ready=true;resolve({ok:true,created:true});}
+        if(type==='did-fail-load'){
+          destroy(accountId);
+          if(ready&&mainWindow()===win)win.webContents.send('signal:gone',accountId);
+        }
+      }});
+      view.webContents.once('destroyed',()=>resolve({ok:false,error:'独立账号进程已停止'}));
+      views.set(accountId,{view});manager?.attach?.('signal',accountId,view);
+    });
+  }
   const entry = await signal.prepareProfile(identity.scope, accountId);
   if (generation !== lifecycle || epoch !== (accountEpochs.get(accountId) || 0) || getAccess().revision() !== revision || getAccess().current()?.scope !== identity.scope || mainWindow() !== win) {
     await signal.closeProfile(entry.profile, entry);

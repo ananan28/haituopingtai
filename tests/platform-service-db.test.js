@@ -24,6 +24,21 @@ test('platform service migration: ownership, reservation, settlement, refund, re
     await tx.exec('set local role '+role);
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[uid]);return tx.query(sql,params);
   });
+  await t.test('distributed history leases enforce limits, cooldown and service-only access',async()=>{
+    const candidates=Array.from({length:14},(_,i)=>({key:String(i).padStart(64,'0'),capacity:i===0?2:1}));
+    const take=async(opts,role='service_role')=>(await as(role,ids[0],'select public.take_history_slot($1::jsonb) v',[JSON.stringify(opts)])).rows[0].v;
+    const release=async(slot,ms)=>as('service_role',ids[0],'select public.release_history_slot($1,$2)',[slot.lease,ms]);
+    await assert.rejects(take(candidates,'authenticated'));
+    const a=await take(candidates),b=await take([candidates[0]]);
+    assert.equal(a.index,0);assert.equal(await take([candidates[0]]),null);
+    const others=[];
+    for(let i=0;i<10;i++)others.push(await take(candidates));
+    assert.equal(await take(candidates),null);
+    await release(a,30000);await release(b,0);
+    assert.ok((await take([candidates[0]])).exhausted);
+    for(const s of others)await release(s,0);
+    assert.equal((await take(candidates)).index,1);
+  });
   const port=(await as('authenticated',ids[0],"select public.create_channel_port('whatsapp','first') as v")).rows[0].v.id;
   await t.test('web plugin ports are scoped to their owner and reject catalog-only channels',async()=>{
     const registry=require('../src/plugin-registry');

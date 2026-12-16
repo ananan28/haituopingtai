@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const wait=require('node:timers/promises').setTimeout;
 const personal=process.argv.includes('--personal');
-const root=personal?path.resolve('dist/personal-chat/win-unpacked/resources/app.asar'):process.argv.includes('--test-full')?path.resolve('dist/win-unpacked/resources/app.asar'):path.resolve(__dirname,'..');
+const root=personal?path.resolve('dist',process.argv.includes('--isolated-build')?'isolated-chat':'personal-chat','win-unpacked/resources/app.asar'):process.argv.includes('--test-full')?path.resolve('dist/win-unpacked/resources/app.asar'):path.resolve(__dirname,'..');
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'ht-chat-')));
 app.disableHardwareAcceleration();
 const fixture=`<!doctype html><meta charset="utf-8"><main id="main"><header class="chat-info"><span class="peer-title" dir="auto">Chat 1</span></header>
@@ -61,6 +61,13 @@ async function testBubbles(win){
       });
       const engine=personal?'offline':'phrases';
       const request={op:'scan',mode:'both',engine,lang:'zh-CN'};
+      if(p.id==='whatsapp'){
+        await wc.executeJavaScript("document.getElementById('main').dataset.chatId='test@g.us'");
+        assert.equal((await assist(account,{...request,direct:true,group:false})).ok,false);
+        assert.equal((await assist(account,{...request,direct:false,group:true,lang:'en'})).ok,true);
+        await assist(account,{op:'clear'});
+        console.log('PASS direct and group gates');
+      }
       const line=personal?'The train will arrive tomorrow morning.':'Thank you';
       const incoming=html.replace('你好',line);
       await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+incoming+incoming));
@@ -135,6 +142,7 @@ async function run(win){
       const wc=win.contentView.children.find(v=>v.getVisible()).webContents;
       const guest=code=>wc.executeJavaScript(code);
       await until(()=>guest("!!document.querySelector('#text')"));
+      assert.equal(await js("document.querySelector('#chat-draft').open"),false);
       assert.equal(await guest("localStorage.getItem('mock-login')"),null);
       await guest("localStorage.setItem('mock-login','"+acc.id+"');document.body.id='beforeReturn'");
       await js("document.querySelector('[data-webch=home]').click()");
@@ -154,12 +162,22 @@ async function run(win){
       await until(()=>guest("!document.querySelector('[data-ht-inline=manual]') && document.querySelector('#text').offsetHeight>0"));
       if(personal)await js("if(document.querySelector('#chat-auto').checked)document.querySelector('#chat-auto').click()");
       if(acc.channel==='telegram-k'){
-        await js("document.querySelector('#chat-auto').click()");
+        await js("if(document.querySelector('#chat-back').checked)document.querySelector('#chat-back').click();document.querySelector('#chat-auto').click()");
+        await js(`(()=>{
+          const text=document.querySelector('#chat-text');
+          document.querySelector('#chat-new').click();
+          text.value='你好';text.dispatchEvent(new Event('input'));
+        })()`);
+        await wait(680);
+        assert.equal(await js("document.querySelector('#chat-answer').textContent"),'');
+        assert.equal(await js("document.querySelector('#chat-text').value"),'你好');
         await until(()=>guest("!!document.querySelector('.bubble [data-ht-inline]')"));
         assert.equal(await guest("document.querySelector('.bubble [data-ht-inline]').textContent"),'Thank you');
         assert.equal(await guest("!!document.querySelector('.is-out [data-ht-inline]')"),false);
         await js("document.querySelector('#chat-auto').click()");
         await until(()=>guest("!document.querySelector('.bubble [data-ht-inline]')"));
+        await js("document.querySelector('#chat-back').click()");
+        await until(()=>guest("document.querySelector('.is-out [data-ht-inline]')?.textContent==='回译 · Thank you'"));
       }
       if(['whatsapp','telegram'].includes(p.id)){
         await js(`(()=>{

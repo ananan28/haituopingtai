@@ -29,4 +29,4 @@ npm.cmd run build:personal
 node node_modules/electron/cli.js tests/chat-assist-electron.js --personal
 ```
 
-分发前随运行时附上 Python、CTranslate2、SentencePiece 的许可文件。成品在 dist/personal-chat。实用说明见[三平台个人号中英互译](three-channel-chat.md)。
+分发前随运行时附上 Python、CTranslate2、SentencePiece 的许可文件。成品在 dist/isolated-chat（含模型）或 dist/personal-v2（无模型）。独立进程启动参数为 `--isolated-accounts`，参阅[隔离测试说明](isolated-preview.md)。实用说明见[三平台个人号中英互译](three-channel-chat.md)。

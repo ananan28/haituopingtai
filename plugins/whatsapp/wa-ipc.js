@@ -18,7 +18,7 @@ function register({app,ipcMain,access,resolve,store=init(app),translator=null}){
     return{entry,address,revision:access.revision()};
   }
   function snapshot(event,value={}){
-    const c=context(event,value);return{ok:true,local:!!access.current().local,...store.loadSnapshot({...value,...c.address}),lang:c.entry.incoming?.lang || 'zh-CN',mode:c.entry.incoming?.mode || 'both'};
+    const c=context(event,value);return{ok:true,local:!!access.current().local,...store.loadSnapshot({...value,...c.address}),direct:c.entry.incoming?.direct!==false,group:c.entry.incoming?.group!==false,back:c.entry.incoming?.back!==false,lang:c.entry.incoming?.lang || 'zh-CN',mode:c.entry.incoming?.mode || 'both'};
   }
   const operations={
     'translation:cache:load':snapshot,
@@ -47,7 +47,7 @@ function register({app,ipcMain,access,resolve,store=init(app),translator=null}){
       const verdict=await access.authorize('translate');
       const valid=()=>access.revision()===c.revision&&access.current()?.scope===c.entry.scope&&resolve(event)===c.entry&&access.can('translate');
       if(!verdict.ok||!valid())throw new Error('Identity changed');
-      const input={accountId:c.entry.accountId,scope:c.entry.scope,conversationId:value.chatId,question:value.sourceText,
+      const input={purpose:'history',accountId:c.entry.accountId,scope:c.entry.scope,conversationId:value.chatId,question:value.sourceText,
         language:value.lang,messageId:value.messageId||'',metadata:value.metadata||''};
       const result=await(typeof translate==='function'?translate(input):translate.translate(input));
       if(!valid())throw new Error('Identity changed');

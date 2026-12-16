@@ -14,11 +14,11 @@ const ChatPanel=(()=>{
     const generation=++scanGeneration;
     if(!acc?.local||!pluginFor(acc.channel)?.inbound||!Access.can('basic-translate'))return;
     const prefs=preferences(acc);
-    if(!prefs.auto)return;
+    if(!prefs.auto&&!(prefs.back!==false&&pluginFor(acc.channel).outbound))return;
     const current=()=>generation===scanGeneration&&state.view==='account'&&activeAccount()===acc&&Access.account(acc.id);
     async function tick(){
       if(!current())return;
-      const result=await window.haituo.channel.assist(acc.id,{op:'scan',lang:prefs.lang,mode:prefs.mode,engine:prefs.engine}).catch(()=>null);
+      const result=await window.haituo.channel.assist(acc.id,{op:'scan',incoming:prefs.auto===true,back:prefs.back!==false,group:prefs.group!==false,direct:prefs.direct!==false,lang:prefs.lang,mode:prefs.mode,engine:prefs.engine}).catch(()=>null);
       if(!current())return;
       const status=document.getElementById('chat-auto-status');
       if(status&&result?.error)status.textContent=result.error+' · 原文已保留';
@@ -38,12 +38,20 @@ const ChatPanel=(()=>{
       <label class="fx-field" id="chat-engine-wrap"><span>本机翻译</span><select class="fx-select" id="chat-engine">
         ${offline?'<option value="offline">离线中英翻译</option>':''}<option value="phrases">内置中英短语</option><option value="local">LibreTranslate · 本机服务</option></select></label>
       <label id="chat-auto-wrap"><input id="chat-auto" type="checkbox"> 自动翻译可见来信</label>
+      <div id="chat-scope">
+        <label><input type="checkbox" id="chat-direct"> 私聊</label>
+        <label><input type="checkbox" id="chat-group"> 群聊</label>
+        <label><input type="checkbox" id="chat-back"> 发送回译</label>
+        <p class="fx-note">只选一种时，无法识别类型的会话暂停自动翻译。关闭发送回译同时停用输入自动翻译。</p>
+      </div>
+      <p class="fx-note" id="chat-route" hidden>历史消息由主模型及同型号接口优先处理，其他模型与备用接口并行分流。实时输入单独处理。</p>
       <p class="fx-note" id="chat-auto-status" role="status"></p>
       <label id="chat-preview-wrap"><input id="chat-preview" type="checkbox"> 输入回复时自动预览译文</label>
       <p class="fx-note" id="incoming-help"></p>
     </div>
     <div class="fx-block" id="chat-tools">
       <button class="hp-ghost" type="button" id="chat-pick">读取选中的消息</button>
+      <details id="chat-draft"><summary>展开翻译输入栏</summary>
       <label class="fx-field"><span>消息原文或回复草稿</span><textarea class="fx-textarea" id="chat-text" rows="3" maxlength="4000" placeholder="粘贴消息，或输入要翻译的回复"></textarea></label>
       <div class="chat-actions"><button type="button" class="hp-primary" id="chat-read">翻译收到的消息</button>
       <button type="button" class="hp-ghost" id="chat-reply">翻译回复</button></div>
@@ -54,12 +62,13 @@ const ChatPanel=(()=>{
         <div class="chat-actions"><button class="hp-ghost" type="button" id="chat-copy">复制译文</button>
         <button class="hp-primary" type="button" id="chat-insert">填入空白输入框</button></div>
       </div>
+      </details>
       <div class="chat-actions"><button class="hp-ghost" type="button" id="chat-new">写新回复</button><button class="hp-ghost" type="button" id="chat-clear">清除译文</button></div>
     </div>`;
     const el=id=>panel.querySelector('#'+id);
     const auto=el('chat-auto'),mode=el('incoming-mode'),lang=el('incoming-lang'),out=el('outgoing-lang'),engine=el('chat-engine');
     const source=el('chat-text'),note=el('chat-note'),answer=el('chat-answer'),original=el('chat-original');
-    const preview=el('chat-preview');
+    const preview=el('chat-preview'),back=el('chat-back'),direct=el('chat-direct'),group=el('chat-group'),draft=el('chat-draft');
     let account,token,epoch=0,direction,debounce,busy=false,composing=false;
     function clear(){
       clearTimeout(debounce);epoch++;token=null;direction=null;note.textContent='';answer.textContent='';original.textContent='';
@@ -82,7 +91,7 @@ const ChatPanel=(()=>{
         '点击翻译会将输入内容传给平台翻译服务，可能消耗额度。';
     }
     function refresh(acc){
-      if(account!==acc){account=acc;composing=false;clear();source.value='';}
+      if(account!==acc){account=acc;draft.open=false;composing=false;clear();source.value='';}
       const prefs=acc && preferences(acc);
       mode.value=prefs?.mode==='translation'?'translation':'both';
       lang.value=Object.hasOwn(languages,prefs?.lang)?prefs.lang:'zh-CN';
@@ -94,6 +103,11 @@ const ChatPanel=(()=>{
       el('chat-auto-wrap').hidden=!acc?.local||!pluginFor(acc.channel)?.inbound;
       auto.checked=prefs?.auto===true;
       preview.checked=prefs?.preview===true;
+      back.checked=prefs?.back!==false;
+      direct.checked=prefs?.direct!==false;group.checked=prefs?.group!==false;
+      preview.disabled=!back.checked;
+      el('chat-route').hidden=!acc||acc.demo||acc.local;
+      el('chat-scope').hidden=!acc||!!acc.demo||!(pluginFor(acc.channel)?.outbound&&(acc.local||pluginFor(acc.channel)?.incoming));
       el('chat-preview-wrap').hidden=!acc?.local||!pluginFor(acc.channel)?.composer;
       el('chat-auto-status').textContent='';
       el('chat-account').textContent=acc?.name || '聊天翻译';
@@ -108,9 +122,10 @@ const ChatPanel=(()=>{
       return window.haituo.channel.assist(account.id,payload).catch(()=>({ok:false,error:'渠道暂时不可用'}));
     }
     panel.addEventListener('change',e=>{
-      if(!active()||![mode,lang,out,engine,auto,preview].includes(e.target))return;
+      if(!active()||![mode,lang,out,engine,auto,preview,direct,group,back].includes(e.target))return;
       help();
-      const prefs={mode:mode.value,lang:lang.value,out:out.value,engine:engine.value,auto:auto.checked,preview:preview.checked};
+      preview.disabled=!back.checked;
+      const prefs={back:back.checked,direct:direct.checked,group:group.checked,mode:mode.value,lang:lang.value,out:out.value,engine:engine.value,auto:auto.checked,preview:preview.checked};
       if(!Platform.write('incoming-display',prefs,account.id)){refresh(account);return showGlobalToast('无法保存设置');}
       if(e.target===preview){clearTimeout(debounce);if(!preview.checked&&busy){clear();renderMode();}return;}
       el('chat-auto-status').textContent='';
@@ -120,16 +135,16 @@ const ChatPanel=(()=>{
       if(account.demo)return;
       syncAuto(account);
       if(e.target!==out)call({op:e.target===mode?'mode':'clear',mode:prefs.mode});
-      if(pluginFor(account.channel)?.incoming && (e.target===mode||e.target===lang)){
+      if(pluginFor(account.channel)?.incoming && [mode,lang,group,direct,back].includes(e.target)){
         window.haituo.webchannels.incoming(account.id,prefs).catch(()=>showGlobalToast('请重新打开该账号'));
       }
     });
     function scheduleReply(){
       clear();renderMode();
-      if(!active()||!account.local||!preview.checked||composing||!source.value.trim())return;
+      if(!active()||!account.local||!back.checked||!preview.checked||composing||!source.value.trim())return;
       const stamp=epoch;
       const check=()=>{
-        if(stamp!==epoch||!active()||!preview.checked||composing)return;
+        if(stamp!==epoch||!active()||!back.checked||!preview.checked||composing)return;
         if(busy){debounce=setTimeout(check,150);return;}
         run('chat-reply').catch(()=>{if(active())note.textContent='预览失败，请手动翻译。';});
       };
@@ -143,8 +158,8 @@ const ChatPanel=(()=>{
       clearTimeout(debounce);
       const stamp=++epoch;
       const valid=()=>stamp===epoch && active();
-      if(action==='chat-new'){source.value='';clear();renderMode();source.focus();return;}
-      if(action==='chat-clear'){if(auto.checked){auto.checked=false;auto.dispatchEvent(new Event('change',{bubbles:true}));}source.value='';clear();renderMode();await call({op:'clear'});return;}
+      if(action==='chat-new'){draft.open=true;source.value='';clear();renderMode();source.focus();return;}
+      if(action==='chat-clear'){if(auto.checked||back.checked){back.checked=false;auto.checked=false;auto.dispatchEvent(new Event('change',{bubbles:true}));}source.value='';clear();renderMode();await call({op:'clear'});return;}
       if(action==='chat-copy'){
         const result=await window.haituo.clipboard.write(answer.textContent);
         if(valid())note.textContent=result.ok?'已复制，请在聊天窗口粘贴并确认发送。':'复制失败';
@@ -156,6 +171,7 @@ const ChatPanel=(()=>{
         return;
       }
       if(action==='chat-pick'){
+        draft.open=true;
         const result=await call({op:'pick'});
         if(!valid())return;
         clear();renderMode();source.value=result.ok?result.text:'';
@@ -164,13 +180,14 @@ const ChatPanel=(()=>{
       }
       const text=source.value.trim();
       if(!text){note.textContent='请先读取或输入消息。';return;}
+      const retry=!!answer.textContent&&original.textContent===text&&direction===(action==='chat-reply'?'out':'in');
       direction=action==='chat-reply'?'out':'in';
       el('chat-result').hidden=true;
       el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=true;
       note.textContent='翻译中…';
       if(direction==='out')token=null;
       busy=true;
-      const result=await call({op:'translate',text,direction,token,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value}).finally(()=>{busy=false;});
+      const result=await call({op:'translate',text,direction,token,retry,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value}).finally(()=>{busy=false;});
       if(!valid())return;
       el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=false;
       answer.textContent=result.ok?result.text:'';

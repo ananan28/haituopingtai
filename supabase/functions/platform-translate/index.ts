@@ -13,7 +13,21 @@ async function rpc(name:string,args:Record<string,unknown> = {}) {
 }
 const providers = JSON.parse(Deno.env.get('HAITUO_TRANSLATION_PROVIDERS') || '[]');
 let translate;
-try { translate = createProviderChain(providers); }
+const slots={
+  async take(entries:Array<{key:string,limit:number}>){
+    const options=await Promise.all(entries.map(async e=>{
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e.key));
+      return {key:Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join(''),capacity:e.limit};
+    }));
+    return rpc('take_history_slot',{options});
+  },
+  async release(ticket:{lease:string},delay:number){
+    // An unreachable database will reclaim the lease automatically. A completed
+    // model response must still go through the normal billing settlement.
+    await rpc('release_history_slot',{token:ticket.lease,delay_ms:Math.ceil(delay)}).catch(()=>{});
+  }
+};
+try { translate = createProviderChain(providers,fetch,slots); }
 catch { translate = async () => { throw new Error('Platform providers not configured'); }; }
 Deno.serve(createHandler({
   authenticate: async (token:string) => {

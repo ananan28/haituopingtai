@@ -21,13 +21,16 @@ if(engine){
     if(!fs.statSync(path.join(engine,f)).isFile())throw Error('Missing translation resource '+f);
   }
 }
+const helper=path.join(root,'dist','AccountWindow.exe');
+require('node:child_process').execFileSync(path.join(process.env.WINDIR,'Microsoft.NET','Framework64','v4.0.30319','csc.exe'),
+  ['/nologo','/out:'+helper,path.join(__dirname,'AccountWindow.cs')],{windowsHide:true});
 const config={
-  extraResources:engine?[{from:engine,to:'translation-engine',filter:['**/*','!**/*.log']}]:[],
+  extraResources:[{from:helper,to:'AccountWindow.exe'},...(engine?[{from:engine,to:'translation-engine',filter:['**/*','!**/*.log']}]:[])],
   ...base,extends:null,npmRebuild:false,
   appId:'com.haituo.personal.preview',
   productName:'海拓个人号测试版',
   extraMetadata:{name:'haituo-personal-preview',productName:'海拓个人号测试版',localStart:true,offlineChat:!!engine},
-  directories:{...base.directories,output:path.join(root,engine?'dist/personal-chat':'dist/personal-v2')}
+  directories:{...base.directories,output:path.join(root,engine?'dist/isolated-chat':'dist/personal-v2')}
 };
 const builder=require('electron-builder');
 builder.build({projectDir:project,config,targets:builder.Platform.WINDOWS.createTarget('dir',builder.Arch.x64),publish:'never'}).catch(e=>{console.error(e);process.exitCode=1});
