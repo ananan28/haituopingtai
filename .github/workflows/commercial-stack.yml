@@ -1,0 +1,38 @@
+name: Commercial Supabase integration (temporary local stack)
+on:
+  push:
+    branches: [codex/commercial-account-service]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install test dependencies without desktop binaries
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start disposable database, Auth, REST and Edge runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ht-stack"
+          cd "$RUNNER_TEMP/ht-stack"
+          npm install --no-save --no-audit --no-fund supabase@3.6.0
+          cli="$PWD/node_modules/.bin/supabase"
+          "$cli" --help
+          "$cli" init --help
+          "$cli" start --help
+          "$cli" status --help
+          "$cli" init
+          node "$GITHUB_WORKSPACE/tests/prepare-supabase-stack.cjs"
+          "$cli" start -x studio,analytics,vector,imgproxy > "$RUNNER_TEMP/start.log"
+          SUPABASE_ANON_KEY=$("$cli" status -o json | node -e "const c=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(c.PUBLISHABLE_KEY||c.ANON_KEY)")
+          export SUPABASE_ANON_KEY SUPABASE_URL=http://127.0.0.1:54321
+          node "$GITHUB_WORKSPACE/tests/supabase-stack.cjs"
