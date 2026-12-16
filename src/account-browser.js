@@ -8,7 +8,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
   const root=instanceRoot(app.getPath('userData'),scope,channel,accountId);
   fs.mkdirSync(root,{recursive:true});
   const args=entryFile?[entryFile]:app.isPackaged?[]:[app.getAppPath()];
-  const child=spawn(process.execPath,[...args,'--haituo-account-browser','--user-data-dir='+root],{
+  const child=spawn(process.execPath,[...args,'--js-flags=--optimize-for-size','--haituo-account-browser','--user-data-dir='+root],{
     windowsHide:true,stdio:['ignore','ignore','ignore','ipc']
   });
   const wc=new EventEmitter(),pending=new Map();
