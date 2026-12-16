@@ -37,7 +37,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(editor.value)input({type:'text',text:editor.value});
     editor.value='';
   }
-  editor.addEventListener('compositionend',()=>{composition=false;commit();});
+  editor.addEventListener('compositionend',()=>{composition=false;queueMicrotask(commit);});
   editor.addEventListener('input',e=>{if(!composition&&!e.isComposing)commit();});
   editor.addEventListener('keydown',e=>{
     if(composition||e.isComposing||e.keyCode===229)return;

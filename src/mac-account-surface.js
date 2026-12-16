@@ -27,7 +27,10 @@ function surface(win,post,fail){
     if(closed||!loaded||!bounds)return;
     const {x,y,width,height}=bounds;
     const next=!!visible&&width>0&&height>0;
-    if(next===show&&rect&&rect.x===x&&rect.y===y&&rect.width===width&&rect.height===height)return;
+    if(next===show&&rect&&rect.width===width&&rect.height===height){
+      if(show&&(rect.x!==x||rect.y!==y))view.setBounds(bounds);
+      rect={x,y,width,height};return;
+    }
     rect={x,y,width,height};show=next;
     view.setVisible(false);
     if(show)view.setBounds(rect);

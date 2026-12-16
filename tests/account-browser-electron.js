@@ -13,7 +13,11 @@ if(process.argv.includes('--haituo-account-browser')){
         if(!id){id=crypto.randomUUID();localStorage.setItem('mock',id)}
         const editor=document.querySelector('input');
         editor.onclick=()=>{document.documentElement.style.background='#008040'};
-        editor.oninput=()=>{if(editor.value==='海拓')document.documentElement.style.background='#804020'};
+        editor.oninput=()=>{
+          if(editor.value==='海拓')document.documentElement.style.background='#804020';
+          if(editor.value==='海')document.documentElement.style.background='#408020';
+        };
+        window.addEventListener('wheel',()=>{document.documentElement.style.background='#402080'});
         document.querySelector('.message').textContent=window.open('about:blank')===null?id:'popup';
       </script>`,{headers:{'content-type':'text/html'}}));
   });
@@ -21,14 +25,15 @@ if(process.argv.includes('--haituo-account-browser')){
   return;
 }
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'ab-')));
-const {accountBrowser}=require('../src/account-browser');
+app.commandLine.appendSwitch('isolated-accounts');
+const {accountBrowser,component}=require('../src/account-browser');
 const views=[];
 async function run(){
   const win=new BrowserWindow({show:false});
   function open(id){
     const events=[];
     const view=accountBrowser({win,scope:'fixture',accountId:id,channel:'telegram-k',
-      report:type=>events.push(type),entryFile:__filename,helper:path.resolve('dist/AccountWindow.exe')});
+      report:type=>events.push(type),entryFile:__filename,helper:component()});
     view.events=events;views.push(view);view.setBounds({x:0,y:0,width:600,height:400});
     return view;
   }
@@ -54,6 +59,7 @@ async function run(){
   assert.equal(pa.windows,1);assert.equal(pb.windows,1);
   console.log('PASS single attached window per child, shared Chromium version',pa.chromium);
   const one=await read(a),two=await read(b);assert.notEqual(one,two);
+  assert.notEqual(one,'popup');assert.notEqual(two,'popup');
   console.log('PASS distinct browser and renderer processes, same-origin independent storage');
   if(process.platform==='darwin'){
     assert.ok(pa.hidden&&pb.hidden&&pa.offscreen&&pb.offscreen);
@@ -63,7 +69,7 @@ async function run(){
       let value;
       for(let i=0;i<100;i++){
         value=await view.webContents.executeJavaScript("Array.from(document.querySelector('canvas').getContext('2d').getImageData(300,220,1,1).data).slice(0,3)");
-        if(value.every((n,j)=>Math.abs(n-expected[j])<6))return;
+        if(view.getVisible()&&value.every((n,j)=>Math.abs(n-expected[j])<6))return;
         await wait(100);
       }
       assert.fail('expected '+expected+' got '+value);
@@ -83,13 +89,18 @@ async function run(){
     await color(target,[0,128,64]);
     await target.webContents.executeJavaScript(type);
     await color(target,[128,64,32]);
+    await target.webContents.executeJavaScript("document.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Backspace'}))");
+    await color(target,[64,128,32]);
+    await target.webContents.executeJavaScript("window.dispatchEvent(new WheelEvent('wheel',{clientX:100,clientY:110,deltaY:80}))");
+    await color(target,[64,32,128]);
+    console.log('PASS Chinese text, backspace, scroll');
     a.setVisible(false);b.setVisible(true);
     await target.webContents.executeJavaScript(click);
     const second=win.contentView.children.find(v=>v!==target);
     await color(second,[32,64,96]);
     assert.equal(target.getVisible(),false);
     b.setVisible(false);a.setBounds({x:10,y:8,width:700,height:480});a.setVisible(true);
-    await color(target,[128,64,32]);
+    await color(target,[64,32,128]);
     assert.equal(target.getBounds().width,700);
     console.log('PASS pointer, text, switching, hidden input rejection and resize');
   }
@@ -97,7 +108,8 @@ async function run(){
   process.kill(pa.browser);
   for(let i=0;i<80&&!a.webContents.isDestroyed();i++)await wait(100);
   assert.ok(a.webContents.isDestroyed());
-  if(process.platform==='darwin')assert.equal(win.contentView.children.length,1);assert.equal(await read(b),two);
+  if(process.platform==='darwin')assert.equal(win.contentView.children.length,1);
+  assert.equal(await read(b),two);
   await wait(500);
   const a2=open('a');await ready(a2);assert.equal(await read(a2),one);
   assert.equal(await read(b),two);
