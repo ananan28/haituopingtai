@@ -31,3 +31,4 @@ jobs:
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$PWD\dist\AccountWindow.exe" "$PWD\scripts\AccountWindow.cs"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - run: npx --no-install electron tests/account-browser-electron.js
+      - run: npx --no-install electron tests/account-load-electron.js
