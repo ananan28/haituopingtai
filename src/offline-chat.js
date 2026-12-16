@@ -4,6 +4,11 @@ const {spawn}=require('node:child_process');
 const {createInterface}=require('node:readline');
 
 // Private pipe to the packaged CPU worker. One request at a time, no open port.
+function sourcePython(){
+  const exe=process.env.HAITUO_CHAT_PYTHON;
+  return process.defaultApp && path.basename(path.dirname(__dirname))!=='app.asar' &&
+    exe && path.isAbsolute(exe) ? exe : null;
+}
 function createOffline(directory){
   let active,waiting=0,queue=Promise.resolve(),idle;
   function stop(proc){
@@ -15,7 +20,9 @@ function createOffline(directory){
     proc.finish?.(null);
   }
   function start(){
-    const child=spawn(path.join(directory,'HaituoTranslate.exe'),[],{
+    const python=sourcePython();
+    const args=python?[path.join(__dirname,'../scripts/local-chat.py'),'--models',directory]:[];
+    const child=spawn(python||path.join(directory,'HaituoTranslate.exe'),args,{
       cwd:directory,windowsHide:true,stdio:['pipe','pipe','ignore']
     });
     const proc={child,lines:createInterface({input:child.stdout})};
@@ -54,13 +61,27 @@ function createOffline(directory){
     close(){if(active)stop(active);}
   };
 }
+// Source runs may opt into an already installed worker, without an app build.
+function engineDirectory(){
+  if(path.basename(path.dirname(__dirname))==='app.asar')
+    return require('../package.json').offlineChat?path.resolve(__dirname,'../../translation-engine'):null;
+  const dir=process.env.HAITUO_CHAT_ENGINE;
+  const python=sourcePython();
+  if(!process.defaultApp||(!python&&process.platform!=='win32')||!dir||!path.isAbsolute(dir))return null;
+  const files=['HaituoTranslate.exe',...['en_zh','zh_en'].flatMap(name=>
+    ['sentencepiece.model','model/model.bin','model/config.json','model/shared_vocabulary.json'].map(f=>name+'/'+f))];
+  if(python)files[0]=python;
+  try{return files.every(f=>require('node:fs').statSync(path.resolve(dir,f)).isFile())?dir:null;}
+  catch{return null;}
+}
 let worker;
 async function offline(text,target){
-  if(!require('../package.json').offlineChat||path.basename(path.dirname(__dirname))!=='app.asar')return null;
+  const directory=worker?null:engineDirectory();
+  if(!worker&&!directory)return null;
   if(!worker){
-    worker=createOffline(path.resolve(__dirname,'../../translation-engine'));
+    worker=createOffline(directory);
     require('electron').app.once('will-quit',()=>worker.close());
   }
   return worker.translate(text,target);
 }
-module.exports={offline,createOffline};
+module.exports={offline,createOffline,engineDirectory};

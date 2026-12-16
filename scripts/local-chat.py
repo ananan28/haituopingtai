@@ -7,6 +7,8 @@ import ctranslate2
 import sentencepiece as sp
 
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+if not getattr(sys, "frozen", False) and len(sys.argv) == 3 and sys.argv[1] == "--models":
+    ROOT = Path(sys.argv[2]).resolve()
 models = {}
 han = re.compile(r"[\u3400-\u9fff]")
 latin = re.compile("[a-zA-Z]")

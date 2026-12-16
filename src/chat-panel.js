@@ -25,7 +25,7 @@ const ChatPanel=(()=>{
       if(!current())return;
       const status=document.getElementById('chat-auto-status');
       if(status&&result?.error)status.textContent=result.error+' · 原文已保留';
-      if(status&&result?.ok)status.textContent='已自动翻译来信';
+      if(status&&result?.ok)status.textContent=result.out?'已完成发送回译':'已自动翻译来信';
       timer=setTimeout(tick,result?.ok||result?.skipped?100:700);
     }
     timer=setTimeout(tick,100);

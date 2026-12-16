@@ -12,6 +12,18 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     return row&&(row.getAttribute('data-message-id')||row.getAttribute('data-id')||row.getAttribute('data-mid'));
   }
   const title=()=>chatTitle?[...document.querySelectorAll(chatTitle)].find(visible):null;
+  const peerOf=node=>{
+    const peer=node.closest('[data-peer-id],[data-conversation-id],[data-chat-id]');
+    return peer?.getAttribute('data-peer-id')||peer?.getAttribute('data-conversation-id')||peer?.getAttribute('data-chat-id')||'';
+  };
+  const snapshot=node=>{
+    const heading=title();
+    return {url:location.href,heading,name:heading?.textContent,peer:peerOf(node)};
+  };
+  function matches(node,stamp){
+    return stamp.url===location.href && stamp.peer===peerOf(node) &&
+      (!stamp.heading||(stamp.heading.isConnected&&stamp.heading.textContent===stamp.name));
+  }
   const editors=()=>[...document.querySelectorAll(composer)].filter(el=>visible(el)&&!el.closest('[aria-disabled="true"],[inert]'));
   if(op==='context'){
     const heading=title(),name=heading?.textContent,editor=composer?editors()[0]:null;
@@ -23,12 +35,12 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   }
   if(op==='snapshot'&&composer){
     const targets=editors(),heading=title();
-    state.reply={token,editor:targets.length===1?targets[0]:null,heading,name:heading?.textContent};
+    state.reply={token,editor:targets.length===1?targets[0]:null,heading,name:heading?.textContent,peer:targets.length===1?peerOf(targets[0]):null};
     return {ok:!!state.reply.editor};
   }
   if(op==='retry'){
     const pick=state.next;
-    if(pick?.token===token)state.seen.set(pick.node,{source:pick.source,until:Date.now()+delay});
+    if(pick?.token===token)state.seen.set(pick.node,{source:pick.source,key:pick.key,stamp:pick.stamp,until:Date.now()+delay});
     return {ok:true};
   }
   function restore(node,pair) {
@@ -36,7 +48,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     pair.label.remove(); state.pairs.delete(node);state.seen?.delete(node);
   }
   function update(node,pair,only){
-    if(!node.isConnected || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source || (pair.inbound&&!node.matches(pair.inbound)) || pair.key!==messageKey(node)){
+    if(!node.isConnected || !matches(node,pair.stamp) || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source || (pair.inbound&&!node.matches(pair.inbound)) || pair.key!==messageKey(node)){
       restore(node,pair); return;
     }
     if(pair.out)only=false;
@@ -49,7 +61,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     for(const [node,pair] of state.pairs){
       if(op==='clear')restore(node,pair); else update(node,pair,mode==='translation');
     }
-    if(op==='clear'){delete state.pick;delete state.next;delete state.seen;delete state.reply;}
+    if(op==='clear'){state.observer?.disconnect();delete state.observer;delete state.pick;delete state.next;delete state.seen;delete state.reply;}
     return {ok:true};
   }
   if(op==='scan' && inbound){
@@ -58,6 +70,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
       const g=!!(groupChat&&document.querySelector(groupChat)),d=!!(directChat&&document.querySelector(directChat));
       if(g===d||!(g?group:direct))return {ok:false};
     }
+    for(const [el,item] of state.pairs)update(el,item,item.hidden);
     const nodes=document.querySelectorAll(inbound);
     for(let i=nodes.length-1;i>=0;i--){
       const node=nodes[i];
@@ -67,11 +80,12 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
       if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)continue;
       const source=node.textContent;
       const seen=state.seen.get(node);
-      if(!source.trim()||source.length>2000||(seen?.source===source&&seen.until>Date.now()))continue;
-      state.seen.set(node,{source,until:Date.now()+20000});
-      state.next={node,source,token,inbound,key:messageKey(node),out:!!(outbound&&node.matches(outbound))};
-      const peer=node.closest('[data-peer-id],[data-conversation-id]');
-      const chat=peer?.getAttribute('data-peer-id')||peer?.getAttribute('data-conversation-id')||location.hash.slice(1);
+      const key=messageKey(node);
+      if(!source.trim()||source.length>2000||(seen?.source===source&&seen.key===key&&matches(node,seen.stamp)&&seen.until>Date.now()))continue;
+      const stamp=snapshot(node);
+      state.seen.set(node,{source,key,stamp,until:Date.now()+20000});
+      state.next={node,source,token,inbound,key,stamp,out:!!(outbound&&node.matches(outbound))};
+      const chat=stamp.peer||location.hash.slice(1);
       return {ok:true,text:source.trim(),messageId:messageKey(node),conversation:chat||title()?.textContent?.trim()};
     }
     return {ok:false};
@@ -88,13 +102,13 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     if(!value||value.length>4000)return {ok:false};
     if(node instanceof HTMLElement && node.textContent.trim()===value && !node.querySelector('a,img,video,audio,svg') &&
         !node.matches('body,html,a') && !node.closest('a') && node.children.length<=8){
-      state.pick={node,source:node.textContent,token,key:messageKey(node)};
+      state.pick={node,source:node.textContent,token,key:messageKey(node),stamp:snapshot(node)};
     }
     return {ok:true,text:value,inline:!!state.pick};
   }
   if(op==='show'){
     const pick=auto?state.next:state.pick;
-    if(!pick||pick.token!==token||!visible(pick.node)||pick.node.textContent!==pick.source||
+    if(!pick||pick.token!==token||!matches(pick.node,pick.stamp)||!visible(pick.node)||pick.node.textContent!==pick.source||
        pick.source.trim()!==text || pick.key!==messageKey(pick.node) || pick.node.closest(forbidden))return {ok:false};
     const node=pick.node;
     if(auto&&(!node.matches(pick.inbound)||state.pairs.has(node)))return {ok:false};
@@ -106,21 +120,21 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     label.style.cssText='display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0;font-size:inherit;line-height:1.5;color:inherit';
     label.textContent=pick.out?'回译 · '+translation:translation;
     node.after(label);
-    const pair={label,out:pick.out,key:pick.key,inbound:pick.inbound,source:pick.source,display:node.style.display,hidden:false};
+    const pair={label,stamp:pick.stamp,out:pick.out,key:pick.key,inbound:pick.inbound,source:pick.source,display:node.style.display,hidden:false};
     state.pairs.set(node,pair);
     update(node,pair,mode==='translation');
     if(!state.observer){
       state.observer=new MutationObserver(()=>{
         for(const [el,item] of state.pairs)update(el,item,item.hidden);
       });
-      state.observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-message-id','data-id','data-mid']});
+      state.observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-message-id','data-id','data-mid','data-chat-id','data-peer-id','data-conversation-id']});
     }
-    return {ok:true};
+    return {ok:true,out:!!pick.out};
   }
   if(op==='focus' && composer){
     const targets=editors(),saved=state.reply;
     if(targets.length!==1||!saved||saved.token!==token||targets[0]!==saved.editor||
-       saved.heading!==title()||saved.name!==saved.heading?.textContent)return {ok:false};
+       saved.peer!==peerOf(targets[0])||saved.heading!==title()||saved.name!==saved.heading?.textContent)return {ok:false};
     const empty=el=>!el.querySelector('img,video,[contenteditable="false"]') &&
       ((el.isContentEditable && !el.textContent.trim()) || (el.tagName==='TEXTAREA' && !el.value && !el.readOnly && !el.disabled));
     if(!empty(targets[0]))return {ok:false};
@@ -196,7 +210,8 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     }
     if(op==='pick'){
       const token=require('node:crypto').randomUUID();
-      const selected=await invoke(wc,{op,token});
+      const plugin=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
+      const selected=await invoke(wc,{op,token,chatTitle:plugin?.chatTitle});
       if(!current()||!selected.ok)return {ok:false,error:'请选中一条文字消息，或粘贴到右栏。'};
       return {...selected,token};
     }

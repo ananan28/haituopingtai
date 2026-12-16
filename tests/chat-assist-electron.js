@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const wait=require('node:timers/promises').setTimeout;
 const personal=process.argv.includes('--personal');
+const withModel=personal||process.argv.includes('--source-offline');
 const root=personal?path.resolve('dist',process.argv.includes('--isolated-build')?'isolated-chat':'personal-chat','win-unpacked/resources/app.asar'):process.argv.includes('--test-full')?path.resolve('dist/win-unpacked/resources/app.asar'):path.resolve(__dirname,'..');
 app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'ht-chat-')));
 app.disableHardwareAcceleration();
@@ -59,7 +60,7 @@ async function testBubbles(win){
         access:{current:()=>({scope:'test',local:true,accountIds:[account]}),revision:()=>1,can:()=>true},
         manager:{currentView:()=>entry},registry:require(path.join(root,'src/plugin-registry'))
       });
-      const engine=personal?'offline':'phrases';
+      const engine=withModel?'offline':'phrases';
       const request={op:'scan',mode:'both',engine,lang:'zh-CN'};
       if(p.id==='whatsapp'){
         await wc.executeJavaScript("document.getElementById('main').dataset.chatId='test@g.us'");
@@ -68,7 +69,7 @@ async function testBubbles(win){
         await assist(account,{op:'clear'});
         console.log('PASS direct and group gates');
       }
-      const line=personal?'The train will arrive tomorrow morning.':'Thank you';
+      const line=withModel?'The train will arrive tomorrow morning.':'Thank you';
       const incoming=html.replace('你好',line);
       await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+incoming+incoming));
       assert.ok((await assist(account,request)).ok,p.id);
@@ -82,6 +83,24 @@ async function testBubbles(win){
       assert.match(await displayed(),/[一-龥]/);
       await assist(account,{op:'clear'});
       assert.ok((await displayed()).includes(line));
+      // Virtualized lists can keep the same text, message key and element across chats.
+      await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><section data-chat-id="alpha" data-mid="42">'+html+'</section>'));
+      const scan=token=>invokePage(wc,{op:'scan',inbound:p.inbound,token});
+      const show=token=>invokePage(wc,{op:'show',token,auto:true,mode:'translation',text:'你好',translation:'Hello'});
+      const switchPeer=peer=>wc.executeJavaScript("document.querySelector('section').dataset.chatId="+JSON.stringify(peer));
+      assert.equal((await scan('old')).text,'你好');
+      await switchPeer('beta');
+      assert.equal((await show('old')).ok,false);
+      assert.ok((await scan('new')).ok);
+      assert.ok((await show('new')).ok);
+      await switchPeer('gamma');
+      assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'你好');
+      assert.ok((await scan('retry')).ok);
+      await invokePage(wc,{op:'retry',token:'retry',delay:60000});
+      assert.equal((await scan('wait')).ok,false);
+      await wc.executeJavaScript("document.querySelector('section').dataset.mid='43'");
+      assert.ok((await scan('reused')).ok);
+      console.log('PASS same text, fresh conversation and retry isolation',p.id);
       const editor={
         signal:'<div class="module-ConversationHeader__header">One</div><div class="module-composition-input__quill"><div class="ql-editor" contenteditable="true"></div></div>',
         telegram:'<div class="chat-info"><span class="peer-title">One</span></div><div id="editable-message-text" contenteditable="true"></div>',
@@ -98,7 +117,7 @@ async function testBubbles(win){
       assert.equal((await action('focus')).ok,false);
       await wc.executeJavaScript("document.querySelector('[contenteditable]').textContent=''");
       assert.ok((await action('focus')).ok);
-      const reply=await assist(account,{op:'translate',direction:'out',engine,lang:'en',text:personal?'我们明天上午在火车站见面。':'谢谢'});
+      const reply=await assist(account,{op:'translate',direction:'out',engine,lang:'en',text:withModel?'我们明天上午在火车站见面。':'谢谢'});
       assert.ok(reply.ok);
       assert.match(reply.text,/[a-zA-Z]/);
       assert.ok((await assist(account,{op:'insert',text:reply.text})).ok);
@@ -127,6 +146,7 @@ async function testBubbles(win){
   win.contentView.removeChildView(view);wc.close();
 }
 async function run(win){
+  if(withModel)assert.equal(await win.webContents.executeJavaScript('haituo.brand.offlineChat'),true);
   await testBubbles(win);
   const js=code=>win.webContents.executeJavaScript(code);
   await js("(async()=>{const r=await HaituoAccess.enterLocal();if(!r.ok)throw Error(r.error);showApp()})()");
@@ -160,7 +180,7 @@ async function run(win){
       await until(()=>guest("document.querySelector('#text').offsetHeight===0"));
       await guest("document.querySelector('#text').textContent='message edited'");
       await until(()=>guest("!document.querySelector('[data-ht-inline=manual]') && document.querySelector('#text').offsetHeight>0"));
-      if(personal)await js("if(document.querySelector('#chat-auto').checked)document.querySelector('#chat-auto').click()");
+      if(withModel)await js("if(document.querySelector('#chat-auto').checked)document.querySelector('#chat-auto').click()");
       if(acc.channel==='telegram-k'){
         await js("if(document.querySelector('#chat-back').checked)document.querySelector('#chat-back').click();document.querySelector('#chat-auto').click()");
         await js(`(()=>{
