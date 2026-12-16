@@ -50,6 +50,16 @@ async function run(){
     const row=await v.webContents.assist({op:'scan',token:'fixture',inbound:'.message'});
     assert.ok(row.ok);return row.text;
   };
+  const bridges=[];
+  if(process.platform==='win32'){
+    const cp=require('node:child_process'),spawn=cp.spawn;
+    cp.spawn=(file,...args)=>{
+      const child=spawn(file,...args);
+      if(file===component())bridges.push(child);
+      return child;
+    };
+    try{require('../src/window-broker');}finally{cp.spawn=spawn;}
+  }
   const a=open('a'),b=open('b');
   await Promise.all([ready(a),ready(b)]);
   const pa=await a.pids(),pb=await b.pids();
@@ -113,6 +123,20 @@ async function run(){
     await color(restored,[32,64,96]);
     console.log('PASS restored released surface');
     console.log('PASS pointer, text, switching, hidden input rejection and resize');
+  }
+  if(process.platform==='win32'){
+    assert.equal(bridges.length,1);
+    a.setVisible(true);
+    bridges[0].kill();
+    for(let i=0;i<100&&bridges.length<2;i++)await wait(50);
+    assert.equal(bridges.length,2);
+    a.setVisible(false);b.setVisible(true);
+    await wait(500);
+    assert.equal(bridges[1].exitCode,null);
+    assert.equal(await read(a),one);assert.equal(await read(b),two);
+    assert.equal((await a.pids()).renderer,pa.renderer);
+    assert.equal((await b.pids()).renderer,pb.renderer);
+    console.log('PASS shared bridge restart preserves both renderers and account data');
   }
   await wait(2000); // let the initial persistent write reach disk before abrupt exit
   process.kill(pa.browser);

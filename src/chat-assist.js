@@ -61,7 +61,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     for(const [node,pair] of state.pairs){
       if(op==='clear')restore(node,pair); else update(node,pair,mode==='translation');
     }
-    if(op==='clear'){state.observer?.disconnect();delete state.observer;delete state.pick;delete state.next;delete state.seen;delete state.reply;}
+    if(op==='clear'){delete state.context;state.observer?.disconnect();delete state.observer;delete state.pick;delete state.next;delete state.seen;delete state.reply;}
     return {ok:true};
   }
   if(op==='scan' && inbound){
@@ -74,10 +74,11 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     const nodes=document.querySelectorAll(inbound);
     for(let i=nodes.length-1;i>=0;i--){
       const node=nodes[i];
-      if(!(node instanceof HTMLElement)||!visible(node)||node.closest(forbidden)||node.querySelector(forbidden)||node.querySelector('img,a,svg,video') ||
-        node.parentElement.querySelector('[data-ht-slot][data-ht-state="hit"]') || state.pairs.has(node))continue;
+      if(!(node instanceof HTMLElement)||state.pairs.has(node))continue;
       const rect=node.getBoundingClientRect();
-      if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)continue;
+      if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth||!visible(node))continue;
+      if(node.closest(forbidden)||node.querySelector(forbidden+',img,a,svg,video')||
+        node.parentElement.querySelector('[data-ht-slot][data-ht-state="hit"]'))continue;
       const source=node.textContent;
       const seen=state.seen.get(node);
       const key=messageKey(node);
@@ -144,9 +145,32 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   return {ok:false};
 }
 
-function invokePage(wc,command){
+// Reuse the isolated world's function, never a result or a command from another page.
+const installed=new WeakMap();
+const install='(globalThis.__htPageAction=('+pageAction.toString()+'))';
+async function invokePage(wc,command){
   if(wc.assist)return wc.assist(command);
-  return wc.executeJavaScriptInIsolatedWorld(1007,[{code:'('+pageAction.toString()+')('+JSON.stringify(command)+')'}]);
+  const page=wc.mainFrame;
+  let world=installed.get(wc);
+  if(!world){
+    world={};
+    installed.set(wc,world);
+    wc.on('did-navigate',()=>{world={};installed.set(wc,world);});
+  }
+  const documentState=world;
+  const cached=page&&documentState.page===page;
+  const fn=cached?'globalThis.__htPageAction?.':install;
+  const code=fn+'('+JSON.stringify(command)+')';
+  const result=await wc.executeJavaScriptInIsolatedWorld(1007,[{code}]);
+  if(wc.isDestroyed()||installed.get(wc)!==documentState||wc.mainFrame!==page)return {ok:false};
+  if(!result){
+    // A navigation can replace the world before the frame object changes.
+    // Never replay a command on the replacement page.
+    delete documentState.page;
+    return {ok:false};
+  }
+  if(!cached&&page)documentState.page=page;
+  return result;
 }
 
 function createAssist({access,manager,registry,translate,local=localTranslate,invoke=invokePage}){
