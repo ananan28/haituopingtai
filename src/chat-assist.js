@@ -150,6 +150,27 @@ function invokePage(wc,command){
 }
 
 function createAssist({access,manager,registry,translate,local=localTranslate,invoke=invokePage}){
+  // Only deterministic offline results. Keep one conversation per view and
+  // drop its recent results on navigation, user change, or explicit clear.
+  const recent=new WeakMap();
+  async function localMessage(wc,scope,next,lang,engine){
+    if(engine!=='offline'||!next.conversation)return local(next.text,lang,engine);
+    const partition=JSON.stringify([...scope,next.conversation,lang]);
+    let memo=recent.get(wc);
+    if(!memo||memo.partition!==partition||memo.page!==wc.mainFrame){
+      memo={partition,page:wc.mainFrame,values:new Map()};
+      recent.set(wc,memo);
+    }
+    const key=require('node:crypto').createHash('sha256').update(next.text).digest('hex');
+    const hit=memo.values.get(key);
+    if(hit)return hit;
+    const answer=await local(next.text,lang,engine);
+    if(answer?.ok&&answer.text?.length<=2000&&recent.get(wc)===memo){
+      if(memo.values.size>=48)memo.values.delete(memo.values.keys().next().value);
+      memo.values.set(key,answer);
+    }
+    return answer;
+  }
   const pending=new WeakSet();
   const results=new WeakMap(),scans=new WeakMap(),modes=new WeakMap();
   return async function assist(id,request){
@@ -164,7 +185,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     const {op,lang,text,engine,mode}=request;
     if(op==='mode'||op==='clear'){
       modes.set(wc,mode);
-      if(op==='clear'){scans.delete(wc);results.delete(wc);}
+      if(op==='clear'){scans.delete(wc);results.delete(wc);recent.delete(wc);}
       return invoke(wc,{op,mode});
     }
     if(op==='scan'){
@@ -199,7 +220,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
             return {ok:false,error:'请检查翻译服务和字符余额'};
           }
           if(!current()||scans.get(wc)!==token||before.id!==(await context()).id)return {ok:false};
-        }else answer=await local(next.text,lang,engine);
+        }else answer=await localMessage(wc,[identity.scope,id,revision,url],next,lang,engine);
         if(!current()||scans.get(wc)!==token)return {ok:false};
         if(!answer.ok||answer.text===next.text){
           await invoke(wc,{op:'retry',token,delay:engine==='phrases'||answer.ok?300000:10000});

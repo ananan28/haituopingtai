@@ -32,7 +32,11 @@ async function until(fn){
 }
 async function testBubbles(win){
   const {invokePage,createAssist}=require(path.join(root,'src/chat-assist'));
-  const {active}=require(path.join(root,'src/plugin-registry'));
+  const registry=process.argv.includes('--fixtures-only')?{
+    active:['whatsapp','telegram','signal'].map(id=>require(path.join(root,'plugins',id,'plugin.json'))),
+    groups:new Map(['whatsapp','telegram','signal'].map(id=>[id,id]))
+  }:require(path.join(root,'src/plugin-registry'));
+  const {active}=registry;
   const layouts={
     signal:'<div class="module-message--incoming"><span class="module-message__text--incoming">你好</span></div>',
     whatsapp:'<div id="main"><div class="message-in"><div data-pre-plain-text="test"><span class="selectable-text">你好</span></div></div></div>',
@@ -58,7 +62,7 @@ async function testBubbles(win){
       const account='local:test',entry={view,channel:p.id};
       const assist=createAssist({
         access:{current:()=>({scope:'test',local:true,accountIds:[account]}),revision:()=>1,can:()=>true},
-        manager:{currentView:()=>entry},registry:require(path.join(root,'src/plugin-registry'))
+        manager:{currentView:()=>entry},registry
       });
       const engine=withModel?'offline':'phrases';
       const request={op:'scan',mode:'both',engine,lang:'zh-CN'};
@@ -101,6 +105,16 @@ async function testBubbles(win){
       await wc.executeJavaScript("document.querySelector('section').dataset.mid='43'");
       assert.ok((await scan('reused')).ok);
       console.log('PASS same text, fresh conversation and retry isolation',p.id);
+      const burst=Array.from({length:6},(_,i)=>'<div data-mid="'+i+'">'+incoming+'</div>').join('');
+      await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<section data-chat-id="burst">'+burst+'</section>'));
+      for(let i=0;i<6;i++)assert.ok((await assist(account,request)).ok);
+      assert.equal((await assist(account,request)).ok,false);
+      assert.equal(await wc.executeJavaScript("document.querySelectorAll('[data-ht-inline]').length"),6);
+      await assist(account,{op:'mode',mode:'translation'});
+      assert.ok(!(await displayed()).includes(line));
+      await assist(account,{op:'clear'});
+      assert.equal(await wc.executeJavaScript("document.querySelectorAll('[data-ht-inline]').length"),0);
+      console.log('PASS six-message burst, translation only and restore',p.id);
       const editor={
         signal:'<div class="module-ConversationHeader__header">One</div><div class="module-composition-input__quill"><div class="ql-editor" contenteditable="true"></div></div>',
         telegram:'<div class="chat-info"><span class="peer-title">One</span></div><div id="editable-message-text" contenteditable="true"></div>',
@@ -110,6 +124,9 @@ async function testBubbles(win){
       await wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+editor));
       assert.ok((await action('snapshot')).ok);
       assert.ok((await action('focus')).ok);
+      await wc.executeJavaScript("document.body.dataset.chatId='second-peer-same-title'");
+      assert.equal((await action('focus')).ok,false);
+      assert.ok((await action('snapshot')).ok);
       await wc.executeJavaScript('document.querySelector('+JSON.stringify(p.chatTitle)+').textContent="Two"');
       assert.equal((await action('focus')).ok,false);
       assert.ok((await action('snapshot')).ok);
@@ -229,6 +246,15 @@ async function run(win){
       await js("haituo.webchannels.sleep('"+acc.id+"')");
     }
   }
+}
+if(process.argv.includes('--fixtures-only')){
+  app.whenReady().then(async()=>{
+    const win=new BrowserWindow({show:false});
+    await testBubbles(win);
+    assert.ok(!win.isVisible());app.quit();
+  }).catch(e=>{console.error(e);app.exit(1);});
+  setTimeout(()=>app.exit(1),120000).unref();
+  return;
 }
 app.once('browser-window-created',(_event,win)=>{
   app.on('browser-window-created',(_event,extra)=>{console.error('Unexpected window',extra.id,new Error().stack);app.exit(1);});

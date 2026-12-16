@@ -100,3 +100,19 @@ test('paid history requires opt-in, stable ids, unchanged conversation and corre
   assert.ok((await scan(true)).ok);
   assert.equal((await scan(true)).ok,false);assert.equal(shows,1);assert.equal(calls,2);
 });
+
+test('offline message reuse is scoped, bounded, resettable and never caches failures',async()=>{
+  let chat='A',text='Hello',calls=0;
+  const f=fixture({local:true,engine:async()=>{calls++;return text==='bad'?{ok:false}:{ok:true,text:'译文'};},
+    invoke:async(_,v)=>v.op==='scan'?{ok:true,conversation:chat,text}:{ok:true}});
+  const scan=(lang='zh-CN')=>f.assist('a',{op:'scan',lang,engine:'offline',mode:'both'});
+  await scan();await scan();assert.equal(calls,1);
+  chat='B';await scan();assert.equal(calls,2);
+  await scan('en');assert.equal(calls,3);
+  f.navigate();await scan('en');assert.equal(calls,4);
+  f.change();await scan('en');assert.equal(calls,5);
+  await f.assist('a',{op:'clear'});await scan('en');assert.equal(calls,6);
+  text='bad';await scan();await scan();assert.equal(calls,8);
+  for(let i=0;i<49;i++){text='line'+i;await scan();}
+  text='line0';await scan();assert.equal(calls,58);
+});
