@@ -94,7 +94,7 @@ function destroyAll() {
 }
 
 function incomingPrefs(value) {
-  return {direct:value?.direct!==false,group:value?.group!==false,back:value?.back!==false,mode:value?.mode === 'translation' ? 'translation' : 'both',
+  return {auto:value?.platformAuto===true,direct:value?.direct!==false,group:value?.group!==false,back:value?.back!==false,mode:value?.mode === 'translation' ? 'translation' : 'both',
     lang:require('./chat-language').languages.has(value?.lang) ? value.lang : 'zh-CN'};
 }
 function updateIncoming(entry, prefs) {

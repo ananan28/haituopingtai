@@ -80,3 +80,23 @@ test('failed auto translation schedules a retry and leaves the source visible',a
   assert.equal(calls[0].token,calls[1].token);
   assert.ok(calls[1].delay>=1000);
 });
+
+test('paid history requires opt-in, stable ids, unchanged conversation and correct port',async()=>{
+  let calls=0,shows=0,chat='first',messageId=null;
+  const f=fixture({invoke:async(_,v)=>{
+    if(v.op==='scan')return {ok:true,text:'Hi',messageId,conversation:'peer'};
+    if(v.op==='context')return {id:chat};
+    if(v.op==='show')shows++;
+    return {ok:true};
+  },translate:async v=>{
+    calls++;assert.equal(v.accountId,'a');assert.equal(v.purpose,'history');
+    assert.equal(v.question,'Hi');assert.match(v.conversationId,/^[a-f0-9]{64}$/);
+    if(calls===2)chat='other';
+    return {text:'你好'};
+  }});
+  const scan=incoming=>f.assist('a',{op:'scan',engine:'platform',lang:'zh-CN',incoming});
+  assert.equal((await scan(true)).ok,false);
+  messageId='msg1';assert.equal((await scan(false)).ok,false);assert.equal(calls,0);
+  assert.ok((await scan(true)).ok);
+  assert.equal((await scan(true)).ok,false);assert.equal(shows,1);assert.equal(calls,2);
+});

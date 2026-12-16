@@ -70,7 +70,9 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
       if(!source.trim()||source.length>2000||(seen?.source===source&&seen.until>Date.now()))continue;
       state.seen.set(node,{source,until:Date.now()+20000});
       state.next={node,source,token,inbound,key:messageKey(node),out:!!(outbound&&node.matches(outbound))};
-      return {ok:true,text:source.trim()};
+      const peer=node.closest('[data-peer-id],[data-conversation-id]');
+      const chat=peer?.getAttribute('data-peer-id')||peer?.getAttribute('data-conversation-id')||location.hash.slice(1);
+      return {ok:true,text:source.trim(),messageId:messageKey(node),conversation:chat||title()?.textContent?.trim()};
     }
     return {ok:false};
   }
@@ -153,16 +155,37 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     }
     if(op==='scan'){
       const p=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
-      if(!identity.local||!p?.inbound||!languages.has(lang)||!['local','phrases','offline'].includes(engine)||scans.has(wc))return {ok:false};
+      const paid=!identity.local;
+      if(!p?.inbound||!languages.has(lang)||scans.has(wc))return {ok:false};
+      if(paid?(engine!=='platform'||p.incoming||request.incoming!==true||!access.can('translate')):!['local','phrases','offline'].includes(engine))return {ok:false};
       const token=require('node:crypto').randomUUID();
       scans.set(wc,token);modes.set(wc,mode);
       try{
         const outbound=request.back===true?p.outbound:null;
         const inbound=[request.incoming===false?null:p.inbound,outbound].filter(Boolean).join(',');
         if(!inbound)return {ok:false};
-        const next=await invoke(wc,{op,token,inbound,outbound,groupChat:p.groupChat,directChat:p.directChat,group:request.group!==false,direct:request.direct!==false});
+        const next=await invoke(wc,{op,token,chatTitle:p.chatTitle,inbound,outbound,groupChat:p.groupChat,directChat:p.directChat,group:request.group!==false,direct:request.direct!==false});
         if(!next.ok||!current()||scans.get(wc)!==token)return {ok:false};
-        const answer=await local(next.text,lang,engine);
+        let answer;
+        if(paid){
+          if(!next.conversation||!next.messageId){
+            await invoke(wc,{op:'retry',token,delay:60000});
+            return {ok:false,error:'无法识别会话或消息，未扣费，可手动翻译'};
+          }
+          const context=()=>invoke(wc,{op:'context',token:require('node:crypto').randomUUID(),composer:p.composer,chatTitle:p.chatTitle});
+          const before=await context();
+          if(!before?.id||!(await access.authorize('translate')).ok||!current()||scans.get(wc)!==token)return {ok:false};
+          if(before.id!==(await context()).id||!current()||scans.get(wc)!==token)return {ok:false};
+          const digest=value=>require('node:crypto').createHash('sha256').update(value).digest('hex');
+          try{
+            answer={ok:true,...await translate({scope:identity.scope,accountId:id,conversationId:digest(next.conversation),
+              messageId:digest(next.messageId),purpose:'history',question:next.text,language:lang})};
+          }catch{
+            if(current()&&scans.get(wc)===token)await invoke(wc,{op:'retry',token,delay:60000});
+            return {ok:false,error:'请检查翻译服务和字符余额'};
+          }
+          if(!current()||scans.get(wc)!==token||before.id!==(await context()).id)return {ok:false};
+        }else answer=await local(next.text,lang,engine);
         if(!current()||scans.get(wc)!==token)return {ok:false};
         if(!answer.ok||answer.text===next.text){
           await invoke(wc,{op:'retry',token,delay:engine==='phrases'||answer.ok?300000:10000});

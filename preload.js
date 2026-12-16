@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('haituo', {
   },
   system: { fonts: () => ipcRenderer.invoke('system:fonts') },
   auth: {
+    balance: () => ipcRenderer.invoke('account:balance'),
+    changePassword: (previous,next) => ipcRenderer.invoke('account:password',previous,next),
     status: () => ipcRenderer.invoke('auth:status'),
     signUp: (email, password) => ipcRenderer.invoke('auth:signup', email, password),
     signIn: (email, password) => ipcRenderer.invoke('auth:signin', email, password),

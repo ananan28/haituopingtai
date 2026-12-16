@@ -1109,7 +1109,7 @@ function buildAccountsPage() {
   const page = document.createElement('div');
   page.className = 'acc-page';
   page.innerHTML = `<div class="wp-head">
-      <div><h1>${Access.get().role === 'staff' ? '分配的账号' : '我的账号'}</h1><p>演示状态与示例额度 · 非真实渠道连接</p></div>
+      <div><h1>${Access.get().role === 'staff' ? '分配的账号' : '我的账号'}</h1><p>${Access.get().demo?'演示状态与示例额度 · 非真实渠道连接':Access.get().local?'本机账号不消耗平台额度':'登录账号共用当前可用额度，详情见用量页'}</p></div>
       <div class="wp-actions">
         ${Access.can('catalog') ? '<button class="hp-primary" type="button" data-add-channel>+ 配置渠道草稿</button>' : ''}
       </div>
@@ -1164,7 +1164,7 @@ function buildAccountsPage() {
         <span><span class="acc-status ${acc.status === 'sleep' ? 'is-sleep' : ''}">${escapeHtml(accountStatusLabel(acc))}</span></span>
         <span class="acc-partition">${escapeHtml(acc.partition)}</span>
         <span>${acc.unread ? `<b class="acc-unread">${acc.unread}</b>` : '—'}</span>
-        <span class="acc-quota">${quota.total.toLocaleString('en-US')}</span>
+        <span class="acc-quota">${Access.get().demo?quota.total.toLocaleString('en-US'):Access.get().local?'本机':'共享额度'}</span>
         <span class="acc-actions">
           <button type="button" data-acc-action="${acc.status === 'sleep' ? 'wake' : 'sleep'}" data-id="${escapeHtml(acc.id)}">${acc.status === 'sleep' ? '唤醒' : '休眠'}</button>
           <button type="button" data-acc-action="quota" data-id="${escapeHtml(acc.id)}">配额</button>
@@ -1999,7 +1999,7 @@ document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
 
 function openQuota(acc) {
   if (!requirePermission('usage') || (acc && !Access.account(acc.id))) return;
-  if (Access.get().role === 'staff') return selectPage('usage');
+  if (!Access.get().demo || Access.get().role === 'staff') return selectPage('usage');
   if (!acc) { showGlobalToast('请先选择一个账号'); return; }
   const meta = channelMeta(acc.channel);
   const quota = quotaFor(acc);
@@ -2365,6 +2365,7 @@ authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = emailInput.value.trim();
   const p = passwordInput.value;
+  if(authMode==='register' && p.length<6){setAuthMessage('注册密码至少 6 位');return;}
   authMsg.classList.remove('is-ok');
   authMsg.textContent = '';
 
@@ -2380,6 +2381,7 @@ authForm.addEventListener('submit', async (e) => {
   const mode = authMode;
   let res;
   try {
+    if(!(await window.haituo.auth.status()).configured){setAuthMessage('商业版尚未连接账号服务，请检查服务配置。');return;}
     res = mode === 'login' ? await Access.signIn(email, p) : await window.haituo.auth.signUp(email, p);
   } catch { res = { ok: false, error: '身份服务暂不可用，请重试' }; }
   finally { authenticating = false; authSubmit.disabled = false; demoLogin.disabled = false; }
@@ -2394,6 +2396,7 @@ authForm.addEventListener('submit', async (e) => {
         ? '注册成功，请查收邮箱确认链接后登录'
         : '注册成功，请登录';
     } else {
+      passwordInput.value='';
       showApp(res.user);
     }
   } else {
@@ -2415,9 +2418,9 @@ async function boot() {
   demoLogin.disabled = true;
   authSubmit.disabled = true;
   try {
-    const result = BRAND.localStart ? await Access.enterLocal() : await Access.enterDemo('owner');
-    if (result.ok) showApp();
-    else showAuth(result.error);
+    const result = BRAND.localStart ? await Access.enterLocal() : await Access.refresh();
+    if (result.ok && result.user) showApp();
+    else showAuth(result.error || '');
   } catch { showAuth('身份服务暂不可用，可稍后重试'); }
   finally { demoLogin.disabled = false; authSubmit.disabled = false; }
 }

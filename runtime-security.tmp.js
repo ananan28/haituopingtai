@@ -596,7 +596,7 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
   check(keys.every((k) => allowedGroups.includes(k)), 'Unexpected bridge group: ' + JSON.stringify(keys));
   for (const g of ['auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls']) check(keys.includes(g), 'Missing bridge group ' + g);
   const routes = {
-    'system.fonts': 'system:fonts', 'auth.status': 'auth:status', 'auth.signUp': 'auth:signup', 'auth.signIn': 'auth:signin',
+    'system.fonts': 'system:fonts', 'auth.balance':'account:balance', 'auth.changePassword':'account:password', 'auth.status': 'auth:status', 'auth.signUp': 'auth:signup', 'auth.signIn': 'auth:signin',
     'auth.signOut': 'auth:signout', 'auth.enterDemo': 'auth:demo', 'auth.getSession': 'auth:session',
     'staff.list': 'staff:list', 'staff.create': 'staff:create', 'staff.suspend': 'staff:suspend', 'staff.remove': 'staff:delete',
     'staff.assignChannel': 'staff:assignChannel', 'staff.allocateChars': 'staff:allocateChars', 'staff.resetPassword': 'password:reset', 'staff.audit': 'audit:list',
@@ -623,14 +623,15 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
     equal(received, 'payload'); off(); check(!listeners.has(channel));
   }
 });
-test('IPC inventory: no wallet/payment/recharge/debit handlers or preload calls', () => {
+test('IPC inventory: only a read-only account balance, no client financial writes', () => {
   const f = ipcFixture(runtime(), true);
   const channels = [...f.handlers.keys()];
   check(['staff:list', 'staff:create', 'staff:allocateChars', 'password:reset', 'audit:list', 'system:fonts', 'ocr:recognize', 'clipboard:write', 'window:close', 'screenshot:start'].every((c) => channels.includes(c)), 'Missing required handler: ' + JSON.stringify(channels));
-  check(!channels.some(c => /wallet|payment|recharge|debit|checkout|withdraw|balance|transfer/i.test(c)));
+  check(channels.includes('account:balance'));
+  check(!channels.some(c => c!=='account:balance' && /wallet|payment|recharge|debit|checkout|withdraw|balance|transfer/i.test(c)));
   for (const file of FILES) {
     for (const match of sources[file].matchAll(/(?:handle|withWindow|invoke|send|on)\s*\(\s*['"]([^'"]+)['"]/g)) {
-      check(!/wallet|payment|recharge|debit|checkout|withdraw|balance|transfer/i.test(match[1]), `${file}: ${match[1]}`);
+      check(match[1]==='account:balance'||!/wallet|payment|recharge|debit|checkout|withdraw|balance|transfer/i.test(match[1]), `${file}: ${match[1]}`);
     }
   }
 });

@@ -46,6 +46,9 @@ function registerIpc({ status, manager } = {}) {
     const result = await fn(...args, guard);
     return guard() ? result : { ok: false, error: '身份已切换，结果已丢弃' };
   };
+  const service=guard=>require('./src/commercial-account').account(auth.getClient(),access.current(),guard);
+  handle('account:balance',()=>protectedCall('usage',guard=>service(guard).balance())());
+  handle('account:password',(previous,next)=>protectedCall('home',guard=>service(guard).changePassword(previous,next))());
   handle('staff:list', protectedCall('staff:manage', () => distribution.listStaff()));
   handle('staff:create', protectedCall('staff:manage', (...args) => distribution.createStaff(...args)));
   handle('staff:suspend', protectedCall('staff:manage', (...args) => distribution.suspendStaff(...args)));

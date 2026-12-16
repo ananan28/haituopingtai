@@ -136,6 +136,25 @@ test('platform service migration: ownership, reservation, settlement, refund, re
       const call=()=>handlers.get('webchannels:translateMessage')(event,value);
       assert.equal((await call()).ok,true);assert.equal((await call()).ok,true);
       assert.equal(modelCalls,1);assert.deepEqual(await wallet(),{free_chars:0,paid_chars:4});
+      // Read the committed ledger as the authenticated customer, through the real SDK.
+      const {createClient}=require('@supabase/supabase-js');
+      const {account}=require('../src/commercial-account');
+      const client=createClient('https://fixture.invalid','fixture-public',{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:async(url,init)=>{
+        const u=new URL(url);
+        assert.equal(init.method,'GET');
+        assert.equal(u.searchParams.get('user_id'),'eq.'+ids[0]);
+        const walletQuery=u.pathname==='/rest/v1/wallets';
+        if(!walletQuery)assert.equal(u.pathname,'/rest/v1/usage_records');
+        const rows=(await as('authenticated',ids[0],walletQuery?
+          'select free_chars,paid_chars from public.wallets where user_id=$1':
+          "select created_at,account_id,chars,target_lang from public.usage_records where user_id=$1 and kind='translate' order by created_at desc,id desc limit 20",[ids[0]])).rows;
+        return Response.json(walletQuery?rows[0]:rows);
+      }}});
+      const report=await account(client,{...identity,id:ids[0],role:'user',accounts:[{id:port,name:'test port'}]},()=>true).balance();
+      assert.equal(report.remaining,4);
+      assert.equal(report.entries[0].port,'test port');
+      assert.equal(report.entries[0].chars,2);
+      assert.equal(report.entries.filter(e=>e.chars===2).length,1);
       store.close();
       const records=store.loadPortTranslationCache({...entry,...value});
       assert.equal(records.length,1);assert.equal(records[0].answer,'你好');

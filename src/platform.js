@@ -22,12 +22,49 @@
     const root = document.createElement('div');
     root.className = 'platform-page';
     root.innerHTML = `<header class="platform-head"><div><span class="platform-eyebrow">HAITUO WORKSPACE</span><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><span class="demo-badge">${access.get()?.local ? '本机工作区' : access.get()?.demo ? '离线演示 · 不连接业务服务器' : '服务器身份 · 服务端核验'}</span></header>${html}`;
+    if(root.querySelector('[data-funds]'))bindFunds(root);
     return root;
+  }
+  function bindFunds(root){
+    const {revision,id}=access.get();
+    let busy=false;
+    const button=root.querySelector('[data-refresh-funds]');
+    async function refresh(){
+      if(busy||access.get()?.revision!==revision)return;
+      busy=true;
+      if(button)button.disabled=true;
+      let result;
+      try{result=await window.haituo.auth.balance();}catch{}
+      busy=false;
+      if(button)button.disabled=false;
+      if(access.get()?.revision!==revision||access.get()?.id!==id)return;
+      const list=root.querySelector('[data-ledger]');
+      if(!result?.ok){
+        for(const el of root.querySelectorAll('[data-funds]'))el.textContent='查询失败';
+        if(list)list.textContent=result?.error||'暂时无法获取账单，请重试';
+        return;
+      }
+      const values={...result,recent:result.entries.reduce((n,e)=>n+e.chars,0)};
+      for(const el of root.querySelectorAll('[data-funds]'))el.textContent=values[el.dataset.funds]?.toLocaleString('zh-CN')??'—';
+      if(!list)return;
+      list.replaceChildren();
+      if(!result.entries.length)list.textContent='暂无已结算的翻译';
+      for(const entry of result.entries){
+        const line=document.createElement('p');
+        line.textContent=[new Date(entry.date).toLocaleString('zh-CN'),entry.port,entry.language,'扣除 '+entry.chars+' 字符'].join(' · ');
+        list.appendChild(line);
+      }
+    }
+    button?.addEventListener('click',refresh);
+    refresh();
+  }
+  function funds(key){
+    return '<span data-funds="'+key+'">查询中…</span>';
   }
   function denied() { return node('无法访问', '当前身份未获此项授权', note('隐藏入口同样受权限校验；请返回首页。')); }
   function go(id, label) { return access.can(id) ? `<button class="hp-ghost" type="button" data-platform-page="${esc(id)}">${esc(label)}</button>` : ''; }
   function amount(kind) {
-    if (!access.get()?.demo) return '待查询';
+    if (!access.get()?.demo) return funds(kind==='used'?'recent':'remaining');
     if (kind === 'used') return access.get().role === 'staff' ? '3,200' : '32,400';
     return access.get().role === 'staff' ? '46,800' : '1,284,600';
   }
@@ -72,10 +109,10 @@
     const links = go('accounts', role === 'staff' ? '分配的账号' : '我的渠道账号') + go('recharge', '套餐与充值') + go('usage', '用量与额度') + go('appearance', '外观设置') + staffLink + go('providers', '模型配置预览') + go('announcements', '公告草稿');
     const accountsHtml = accounts.map((a) => `<button class="platform-account hp-ghost" type="button" data-platform-account="${esc(a.id)}"><strong>${esc(a.name)}</strong><small>${esc(a.channel)} · ${user.demo ? '海拓演示会话' : '平台端口'}</small></button>`).join('');
     return node('欢迎回来，' + user.label, descriptions[role],
-      `<div class="platform-metrics"><section><span>${role === 'staff' ? '分配的账号' : '可见渠道账号'}</span><strong>${accounts.length}</strong><small>${user.demo ? '本地样例' : '服务端授权端口'}</small></section><section><span>${totalLabel}</span><strong>${amount('remaining')}</strong><small>${user.demo ? '不会产生真实扣费' : '翻译按服务端字符额度结算'}</small></section><section><span>本月用量（示例）</span><strong>${amount('used')}</strong><small>正式用量待服务端核验</small></section></div>` +
+      `<div class="platform-metrics"><section><span>${role === 'staff' ? '分配的账号' : '可见渠道账号'}</span><strong>${accounts.length}</strong><small>${user.demo ? '本地样例' : '服务端授权端口'}</small></section><section><span>${totalLabel}</span><strong>${amount('remaining')}</strong><small>${user.demo ? '不会产生真实扣费' : '翻译按服务端字符额度结算'}</small></section><section><span>${user.demo?'本月用量（示例）':'最近 20 笔用量'}</span><strong>${amount('used')}</strong><small>按已结算的翻译统计</small></section></div>` +
       `<div class="platform-columns">${card('常用入口', `<div class="platform-links">${links}</div>`)}${card('继续会话', accountsHtml || '<p>暂无已接入渠道。正式账号不会加载他人的演示会话。</p>')}</div>` +
       (user.demo ? card('本机渠道测试', '<p>打开独立本机工作区，打开已安装的渠道。不会获得服务器管理或资金权限。</p><button class="hp-primary" type="button" data-local-workspace>进入本机渠道工作区</button>') : '') +
-      card('平台状态', user.demo ? '<ul class="platform-status"><li>聊天：当前是海拓自制演示，非官方聊天页面。</li><li>翻译与模型：本地预览，不调用真实模型，不扣真实余额。</li><li>支付、正式员工管理、配置同步：待后端部署与验收。</li><li>已安装渠道可在应用设置中启用和关闭。</li></ul>' : '<ul class="platform-status"><li>端口归属由服务器核验。</li><li>部分渠道已接平台翻译服务接口；启用后按成功翻译原文字符结算，失败释放预占额度。</li><li>余额与用量查询界面尚待接入，不展示虚构数值。</li><li>部分渠道翻译及截图、语音等入口仍待融合；支付未开通。线上可用性以部署与验收为准。</li></ul>') +
+      card('平台状态', user.demo ? '<ul class="platform-status"><li>聊天：当前是海拓自制演示，非官方聊天页面。</li><li>翻译与模型：本地预览，不调用真实模型，不扣真实余额。</li><li>支付、正式员工管理、配置同步：待后端部署与验收。</li><li>已安装渠道可在应用设置中启用和关闭。</li></ul>' : '<ul class="platform-status"><li>端口归属由服务器核验。</li><li>部分渠道已接平台翻译服务接口；启用后按成功翻译原文字符结算，失败释放预占额度。</li><li>用量页可查看最近的字符扣费记录。</li><li>部分渠道翻译及截图、语音等入口仍待融合；支付未开通。线上可用性以部署与验收为准。</li></ul>') +
       note('切换首页不会清空当前账号草稿。演示资料与服务器身份分区保存，不迁移或覆盖旧版未归属的本地存档。'));
   }
 
@@ -83,7 +120,7 @@
     if (!access.can('recharge')) return denied();
     const user = access.get();
     return node('我的套餐与充值', '这是当前主账号的消费区，不是平台资金或代理佣金账户。',
-      `<div class="platform-metrics"><section><span>字符余额（示例）</span><strong>${amount('remaining')}</strong><small>不代表真实可消费余额</small></section><section><span>当前套餐</span><strong>${user.demo ? '团队套餐样例' : '待查询'}</strong><small>正式套餐与币种待确认</small></section><section><span>本月用量（示例）</span><strong>${amount('used')}</strong><small>${user.demo ? '未发生真实扣费' : '真实用量查询待接入'}</small></section></div>` +
+      `<div class="platform-metrics"><section><span>字符余额${user.demo?'（示例）':''}</span><strong>${amount('remaining')}</strong><small>${user.demo?'不代表真实可消费余额':'当前可用字符'}</small></section><section><span>当前套餐</span><strong>${user.demo ? '团队套餐样例' : '待查询'}</strong><small>正式套餐与币种待确认</small></section><section><span>${user.demo?'本月用量（示例）':'最近 20 笔用量'}</span><strong>${amount('used')}</strong><small>${user.demo ? '未发生真实扣费' : '已结算字符'}</small></section></div>` +
       card('套餐预览 · 未开通支付', '<div class="platform-packages">' + ['体验套餐', '标准套餐', '团队套餐'].map((name) => `<article><h3>${name}</h3><strong>价格待定</strong><p>币种、额度和有效期尚未正式发布</p><button class="hp-primary" type="button" disabled>支付未开通</button></article>`).join('') + '</div>') +
       card('我的订单', '<p>暂无真实订单。付款、到账与退款均未开放，不展示虚构的成功订单。</p>') +
       note('真实金额必须由服务端生成订单，并由支付平台验签回调确认到账；客户端不能通过修改价格、角色或余额改账。' + (user.role === 'owner' ? ' 平台定价请前往模型配置预览，保存不会发布给商户。' : '')));
@@ -93,6 +130,14 @@
     if (!access.can('usage')) return denied();
     const staff = access.get().role === 'staff';
     const demo = access.get().demo;
+    if(!demo&&!access.get().local){
+      const metric=(label,key)=>'<section><span>'+label+'</span><strong>'+funds(key)+'</strong></section>';
+      return node(staff?'我的分配额度':'我的用量','每个原文字符消耗一个额度。翻译中先预占，失败后释放。',
+        '<div class="platform-metrics">'+metric('可用字符','remaining')+
+        (staff?metric('分配额度','quota'):metric('免费字符','free')+metric('付费字符','paid'))+
+        metric('最近 20 笔合计','recent')+'</div>'+
+        card('最近 20 笔翻译扣费','<button class="hp-ghost" data-refresh-funds>刷新账单</button><div data-ledger role="status">正在查询…</div>'));
+    }
     return node(staff ? '我的分配额度' : '我的用量', demo ? '示例数据仅供界面验收，不与真实钱包共用。' : '额度由服务端核验；本页查询界面尚待接入。',
       `<div class="platform-metrics"><section><span>${staff ? '商户分配上限（示例）' : '剩余字符（示例）'}</span><strong>${staff && access.get().demo ? '50,000' : amount('remaining')}</strong></section><section><span>已用（示例）</span><strong>${amount('used')}</strong></section><section><span>剩余（示例）</span><strong>${amount('remaining')}</strong></section></div>` +
       card(staff ? '申请增加额度' : '用量明细', staff ? '<p>请联系所属商户。申请后端未部署，本页不会虚构提交记录。</p><button class="hp-primary" type="button" disabled>额度申请未开通</button>' : demo ? '<p>演示翻译仅记录模拟用量，不写入钱包。</p>' : '<p>已接平台服务的翻译会消耗字符额度，失败释放预占；真实用量明细查询界面待接入，当前不展示虚构流水。</p>'));
@@ -306,14 +351,15 @@
       `<div class="platform-columns">
         ${card('个人资料', `<div class="personal-profile"><span class="personal-avatar">${esc(avatar)}</span><div><strong>${esc(displayName)}</strong><small>${esc(roleLabel)}${demo ? ' · 离线演示' : ''}</small></div></div>`)}
         ${card('资产', `<div class="personal-assets">
-          <div><span>字符余额</span><strong>${demo ? amount('remaining') : '待查询'}</strong><small>${demo ? '本地样例，不代表真实余额' : '真实余额查询待接入'}</small></div>
-          <div><span>字符额度</span><strong>${demo ? amount('remaining') : '待查询'}</strong><small>额度上限</small></div>
+          <div><span>字符余额</span><strong>${user.local?'本机模式':amount('remaining')}</strong><small>${demo ? '本地样例，不代表真实余额' : '可用字符'}</small></div>
+          <div><span>${user.role==='staff'?'分配额度':'付费字符'}</span><strong>${demo||user.local?'—':funds(user.role==='staff'?'quota':'paid')}</strong><small>按当前身份显示</small></div>
           <div><span>套餐</span><strong>${demo ? '团队套餐样例' : '待查询'}</strong><small>正式套餐与币种待确认</small></div>
         </div>`)}
       </div>` +
       card('我的订单', '<p>暂无真实订单：支付未接入，不展示虚构订单。</p>') +
       card('管理入口', `<div class="platform-links">${entries}</div>`) +
       card('安全', `<form class="personal-pwd" data-personal-pwd>
+          <label class="fx-field"><span>当前密码</span><input class="fx-input" type="password" required autocomplete="current-password" /></label>
           <label class="fx-field"><span>新密码（至少 6 位）</span><input class="fx-input" type="password" minlength="6" required autocomplete="new-password" /></label>
           <label class="fx-field"><span>再次输入新密码</span><input class="fx-input" type="password" minlength="6" required autocomplete="new-password" /></label>
           <div class="platform-links"><button class="hp-primary" type="submit">修改密码</button><button class="hp-ghost" type="button" data-user-action="logout">退出登录</button></div>
@@ -325,13 +371,13 @@
       e.preventDefault();
       if (access.get()?.revision !== revision) return;
       const inputs = form.querySelectorAll('input[type="password"]');
-      const p1 = inputs[0].value;
-      const p2 = inputs[1].value;
+      const p1 = inputs[1].value;
+      const p2 = inputs[2].value;
       if (p1.length < 6) { msg.textContent = '密码至少 6 位'; return; }
       if (p1 !== p2) { msg.textContent = '两次输入的密码不一致'; return; }
       (async () => {
         if (access.get()?.revision !== revision) return;
-        const res = await window.haituo.staff.resetPassword(access.get().id, p1);
+        const res = await window.haituo.auth.changePassword(inputs[0].value,p1).catch(()=>({ok:false,error:'服务暂不可用'}));
         if (access.get()?.revision !== revision) return;
         if (res.ok) { msg.textContent = '密码已修改（服务端确认）'; inputs.forEach((i) => { i.value = ''; }); }
         else msg.textContent = res.error || '修改失败';

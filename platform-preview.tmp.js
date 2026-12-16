@@ -87,7 +87,9 @@ async function run() {
   }
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
   await wait(`!document.querySelector('#demo-login').disabled && typeof HaituoStudio.resetSession==='function'`);
-  check('startup enters explicit offline owner preview', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
+  check('commercial startup without a session shows login', await js("return !HaituoAccess.get()&&document.querySelector('#auth-view').classList.contains('is-active');"));
+  await login('owner');
+  check('explicit offline owner preview', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
   await logout();
   if (restartIndex >= 0) {
     check('restart sign-out clears preview identity', await js(`return !HaituoAccess.get()&&document.querySelector('#auth-view').classList.contains('is-active');`));
@@ -108,7 +110,7 @@ async function run() {
   check('merchant home links scoped to grants', await js(`return !document.querySelector('[data-platform-page="providers"]')&&!document.querySelector('[data-platform-page="announcements"]')&&!!document.querySelector('[data-platform-page="staff"]');`));
   await shot('02-merchant-home');
   check('tampered role cannot authorize route or action', await js(`state.role='owner';localStorage.setItem('role','owner');localStorage.setItem('haituo.role','owner');selectPage('permissions');HaituoStudio.openProviderPanel();openModal('provider-modal');return state.view==='home'&&document.querySelector('#provider-modal').hidden&&!HaituoAccess.can('role:manage')&&!HaituoAccess.can('providers');`));
-  check('demo direct business IPC denied', await js(`const d=haituo.staff;const res=await Promise.all([d.list(),d.create({p_owner:'x',p_email:'a@example.invalid',p_password:'123456',p_channels:[],p_quota:0,p_note:''}),d.suspend('x'),d.remove('x'),d.assignChannel('x',[]),d.allocateChars('x',100),d.resetPassword('x','123456'),d.audit()]);return res.every(r=>!r.ok);`));
+  check('demo direct business IPC denied', await js(`const d=haituo.staff;const res=await Promise.all([d.list(),d.create({p_owner:'x',p_email:'a@example.invalid',p_password:'123456',p_channels:[],p_quota:0,p_note:''}),d.suspend('x'),d.remove('x'),d.assignChannel('x',[]),d.allocateChars('x',100),d.resetPassword('x','123456'),d.audit(),haituo.auth.balance(),haituo.auth.changePassword('demo-old','demo-new')]);return res.every(r=>!r.ok);`));
   await click('#user-trigger');
   await wait(`state.view==='me'`);
   check('personal center opens from user trigger', await js(`return state.view==='me'&&document.querySelector('#content').textContent.includes('个人中心')&&!!document.querySelector('.personal-profile')&&document.querySelector('#user-menu').hidden;`));
@@ -263,7 +265,7 @@ async function run() {
   check('merchant draft and appearance persist reentry', await js(`return document.querySelector('#em-input').value.includes('retained draft')&&getComputedStyle(document.querySelector('.em-bubble')).backgroundColor==='rgb(34, 51, 68)';`));
   await win.webContents.session.flushStorageData();
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  await wait(`HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active')`);
+  await wait(`HaituoAccess.get()?.role==='user'&&document.querySelector('#app-view').classList.contains('is-active')`);
   await logout();
   await login('user');
   await js(`selectAccount('demo:wa-lea');`);

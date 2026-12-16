@@ -11,7 +11,7 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
   function setMode(mode){
     document.documentElement?.toggleAttribute('data-ht-translation-only',mode==='translation');
   }
-  let displayMode=bootstrap.mode,direct=bootstrap.direct!==false,group=bootstrap.group!==false,back=bootstrap.back!==false;
+  let enabledAuto=bootstrap.auto!==false,displayMode=bootstrap.mode,direct=bootstrap.direct!==false,group=bootstrap.group!==false,back=bootstrap.back!==false;
   const pending=new Map(),failures=new Map(),timers=new Set(),chatLoads=new Set(),knownMissing=new Set(),sentMissing=new Set();
   function remember(snapshot){
     for(const r of snapshot.rows||[])memory.set(keyFor(r.chatId,r.lang,r.sourceHash),r);
@@ -151,7 +151,7 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
           if(record.id&&!record.hitReported){record.hitReported=true;send('translation:cache:hit',{chatId:chat,translationId:record.id});}
           continue;
         }
-        if(bootstrap.local){
+        if(bootstrap.local||!enabledAuto){
           node.removeAttribute('data-ht-cache-check');
           if(slot.dataset.htState!=='empty'||slot.dataset.htKey!==key){state(slot,'empty',key);slot.replaceChildren();}
           continue;
@@ -193,8 +193,9 @@ function install({document,window,MutationObserver,invoke,send,bootstrap={ok:tru
   }
   document.addEventListener('copy',copy,true);
   return{scan,memory,flush,
-    setIncoming({mode,lang,direct:d=true,group:g=true,back:b=true}){
-      if(direct!==d||group!==g||back!==b){
+    setIncoming({mode,lang,auto=enabledAuto,direct:d=true,group:g=true,back:b=true}){
+      if(enabledAuto!==auto||direct!==d||group!==g||back!==b){
+        enabledAuto=auto;
         direct=d;group=g;back=b;generation++;pending.clear();failures.clear();scan();
       }
       displayMode=mode;
