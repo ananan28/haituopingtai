@@ -60,7 +60,7 @@ process.on('message',async request=>{
     if(op==='open'&&!config)return await open(request.channel,request.accountId);
     if(op==='home'){await wc.loadURL(config.url);return;}
     if(op==='reload'){wc.reload();return;}
-    if(op==='pid'){send({id,result:{browser:process.pid,renderer:wc.getOSProcessId()}});return;}
+    if(op==='pid'){send({id,result:{browser:process.pid,renderer:wc.getOSProcessId(),chromium:process.versions.chrome,windows:BrowserWindow.getAllWindows().length}});return;}
     if(!allowed(wc.getURL())||request.epoch!==epoch)throw Error();
     let result;
     if(op==='assist'){

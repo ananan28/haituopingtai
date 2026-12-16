@@ -3,6 +3,7 @@
 const { WebContentsView, ipcMain, app } = require('electron');
 const { storageToken, accountAllowed } = require('./channel-identity');
 const {web,local} = require('./plugin-registry');
+const {useInstance,runtimeInfo}=require('./browser-mode');
 const extensions = new Set([...web.values()].map(p=>p.extension).filter(Boolean));
 function flush(){ for(const ext of extensions) ext.flush?.(); }
 
@@ -117,11 +118,11 @@ function createView(accountId, channel, prefs) {
     if (existing.channel !== channel) return { ok: false, error: '账号渠道不匹配' };
     updateIncoming(existing, prefs);
     manager?.background(channel, accountId, false);
-    return { ok: true, url, created: false, host:existing.host, failed:!!existing.failed };
+    return { ok: true, url, created: false, runtime:runtimeInfo(existing.view), host:existing.host, failed:!!existing.failed };
   }
 
   if(existing)destroy(accountId);
-  if(identity.local&&app.commandLine?.hasSwitch('isolated-accounts')&&process.platform==='win32'){
+  if(useInstance(app,identity,channel,accountId,partitionFor(accountId,identity.scope,channel))){
     const helper=require('./account-browser').component();
     const entry={channel,url,accountId,scope:identity.scope,incoming:incomingPrefs(prefs)};
     const report=(type,detail)=>{
@@ -136,7 +137,7 @@ function createView(accountId, channel, prefs) {
     entry.untrack=manager?.track(channel,accountId,()=>{if(views.get(accountId)===entry)destroy(accountId);});
     manager?.attach?.(channel,accountId,view);
     views.set(accountId,entry);
-    return {ok:true,url,created:true};
+    return {ok:true,url,created:true,runtime:runtimeInfo(view)};
   }
   const ext=web.get(channel)?.extension;
   const view = new WebContentsView({
@@ -213,7 +214,7 @@ function createView(accountId, channel, prefs) {
     report('did-fail-load',{code:-1,desc:'站点加载失败，请检查网络或登录限制'});
   });
 
-  return { ok: true, url, created: true };
+  return { ok: true, url, created: true, runtime:runtimeInfo(view) };
 }
 
 function init(options = {}) {

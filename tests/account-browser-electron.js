@@ -10,7 +10,7 @@ if(process.argv.includes('--haituo-account-browser')){
       <script>
         let id=localStorage.getItem('mock');
         if(!id){id=crypto.randomUUID();localStorage.setItem('mock',id)}
-        document.querySelector('.message').textContent=id;
+        document.querySelector('.message').textContent=window.open('about:blank')===null?id:'popup';
       </script>`,{headers:{'content-type':'text/html'}}));
   });
   require('../src/account-browser-child');
@@ -46,6 +46,9 @@ async function run(){
   const pa=await a.pids(),pb=await b.pids();
   assert.notEqual(pa.browser,pb.browser);assert.notEqual(pa.renderer,pb.renderer);
   assert.equal(pa.browser,a.browserPid);
+  assert.equal(pa.chromium,process.versions.chrome);assert.equal(pb.chromium,pa.chromium);
+  assert.equal(pa.windows,1);assert.equal(pb.windows,1);
+  console.log('PASS single attached window per child, shared Chromium version',pa.chromium);
   const one=await read(a),two=await read(b);assert.notEqual(one,two);
   console.log('PASS distinct browser and renderer processes, same-origin independent storage');
   await wait(2000); // let the initial persistent write reach disk before abrupt exit

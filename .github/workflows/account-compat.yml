@@ -1,0 +1,33 @@
+name: Account compatibility (source only)
+on:
+  push:
+    branches: [codex/account-compat-source]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/browser-mode.test.js tests/channel-isolation.test.js
+      - run: npx --no-install electron tests/embedded-compat-electron.js
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:dist/AccountWindow.exe scripts/AccountWindow.cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx --no-install electron tests/account-browser-electron.js

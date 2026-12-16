@@ -3,6 +3,7 @@
 const { WebContentsView, ipcMain, app } = require('electron');
 const path = require('node:path');
 const signal = require('./index.js');
+const {useInstance,runtimeInfo}=require('../../src/browser-mode');
 const profiles = require('./profiles.js');
 const { accountAllowed } = require('../../src/channel-identity');
 
@@ -94,19 +95,21 @@ async function createView(accountId) {
 
   const existing = views.get(accountId);
   if (existing && !existing.view.webContents.isDestroyed()) {
-    return { ok: true, created: false };
+    return { ok: true, created: false, runtime:runtimeInfo(existing.view) };
   }
 
   const identity = getAccess().current();
   const revision = getAccess().revision();
-  if(identity.local&&app.commandLine?.hasSwitch('isolated-accounts')){
+  const previous=profiles.profileForAccount(accountId,identity.scope);
+  if(identity.local&&app.commandLine?.hasSwitch('isolated-accounts')&&useInstance(app,identity,'signal',accountId,'persist:haituo-'+previous,
+    [path.join(app.getPath('userData'),'SignalProfiles',previous)])){
     const {component,accountBrowser}=require('../../src/account-browser');
     const helper=component();
     if(helper)return new Promise(resolve=>{
       let ready=false;
       const view=accountBrowser({win,scope:identity.scope,accountId,channel:'signal',helper,report:type=>{
         if(views.get(accountId)?.view!==view)return;
-        if(type==='did-finish-load'){ready=true;resolve({ok:true,created:true});}
+        if(type==='did-finish-load'){ready=true;resolve({ok:true,created:true,runtime:runtimeInfo(view)});}
         if(type==='did-fail-load'){
           destroy(accountId);
           if(ready&&mainWindow()===win)win.webContents.send('signal:gone',accountId);
@@ -154,7 +157,7 @@ async function createView(accountId) {
   try {
     await wc.loadFile(path.join(signal.ROOT, 'background.html'));
     if (getAccess().revision() !== revision || wc.isDestroyed()) return { ok: false, error: '会话已关闭' };
-    return { ok: true, created: true };
+    return { ok: true, created: true, runtime:runtimeInfo(view) };
   } catch {
     if (views.get(accountId)?.view === view) destroy(accountId);
     return { ok: false, error: 'Signal 页面加载失败' };

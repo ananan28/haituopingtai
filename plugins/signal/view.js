@@ -132,6 +132,11 @@
     api.open(acc.id).then((res) => {
       if (!active || active.acc !== acc || !root.isConnected) return;
       if (res && res.ok) {
+        if(res.runtime){
+          const badge=root.querySelector('.em-embed-note');
+          badge.textContent=res.runtime.mode==='instance'?'独立实例':'原生内嵌';
+          badge.title='共用内核版本 Chromium '+res.runtime.chromium+' · Electron '+res.runtime.electron;
+        }
         active.opened = true;
         loadingEl.classList.add('is-hidden');
         statusEl.textContent = 'Signal 会话已启动';

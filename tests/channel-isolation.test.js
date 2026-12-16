@@ -106,6 +106,7 @@ function fixture(file) {
       if (name.endsWith('/runtime-access')) return access;
       if (name.endsWith('channel-identity')) return { storageToken, accountAllowed };
       if (name === './index.js') return signal;
+      if (name === './browser-mode' || name === '../../src/browser-mode') return require('../src/browser-mode');
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
       if (name === './chat-language')return require('../src/chat-language');

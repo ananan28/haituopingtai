@@ -3,9 +3,9 @@ const {app}=require('electron');
 const {spawn}=require('node:child_process');
 const {EventEmitter}=require('node:events');
 const fs=require('node:fs'),path=require('node:path');
-const {storageToken}=require('./channel-identity');
+const {instanceRoot}=require('./browser-mode');
 function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
-  const root=path.join(app.getPath('userData'),'web',storageToken(scope,channel,accountId).slice(0,40));
+  const root=instanceRoot(app.getPath('userData'),scope,channel,accountId);
   fs.mkdirSync(root,{recursive:true});
   const args=entryFile?[entryFile]:app.isPackaged?[]:[app.getAppPath()];
   const child=spawn(process.execPath,[...args,'--haituo-account-browser','--user-data-dir='+root],{
