@@ -12,12 +12,13 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
     windowsHide:true,stdio:['ignore','ignore','ignore','ipc']
   });
   const wc=new EventEmitter(),pending=new Map();
-  let native,attached=false,visible=false,disposed=false,serial=0,epoch=0;
+  let surface,native,attached=false,visible=false,disposed=false,serial=0,epoch=0;
   let rect,host='',failed=false;
   const timeout=setTimeout(()=>close(true),145000);
   function close(crashed=false){
     if(disposed)return;
     disposed=true;clearTimeout(timeout);
+    surface?.close();
     if(native)native.stdin.end();
     for(const p of pending.values())p.reject(Error('Account closed'));
     pending.clear();
@@ -41,6 +42,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
   }
   function layout(){
     if(!attached||!rect||disposed)return;
+    if(surface)return surface.layout(rect,visible);
     const {x,y,width,height}=rect;
     native.stdin.write([x,y,width,height,Number(visible)].join(' ')+'\n');
   }
@@ -52,7 +54,16 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
       if(p)msg.failed?p.reject(Error('Account changed')):p.resolve(msg.result);
       return;
     }
-    if(msg.type==='window'&&!native){
+    if(msg.type==='frame'&&surface)return surface.frame(msg);
+    if(msg.type==='surface'&&process.platform==='darwin'&&!surface){
+      try{
+        surface=require('./mac-account-surface').surface(win,post,()=>close(true));
+        surface.ready.then(()=>{
+          if(disposed)return;
+          clearTimeout(timeout);attached=true;layout();post('home');
+        }).catch(()=>close(true));
+      }catch{close(true);}
+    }else if(msg.type==='window'&&process.platform==='win32'&&!native){
       native=spawn(helper,[String(win.getNativeWindowHandle().readUInt32LE()),String(process.pid),String(msg.handle),String(child.pid)],
         {windowsHide:true,stdio:['pipe','pipe','ignore']});
       native.on('error',()=>close(true));native.on('exit',()=>close(true));
@@ -70,7 +81,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
   });
   Object.assign(wc,{
     isDestroyed:()=>disposed,mainFrame:{},getURL:()=>host+'#'+epoch,
-    assist:command=>request('assist',{command}),focus(){},
+    assist:command=>request('assist',{command}),focus(){surface?.focus();},
     insertText:text=>request('insert',{text}),send(){},
     close:()=>close(),reload:()=>post('reload'),loadURL:async()=>{failed=false;post('home');}
   });
@@ -79,7 +90,9 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
     getVisible:()=>visible&&attached&&!disposed,pids:()=>request('pid'),browserPid:child.pid};
 }
 function component(){
-  if(process.platform!=='win32'||!app.commandLine.hasSwitch('isolated-accounts'))return null;
+  if(!app.commandLine.hasSwitch('isolated-accounts'))return null;
+  if(process.platform==='darwin')return 'offscreen';
+  if(process.platform!=='win32')return null;
   const file=app.isPackaged?path.join(process.resourcesPath,'AccountWindow.exe'):path.join(__dirname,'../dist/AccountWindow.exe');
   if(!fs.existsSync(file))throw Error('Missing account browser component');
   return file;

@@ -11,7 +11,7 @@ function present(file){
   catch(error){if(error.code==='ENOENT')return false;throw error;}
 }
 function modeFor({platform,requested,local,instance,profiles=[],exists=present}){
-  if(!requested||!local||platform!=='win32')return 'embedded';
+  if(!requested||!local||!['win32','darwin'].includes(platform))return 'embedded';
   // If both profiles exist, the explicit launch mode selects between them.
   if(exists(instance))return 'instance';
   return profiles.some(exists)?'embedded':'instance';

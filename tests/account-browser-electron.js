@@ -6,10 +6,14 @@ const assert=require('node:assert/strict');
 const wait=require('node:timers/promises').setTimeout;
 if(process.argv.includes('--haituo-account-browser')){
   app.whenReady().then(()=>{
-    session.defaultSession.protocol.handle('https',()=>new Response(`<!doctype html><meta charset="utf-8"><span class="message"></span>
+    session.defaultSession.protocol.handle('https',()=>new Response(`<!doctype html><meta charset="utf-8"><style>html{background:#204060}body{margin:0}input{width:200px;height:60px}</style>
+      <input><span class="message"></span>
       <script>
         let id=localStorage.getItem('mock');
         if(!id){id=crypto.randomUUID();localStorage.setItem('mock',id)}
+        const editor=document.querySelector('input');
+        editor.onclick=()=>{document.documentElement.style.background='#008040'};
+        editor.oninput=()=>{if(editor.value==='海拓')document.documentElement.style.background='#804020'};
         document.querySelector('.message').textContent=window.open('about:blank')===null?id:'popup';
       </script>`,{headers:{'content-type':'text/html'}}));
   });
@@ -51,10 +55,49 @@ async function run(){
   console.log('PASS single attached window per child, shared Chromium version',pa.chromium);
   const one=await read(a),two=await read(b);assert.notEqual(one,two);
   console.log('PASS distinct browser and renderer processes, same-origin independent storage');
+  if(process.platform==='darwin'){
+    assert.ok(pa.hidden&&pb.hidden&&pa.offscreen&&pb.offscreen);
+    assert.equal(BrowserWindow.getAllWindows().length,1);
+    assert.equal(win.contentView.children.length,2);
+    const color=async (view,expected)=>{
+      let value;
+      for(let i=0;i<100;i++){
+        value=await view.webContents.executeJavaScript("Array.from(document.querySelector('canvas').getContext('2d').getImageData(300,220,1,1).data).slice(0,3)");
+        if(value.every((n,j)=>Math.abs(n-expected[j])<6))return;
+        await wait(100);
+      }
+      assert.fail('expected '+expected+' got '+value);
+    };
+    a.setVisible(true);
+    let target;
+    for(let i=0;i<100&&!target;i++){
+      target=win.contentView.children.find(v=>v.getVisible());
+      if(!target)await wait(100);
+    }
+    assert.ok(target,'visible surface');
+    await color(target,[32,64,96]);
+    console.log('PASS offscreen account rendered in host');
+    const click="for(const type of ['mousedown','mouseup'])window.dispatchEvent(new MouseEvent(type,{clientX:40,clientY:20,detail:1}))";
+    const type="const field=document.querySelector('textarea');field.value='海拓';field.dispatchEvent(new Event('input'))";
+    await target.webContents.executeJavaScript(click);
+    await color(target,[0,128,64]);
+    await target.webContents.executeJavaScript(type);
+    await color(target,[128,64,32]);
+    a.setVisible(false);b.setVisible(true);
+    await target.webContents.executeJavaScript(click);
+    const second=win.contentView.children.find(v=>v!==target);
+    await color(second,[32,64,96]);
+    assert.equal(target.getVisible(),false);
+    b.setVisible(false);a.setBounds({x:10,y:8,width:700,height:480});a.setVisible(true);
+    await color(target,[128,64,32]);
+    assert.equal(target.getBounds().width,700);
+    console.log('PASS pointer, text, switching, hidden input rejection and resize');
+  }
   await wait(2000); // let the initial persistent write reach disk before abrupt exit
   process.kill(pa.browser);
   for(let i=0;i<80&&!a.webContents.isDestroyed();i++)await wait(100);
-  assert.ok(a.webContents.isDestroyed());assert.equal(await read(b),two);
+  assert.ok(a.webContents.isDestroyed());
+  if(process.platform==='darwin')assert.equal(win.contentView.children.length,1);assert.equal(await read(b),two);
   await wait(500);
   const a2=open('a');await ready(a2);assert.equal(await read(a2),one);
   assert.equal(await read(b),two);

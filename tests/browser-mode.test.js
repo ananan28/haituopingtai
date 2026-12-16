@@ -7,7 +7,7 @@ for(const platform of ['win32','darwin']){
       profiles:['partition','database'],exists:file=>paths.includes(file),...overrides});
     for(const path of ['partition','database'])assert.equal(pick([path]),'embedded');
     for(const files of [[],['dedicated'],['partition','dedicated']]){
-      assert.equal(pick(files),platform==='win32'?'instance':'embedded');
+      assert.equal(pick(files),'instance');
       assert.equal(pick(files,{requested:false}),'embedded');
       assert.equal(pick(files,{local:false}),'embedded');
     }
