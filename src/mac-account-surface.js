@@ -11,9 +11,10 @@ function surface(win,post,fail){
     current=child;
     return child.ready;
   }
-  const ready=create();
+  const ready=Promise.resolve();
   return {ready,layout(rect,visible){
-    clearTimeout(release);
+    if(closed)return;
+    if(visible){clearTimeout(release);release=null;}
     if(!current&&visible){
       const loading=create(),owner=current;
       loading.then(()=>{if(!closed&&current===owner)owner.layout(owner.bounds,owner.visible);}).catch(()=>{if(!closed&&current===owner)fail();});
@@ -21,9 +22,9 @@ function surface(win,post,fail){
     if(!current)return;
     current.visible=visible;current.bounds=rect;
     current.layout(rect,visible);
-    if(!visible)release=setTimeout(()=>{
-      current?.close();current=null;
-    },1800);
+    if(!visible&&!release)release=setTimeout(()=>{
+      current?.close();current=null;release=null;
+    },750);
   },frame(msg){if(current)current.frame(msg);else post('ack',{seq:msg.seq});},
   focus(){current?.focus();},
   close(){closed=true;clearTimeout(release);current?.close();current=null;}};

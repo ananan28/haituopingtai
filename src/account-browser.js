@@ -13,7 +13,7 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
   });
   const wc=new EventEmitter(),pending=new Map();
   let surface,native,attached=false,visible=false,disposed=false,serial=0,epoch=0;
-  let rect,host='',failed=false;
+  let rect,lastVisible,host='',failed=false;
   const timeout=setTimeout(()=>close(true),145000);
   function close(crashed=false){
     if(disposed)return;
@@ -36,12 +36,13 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
     const id=++serial;
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>{pending.delete(id);reject(Error('Account timed out'));},15000);
-      pending.set(id,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});
+      pending.set(id,{op,resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});
       post(op,{...data,id});
     });
   }
   function layout(){
     if(!attached||!rect||disposed)return;
+    if(lastVisible!==visible){lastVisible=visible;post('activity',{visible});}
     if(surface)return surface.layout(rect,visible);
     const {x,y,width,height}=rect;
     native.layout([x,y,width,height,Number(visible)]);
@@ -70,6 +71,11 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
       },()=>close(true));
     }else if(msg.type==='navigation'){
       epoch=msg.epoch;wc.mainFrame={};
+      for(const [id,p] of pending){
+        if(p.op==='pid')continue;
+        pending.delete(id);
+        p.reject(Error('Account page changed'));
+      }
     }else if(msg.type==='page-response'){
       host=msg.host;failed=false;report(msg.type,{host});
     }else if(msg.type==='did-fail-load'){

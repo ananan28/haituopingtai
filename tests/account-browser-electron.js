@@ -64,10 +64,11 @@ async function run(){
   if(process.platform==='darwin'){
     assert.ok(pa.hidden&&pb.hidden&&pa.offscreen&&pb.offscreen);
     assert.equal(BrowserWindow.getAllWindows().length,1);
-    assert.equal(win.contentView.children.length,2);
+    assert.equal(win.contentView.children.length,0);
     const color=async (view,expected)=>{
       let value;
       for(let i=0;i<100;i++){
+        if(!view.getVisible()){await wait(100);continue;}
         value=await view.webContents.executeJavaScript("Array.from(document.querySelector('canvas').getContext('2d').getImageData(300,220,1,1).data).slice(0,3)");
         if(view.getVisible()&&value.every((n,j)=>Math.abs(n-expected[j])<6))return;
         await wait(100);
@@ -100,6 +101,7 @@ async function run(){
     await color(second,[32,64,96]);
     assert.equal(target.getVisible(),false);
     b.setVisible(false);a.setBounds({x:10,y:8,width:700,height:480});a.setVisible(true);
+    target=win.contentView.children.find(v=>v!==second);
     await color(target,[64,32,128]);
     assert.equal(target.getBounds().width,700);
     await wait(2100);

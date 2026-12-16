@@ -65,6 +65,7 @@ process.on('message',async request=>{
     }
     if(op==='open'&&!config)return await open(request.channel,request.accountId);
     if(paint&&(op==='viewport'||op==='ack'))return paint(request);
+    if(op==='activity'){if(!native)wc.setBackgroundThrottling(!request.visible);return;}
     if(op==='home'){await wc.loadURL(config.url);return;}
     if(op==='reload'){wc.reload();return;}
     if(op==='pid'){send({id,result:{browser:process.pid,renderer:wc.getOSProcessId(),chromium:process.versions.chrome,windows:BrowserWindow.getAllWindows().length,hidden:!win.isVisible(),offscreen:wc.isOffscreen()}});return;}

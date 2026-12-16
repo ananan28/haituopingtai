@@ -1,7 +1,8 @@
 name: Account compatibility (source only)
 on:
   push:
-    branches: [codex/account-compat-source]
+    branches: [codex/account-compat-source, codex/local-chat-polish]
+    paths: ['.github/workflows/account-compat.yml', 'src/account-browser*.js', 'src/mac-account*.js', 'src/window-broker.js', 'src/plugin-registry.js', 'tests/account-*.js', 'scripts/AccountWindow.cs']
   workflow_dispatch:
 permissions:
   contents: read

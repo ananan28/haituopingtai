@@ -34,7 +34,7 @@ function discover(root, disabled = false) {
         } else {
           if (!Array.isArray(p.local||[]) || !Array.isArray(p.demo||[]) || (p.demo||[]).some(a=>!keys.has(a.channel)||!a.demo||!/^demo:[a-z0-9-]+$/.test(a.id))) throw Error('demo');
           if ((p.local||[]).some(a=>!keys.has(a.channel)||!/^local:[a-z0-9-]+$/.test(a.id))) throw Error('account');
-          const extension=p.kind==='web' && fs.existsSync(path.join(dir,'web.js')) ? require(path.join(dir,'web.js')) : null;
+          const extension=!process.argv.includes('--haituo-account-browser') && p.kind==='web' && fs.existsSync(path.join(dir,'web.js')) ? require(path.join(dir,'web.js')) : null;
           for(const key of keys) {
             groups.set(key,id);
             if(p.kind==='web')web.set(key,{id,url:p.urls[key],hosts:p.hosts,preview:!!p.preview,extension});
