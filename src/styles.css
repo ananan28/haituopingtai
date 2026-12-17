@@ -2368,3 +2368,13 @@ button {
 #chat-scope label{display:inline-flex;align-items:center;gap:4px;margin:4px 7px 0 0}
 #chat-draft summary{cursor:pointer;padding:8px 0}
 #chat-auto-status:empty{display:none}
+
+#chat-inbox summary{cursor:pointer;padding:8px 0}
+#chat-paste{width:100%;box-sizing:border-box;resize:vertical}
+#paste-result{padding:8px 10px;border-inline-start:3px solid var(--accent);background:rgba(123,103,239,.09);border-radius:6px}
+#paste-result p{margin:0;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#paste-source{opacity:.75;border-bottom:1px solid #8876f44a;padding-bottom:5px}
+#paste-note:empty{display:none}
+
+#chat-verified:empty{display:none}
+#chat-verified{overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;padding:6px 0;line-height:1.5}

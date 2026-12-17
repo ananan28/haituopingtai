@@ -48,12 +48,20 @@ function connect(win,onEnd){
   proc.once('error',finish);proc.once('exit',finish);
   proc.stdin.on('error',()=>close());
   createInterface({input:proc.stdout}).on('line',line=>{
+    if(line==='ready'&&!attached){
+      if(win.isDestroyed()||!win.isVisible()||win.isMinimized())close();
+      else send('attach');
+      return;
+    }
     if(line==='attached'&&!stopping&&!finished){
       attached=true;resolveReady({ok:true});
     }
   });
+  let last;
   return {ready,close,layout(rect,visible){
-    if(attached)send([...rect,Number(visible)].join(' '));
+    if(!attached)return;
+    const command=[...rect,Number(visible)].join(' ');
+    if(command!==last){last=command;send(command);}
   }};
 }
 module.exports={connect};

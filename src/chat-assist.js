@@ -27,9 +27,10 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   const editors=()=>[...document.querySelectorAll(composer)].filter(el=>visible(el)&&!el.closest('[aria-disabled="true"],[inert]'));
   if(op==='context'){
     const heading=title(),name=heading?.textContent,editor=composer?editors()[0]:null;
+    const peer=editor?peerOf(editor):heading?peerOf(heading):'';
     const before=state.context;
-    if(!before||before.heading!==heading||before.name!==name||before.editor!==editor||before.url!==location.href){
-      state.context={heading,name,editor,url:location.href,id:token};
+    if(!before||before.peer!==peer||before.heading!==heading||before.name!==name||before.editor!==editor||before.url!==location.href){
+      state.context={heading,name,editor,peer,url:location.href,id:token};
     }
     return {id:state.context.id};
   }
@@ -207,7 +208,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     }
     return answer;
   }
-  const pending=new WeakSet();
+  const pending=new WeakSet(),pastes=new WeakMap(),checks=new WeakMap();
   const results=new WeakMap(),scans=new WeakMap(),modes=new WeakMap();
   return async function assist(id,request){
     const identity=access.current(),revision=access.revision();
@@ -219,9 +220,40 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
     const page=wc.mainFrame;
     const current=()=>valid()&&wc.mainFrame===page&&wc.getURL()===url;
     const {op,lang,text,engine,mode}=request;
+    if(op==='verify'){
+      const draft=results.get(wc);
+      if(!identity.local||!draft||draft.page!==page||draft.url!==url||draft.answer!==text||
+         !languages.has(lang)||!['local','phrases','offline'].includes(engine)||text.length>4000)
+        return {ok:false,error:'请先在当前会话翻译回复，回译上限为 4000 字。'};
+      const ticket=Symbol();
+      checks.set(wc,ticket);
+      const fresh=()=>current()&&checks.get(wc)===ticket&&results.get(wc)===draft;
+      try{
+        const sameChat=async()=>!draft.context||draft.context===(await invoke(wc,{
+          op:'context',token:require('node:crypto').randomUUID(),composer:draft.composer,chatTitle:draft.chatTitle
+        })).id;
+        if(fresh()&&await sameChat()&&fresh()){
+          const answer=await local(text,lang,engine,undefined,{current:fresh});
+          if(fresh()&&await sameChat()&&fresh())return answer;
+        }
+        return {ok:false,error:'会话或草稿已变更，请重新翻译。'};
+      }finally{if(checks.get(wc)===ticket)checks.delete(wc);}
+    }
+    if(op==='paste'){
+      if(!identity.local||!languages.has(lang)||!['local','phrases','offline'].includes(engine)||
+         typeof text!=='string'||!text.trim()||text.length>4000)
+        return {ok:false,error:'仅支持本机翻译，请粘贴 1 至 4000 字。'};
+      const ticket=Symbol();
+      pastes.set(wc,ticket);
+      const fresh=()=>current()&&pastes.get(wc)===ticket;
+      try{
+        const result=await local(text,lang,engine,undefined,{current:fresh});
+        return fresh()?result:{ok:false,error:'已丢弃旧译文。'};
+      }finally{if(pastes.get(wc)===ticket)pastes.delete(wc);}
+    }
     if(op==='mode'||op==='clear'){
       modes.set(wc,mode);
-      if(op==='clear'){scans.delete(wc);results.delete(wc);recent.delete(wc);}
+      if(op==='clear'){pastes.delete(wc);scans.delete(wc);results.delete(wc);recent.delete(wc);}
       return invoke(wc,{op,mode});
     }
     if(op==='scan'){
@@ -308,7 +340,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
       }
       if((before&&before.id!==(await context()).id)||!current())return {ok:false,error:'会话已切换，已丢弃旧译文。'};
       if(!result.ok)return result;
-      if(request.direction==='out')results.set(wc,{url,page,answer:result.text,token});
+      if(request.direction==='out')results.set(wc,{url,page,answer:result.text,token,context:before?.id,composer:p?.composer,chatTitle:p?.chatTitle});
       if(request.direction==='in' && typeof request.token==='string'){
         result.inline=(await invoke(wc,{op:'show',token:request.token,mode,text,translation:result.text}).catch(()=>({ok:false}))).ok;
       }

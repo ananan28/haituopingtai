@@ -61,6 +61,13 @@ const ChatPanel=(()=>{
         <button class="hp-ghost" type="button" id="chat-pick">读取选中文字</button>
         <button class="hp-primary" type="button" id="chat-quick">翻译选中文字</button>
       </div>
+      <details id="chat-inbox" hidden>
+        <summary>粘贴来信即译</summary>
+        <textarea class="fx-textarea" id="chat-paste" aria-label="粘贴来信即译" rows="2" placeholder="在这里粘贴一条来信，保留回复草稿"></textarea>
+        <div id="paste-result" hidden><p dir="auto" id="paste-source"></p><p dir="auto" id="paste-answer"></p></div>
+        <p role="status" class="fx-note" id="paste-note"></p>
+        <div class="chat-actions"><button class="hp-ghost" type="button" id="paste-reset">清空来信</button></div>
+      </details>
       <details id="chat-draft"><summary>展开翻译输入栏</summary>
       <label class="fx-field"><span>消息原文或回复草稿</span><textarea class="fx-textarea" id="chat-text" rows="3" maxlength="4000" placeholder="粘贴消息，或输入要翻译的回复"></textarea></label>
       <div class="chat-actions"><button type="button" class="hp-primary" id="chat-read">翻译收到的消息</button>
@@ -69,7 +76,10 @@ const ChatPanel=(()=>{
       <div id="chat-result" hidden>
         <p id="chat-original" dir="auto"></p>
         <p id="chat-answer" dir="auto"></p>
-        <div class="chat-actions"><button class="hp-ghost" type="button" id="chat-copy">复制译文</button>
+        <p class="fx-note" role="status" id="chat-verified" dir="auto"></p>
+        <div class="chat-actions">
+        <button class="hp-ghost" type="button" id="chat-verify" hidden>回译核对</button>
+        <button class="hp-ghost" type="button" id="chat-copy">复制译文</button>
         <button class="hp-primary" type="button" id="chat-insert">填入空白输入框</button></div>
       </div>
       </details>
@@ -80,13 +90,39 @@ const ChatPanel=(()=>{
     const source=el('chat-text'),note=el('chat-note'),answer=el('chat-answer'),original=el('chat-original');
     const preview=el('chat-preview'),back=el('chat-back'),direct=el('chat-direct'),group=el('chat-group'),draft=el('chat-draft');
     let account,token,epoch=0,direction,debounce,busy=false,composing=false;
+    const inbox=el('chat-inbox'),paste=el('chat-paste'),pasteNote=el('paste-note');
+    let pasteEpoch=0;
+    function resetPaste(){
+      pasteEpoch++;
+      paste.value=pasteNote.textContent=el('paste-source').textContent=el('paste-answer').textContent='';
+      el('paste-result').hidden=true;
+    }
+    paste.onpaste=async e=>{
+      e.preventDefault();
+      if(!active()||!account.local)return;
+      const text=e.clipboardData?.getData('text/plain')||'';
+      resetPaste();
+      if(!text.trim()||text.length>4000){pasteNote.textContent='请粘贴 1 至 4000 字，超长消息请分段。';return;}
+      const stamp=pasteEpoch;
+      pasteNote.textContent='翻译中…';
+      const result=await call({op:'paste',text,lang:lang.value,engine:engine.value});
+      if(stamp!==pasteEpoch||!active())return;
+      pasteNote.textContent=result.ok?'':result.error;
+      el('paste-source').textContent=text;
+      el('paste-answer').textContent=result.ok?result.text:'';
+      el('paste-source').hidden=result.ok&&mode.value==='translation';
+      el('paste-result').hidden=false;
+    };
+    paste.onbeforeinput=e=>e.preventDefault();
     function clear(){
+      el('chat-verified').textContent='';
       clearTimeout(debounce);epoch++;token=null;direction=null;note.textContent='';answer.textContent='';original.textContent='';
       el('chat-result').hidden=true;
       for(const button of panel.querySelectorAll('button'))button.disabled=false;
     }
     function renderMode(){
       el("chat-swap").disabled=lang.disabled||lang.value===out.value;
+      el('paste-source').hidden=mode.value==='translation'&&!!el('paste-answer').textContent;
       original.hidden=direction==='in' && mode.value==='translation';
       source.hidden=direction==='in' && mode.value==='translation' && !!answer.textContent;
       source.closest('label').hidden=source.hidden;
@@ -102,7 +138,8 @@ const ChatPanel=(()=>{
         '点击翻译会将输入内容传给平台翻译服务，可能消耗额度。';
     }
     function refresh(acc){
-      if(account!==acc){account=acc;draft.open=false;composing=false;clear();source.value='';}
+      inbox.hidden=!acc?.local||!!acc.demo;
+      if(account!==acc){resetPaste();inbox.open=!!acc&&!!pluginFor(acc.channel)?.manualOnly;account=acc;draft.open=false;composing=false;clear();source.value='';}
       const prefs=acc && preferences(acc);
       mode.value=prefs?.mode==='translation'?'translation':'both';
       lang.value=Object.hasOwn(languages,prefs?.lang)?prefs.lang:'zh-CN';
@@ -146,6 +183,7 @@ const ChatPanel=(()=>{
       preview.disabled=!back.checked;
       const prefs={back:back.checked,direct:direct.checked,group:group.checked,mode:mode.value,lang:lang.value,out:out.value,engine:engine.value,auto:auto.checked,platformAuto:!account.local&&auto.checked,preview:preview.checked};
       if(!Platform.write('incoming-display',prefs,account.id)){refresh(account);return showGlobalToast('无法保存设置');}
+      if(e.target===lang||e.target===engine)resetPaste();
       if(e.target===preview){clearTimeout(debounce);if(!preview.checked&&busy){clear();renderMode();}return;}
       el('chat-auto-status').textContent='';
       if(e.target!==mode){clear();}
@@ -188,7 +226,15 @@ const ChatPanel=(()=>{
         return;
       }
       if(action==='chat-new'){draft.open=true;source.value='';clear();renderMode();source.focus();return;}
-      if(action==='chat-clear'){if(auto.checked||back.checked){back.checked=false;auto.checked=false;auto.dispatchEvent(new Event('change',{bubbles:true}));}source.value='';clear();renderMode();await call({op:'clear'});return;}
+      if(action==='chat-clear'){resetPaste();if(auto.checked||back.checked){back.checked=false;auto.checked=false;auto.dispatchEvent(new Event('change',{bubbles:true}));}source.value='';clear();renderMode();await call({op:'clear'});return;}
+      if(action==='chat-verify'&&account.local&&direction==='out'){
+        const check=el('chat-verified');
+        check.textContent='回译中…';
+        const result=await call({op:'verify',text:answer.textContent,lang:lang.value,engine:engine.value});
+        if(valid())check.textContent=result.ok?'回译 · '+result.text:result.error;
+        return;
+      }
+      el('chat-verified').textContent='';
       if(action==='chat-copy'){
         const result=await window.haituo.clipboard.write(answer.textContent);
         if(valid())note.textContent=result.ok?'已复制，请在聊天窗口粘贴并确认发送。':'复制失败';
@@ -226,12 +272,14 @@ const ChatPanel=(()=>{
       answer.textContent=result.ok?result.text:'';
       original.textContent=text;
       el('chat-result').hidden=!result.ok;
+      el('chat-verify').hidden=!account.local||direction!=='out'||!back.checked||lang.value===out.value;
       el('chat-insert').hidden=direction!=='out'||!pluginFor(account.channel)?.composer;
       note.textContent=!result.ok?result.error:result.provider+' · '+Math.round(performance.now()-started)+' 毫秒 · '+(direction==='out'?'请核对译文，手动发送。':result.inline?'已显示在消息旁。':'译文仅显示在右栏。');
       renderMode();
     }
     panel.onclick=e=>{
       const id=e.target.closest('button')?.id;
+      if(id==='paste-reset'){resetPaste();paste.focus();return;}
       if(id)run(id).catch(()=>{note.textContent='操作失败，请重试。';});
     };
   }

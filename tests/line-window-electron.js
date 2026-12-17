@@ -18,8 +18,11 @@ Add-Type -TypeDefinition $src
 $f=New-Object System.Windows.Forms.Form
 $f.ShowInTaskbar=$false
 $h=$f.Handle
+$before=$f.Bounds
 [LineWindow]::Run([long]$env:HT_WINDOW,[uint32]$env:HT_OWNER,$h.ToInt64(),$PID)
-if($f.Visible -or $f.IsDisposed){throw 'unexpected form state'}
+if(!$f.Bounds.Equals($before)){throw 'cancelled attach changed geometry'}
+[LineWindow]::Run([long]$env:HT_WINDOW,[uint32]$env:HT_OWNER,$h.ToInt64(),$PID)
+if($f.Visible -or $f.IsDisposed -or !$f.Bounds.Equals($before)){throw 'unexpected form state'}
 [LineWindow]::Run([long]$env:HT_WINDOW,[uint32]$env:HT_OWNER,$h.ToInt64(),$PID)
 $f.Dispose()
 `;
@@ -29,9 +32,10 @@ $f.Dispose()
   let log='';
   child.stdout.on('data',data=>{log+=data;});
   child.stderr.pipe(process.stderr);
-  child.stdin.end('20 20 500 400 0\nping\nclose\nclose\n');
+  child.stdin.end('close\nattach\n20 20 500 400 0\nping\nclose\nattach\n');
   const [code]=await once(child,'close');
   assert.equal(code,0);
+  assert.equal(log.match(/ready/g)?.length,3);
   assert.equal(log.match(/attached/g)?.length,2);
   assert.equal(host.isVisible(),false);
   console.log('PASS hidden window docking, resizing, detach and reattach');

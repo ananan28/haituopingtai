@@ -116,17 +116,21 @@ async function testBubbles(win){
         }
         await load('<section data-chat-id="one">'+input+'</section>');
         const draft=()=>assist('local:test',{op:'translate',direction:'out',lang:'en',engine:'phrases',text:'你好'});
+        const verify=()=>assist('local:test',{op:'verify',lang:'zh-CN',engine:'phrases',text:'Hello'});
         const insert=()=>assist('local:test',{op:'insert',text:'Hello'});
         const editor=`document.querySelector('textarea,[contenteditable]')`;
         const field=editor+(input.includes('textarea')?'.value':'.textContent');
         assert.equal((await draft()).text,'Hello');
+        assert.equal((await verify()).text,'你好');
         await wc.executeJavaScript(field+'="draft"');
         assert.equal((await insert()).ok,false);
         assert.equal(await wc.executeJavaScript(field),'draft');
         await wc.executeJavaScript(field+'=""');
         await wc.executeJavaScript("document.querySelector('section').dataset.chatId='two'");
         assert.equal((await insert()).ok,false);
+        assert.equal((await verify()).ok,false);
         assert.equal((await draft()).text,'Hello');
+        assert.equal((await verify()).text,'你好');
         assert.equal((await insert()).ok,true);
         assert.equal(await wc.executeJavaScript(field),'Hello');
         assert.equal((await insert()).ok,false);
@@ -253,7 +257,28 @@ async function run(win){
     await js("document.querySelector('#chat-new').click();document.querySelector('#chat-text').value='多少钱？';document.querySelector('#chat-reply').click()");
     await until(()=>js("document.querySelector('#chat-answer').textContent==='How much is it?'"));
     assert.equal(await js("document.querySelector('#chat-insert').hidden"),true);
+    await js("document.querySelector('#chat-verify').click()");
+    await until(()=>js("document.querySelector('#chat-verified').textContent==='回译 · 多少钱？'"));
+    assert.equal(await js("document.querySelector('#chat-answer').textContent"),'How much is it?');
+    const pasteText=value=>js(`(()=>{
+      const data=new DataTransfer();
+      data.setData('text/plain',${JSON.stringify(value)});
+      document.querySelector('#chat-paste').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,cancelable:true}));
+    })()`);
+    assert.ok(await js("document.querySelector('#chat-inbox').open"));
+    await pasteText('Hello!');
+    await until(()=>js("document.querySelector('#paste-answer').textContent==='你好'"));
+    assert.equal(await js("document.querySelector('#chat-text').value"),'多少钱？');
+    assert.equal(await js("document.querySelector('#chat-answer').textContent"),'How much is it?');
+    await js("document.querySelector('#incoming-mode').value='translation';document.querySelector('#incoming-mode').dispatchEvent(new Event('change',{bubbles:true}))");
+    assert.equal(await js("document.querySelector('#paste-source').hidden"),true);
+    await pasteText('a'.repeat(4001));
+    assert.equal(await js("document.querySelector('#paste-note').textContent.includes('4000')"),true);
+    await pasteText('Hello!');
+    await js("document.querySelector('#paste-reset').click()");
+    assert.equal(await js("document.querySelector('#paste-result').hidden"),true);
     await js("selectPage('home')");
+    console.log('PASS isolated pasted incoming translation and intact reply draft');
     console.log('PASS LINE manual panel without connecting to personal client');
   }
   const list=await js("haituo.plugins.filter(p=>p.kind==='web')");

@@ -116,3 +116,41 @@ test('offline message reuse is scoped, bounded, resettable and never caches fail
   for(let i=0;i<49;i++){text='line'+i;await scan();}
   text='line0';await scan();assert.equal(calls,58);
 });
+
+test('paste is local only and isolated from the reply draft, stale work and navigation',async()=>{
+  const work=Promise.withResolvers();
+  const paste={op:'paste',text:'first',lang:'en',engine:'offline'};
+  const f=fixture({local:true,engine:text=>text==='first'?work.promise:{ok:true,text}});
+  const first=f.assist('a',paste);
+  assert.equal((await f.assist('a',{...paste,text:'second'})).text,'second');
+  work.resolve({ok:true,text:'old'});
+  assert.equal((await first).ok,false);
+  assert.equal((await f.assist('a',{...paste,text:'x'.repeat(4001)})).ok,false);
+  assert.equal((await f.assist('a',{...paste,engine:'platform'})).ok,false);
+  assert.equal((await fixture().assist('a',paste)).ok,false);
+  const pending=f.assist('a',paste);
+  f.navigate();
+  assert.equal((await pending).ok,false);
+  assert.deepEqual(f.inserted,[]);
+});
+
+test('reverse check cannot translate arbitrary inputs or survive replacement of the draft',async()=>{
+  const work=Promise.withResolvers();
+  let calls=0;
+  const f=fixture({local:true,invoke:async()=>({ok:true}),engine:async text=>{
+    calls++;
+    return text==='Hello'?work.promise:{ok:true,text:text==='你好'?'Hello':'Bye'};
+  }});
+  const check={op:'verify',engine:'phrases',lang:'zh-CN',text:'Hello'};
+  assert.equal((await f.assist('a',check)).ok,false);
+  assert.equal((await f.assist('a',request)).text,'Hello');
+  assert.equal((await f.assist('a',{...check,text:'unrelated'})).ok,false);
+  assert.equal(calls,1);
+  const pending=f.assist('a',check);
+  await Promise.resolve();
+  assert.equal(calls,2);
+  assert.equal((await f.assist('a',{...request,text:'再见'})).text,'Bye');
+  work.resolve({ok:true,text:'你好'});
+  assert.equal((await pending).ok,false);
+  assert.deepEqual(f.inserted,[]);
+});

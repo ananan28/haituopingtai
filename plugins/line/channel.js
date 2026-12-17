@@ -50,7 +50,9 @@ function init({manager,enabled,getMainWindow}){
   });
   handle('setVisible',(win,visible)=>{
     if(!current)return;
-    current.visible=visible===true;layout();
+    current.visible=visible===true;
+    if(!current.visible&&!current.attached)current.bridge?.close();
+    layout();
     manager.background('line',key,!current.visible);
   });
   handle('refresh',async win=>{
@@ -69,7 +71,11 @@ function init({manager,enabled,getMainWindow}){
     }
     win.on('close',detach);
     const result=await bridge.ready;
-    if(current!==s||!result.ok)return result;
+    if(!result.ok)return result;
+    if(current!==s||s.bridge!==bridge||!s.visible||!s.rect){
+      await bridge.close();
+      return {ok:false,error:'连接已取消，请在 LINE 账号页重试。'};
+    }
     s.attached=true;layout();
     return {ok:true,connected:true};
   });

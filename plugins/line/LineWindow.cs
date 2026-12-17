@@ -22,6 +22,10 @@ public static class LineWindow {
         return GetWindowThreadProcessId(h,out actual)!=0 && actual==pid;
     }
     public static void Run(long hostHandle,uint owner,long handle,uint worker){
+        // The user may have switched accounts during signature verification.
+        Console.WriteLine("ready");
+        Console.Out.Flush();
+        if(Console.ReadLine()!="attach")return;
         IntPtr host=new IntPtr(hostHandle),child=new IntPtr(handle);
         if(owner==worker||!Owned(host,owner)||!Owned(child,worker)||GetParent(child)!=IntPtr.Zero||
            !IsWindowVisible(child)||IsIconic(child)||IsZoomed(child))throw new InvalidOperationException();
@@ -35,6 +39,7 @@ public static class LineWindow {
             SetParent(child,host);
             if(GetParent(child)!=host)throw new InvalidOperationException();
             Console.WriteLine("attached");
+            Console.Out.Flush();
             string line;
             while((line=Console.ReadLine())!=null && line!="close"){
                 if(!Owned(host,owner)||!Owned(child,worker)||GetParent(child)!=host)break;
