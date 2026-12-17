@@ -46,5 +46,7 @@
     }
   ],
   "composer": "#message-input textarea, textarea#message-input",
-  "inbound": ".message.incoming .message-text, .message.received .message-text"
+  "inbound": ".message.incoming .message-text, .message.received .message-text",
+  "outbound": ".message.outgoing .message-text, .message.sent .message-text",
+  "chatTitle": ".conversation-header .name, .conversation-header .title"
 }

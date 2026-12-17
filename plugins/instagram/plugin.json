@@ -49,5 +49,9 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "chatTitle": "[role=\"main\"] [role=\"heading\"], [role=\"main\"] h2",
+  "composer": "[role=\"main\"] [data-lexical-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]:is([aria-label=\"Message\"],[aria-label=\"消息\"],[aria-label=\"訊息\"])",
+  "inbound": ":is(main,[role=\"main\"]) [role=\"row\"]:is([data-direction=\"incoming\"],[data-testid=\"message-incoming\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))",
+  "outbound": ":is(main,[role=\"main\"]) [role=\"row\"]:is([data-direction=\"outgoing\"],[data-testid=\"message-outgoing\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))"
 }

@@ -47,5 +47,7 @@
     }
   ],
   "composer": "gv-message-input textarea",
-  "inbound": "gv-text-message-item .incoming .message-text, gv-text-message-item .inbound .message-text"
+  "inbound": "gv-text-message-item .incoming .message-text, gv-text-message-item .inbound .message-text",
+  "outbound": "gv-text-message-item .outgoing .message-text, gv-text-message-item .outbound .message-text",
+  "chatTitle": "gv-conversation-header, gv-thread-header"
 }

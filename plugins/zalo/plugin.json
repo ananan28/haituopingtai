@@ -45,5 +45,8 @@
       }
     }
   ],
-  "inbound": ".chat-item:not(.me) .message-in .text"
+  "inbound": ".chat-item:not(.me) .message-in .text",
+  "outbound": ".chat-item.me .message-out .text",
+  "chatTitle": "#header-title, .chat-header .title",
+  "composer": "#richInput[contenteditable=\"true\"]"
 }

@@ -49,5 +49,8 @@
       }
     }
   ],
-  "composer": "[data-e2e=\"message-input-area\"] [contenteditable=\"true\"]"
+  "composer": "[data-e2e=\"message-input-area\"] [contenteditable=\"true\"]",
+  "inbound": "[data-e2e=\"chat-item\"]:is([data-direction=\"incoming\"],[data-is-self=\"false\"]) [data-e2e=\"chat-message-text\"]",
+  "outbound": "[data-e2e=\"chat-item\"]:is([data-direction=\"outgoing\"],[data-is-self=\"true\"]) [data-e2e=\"chat-message-text\"]",
+  "chatTitle": "[data-e2e=\"chat-header\"] [data-e2e=\"chat-nickname\"]"
 }

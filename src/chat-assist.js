@@ -3,7 +3,7 @@ const {accountAllowed}=require('./channel-identity');
 const {languages,localTranslate}=require('./chat-language');
 
 // Runs in an isolated world. Inspect selections or opt-in message selectors, excluding editable fields.
-function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTitle,delay,outbound,groupChat,directChat,group,direct}) {
+function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTitle,delay,outbound,receiveSelector,sendSelector,groupChat,directChat,group,direct}) {
   const state=globalThis.__htAssist ||= {pairs:new Map()};
   const forbidden='input,textarea,select,form,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-ht-slot],[data-ht-inline],[data-testid="quoted-message"],[data-spoiler],.quoted-message,.reply,.ReplyMessage,.module-quote,.spoiler:not(.revealed),[aria-hidden="true"],button,script,style';
   const visible=node=>node?.isConnected && node.getClientRects().length>0;
@@ -40,7 +40,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   }
   if(op==='retry'){
     const pick=state.next;
-    if(pick?.token===token)state.seen.set(pick.node,{source:pick.source,key:pick.key,stamp:pick.stamp,until:Date.now()+delay});
+    if(pick?.token===token)state.seen.set(pick.node,{source:pick.source,key:pick.key,out:pick.out,stamp:pick.stamp,until:Date.now()+delay});
     return {ok:true};
   }
   function restore(node,pair) {
@@ -48,7 +48,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     pair.label.remove(); state.pairs.delete(node);state.seen?.delete(node);
   }
   function update(node,pair,only){
-    if(!node.isConnected || !matches(node,pair.stamp) || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source || (pair.inbound&&!node.matches(pair.inbound)) || pair.key!==messageKey(node)){
+    if(!node.isConnected || !matches(node,pair.stamp) || !pair.label.isConnected || node.nextSibling!==pair.label || node.textContent!==pair.source || (pair.inbound&&!node.matches(pair.inbound)) || (pair.opposite&&node.matches(pair.opposite)) || pair.key!==messageKey(node)){
       restore(node,pair); return;
     }
     if(pair.out)only=false;
@@ -66,7 +66,8 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   }
   if(op==='scan' && inbound){
     state.seen ||= new WeakMap();
-    if(group===false||direct===false){
+    const restricted=group===false||direct===false;
+    if(restricted&&(groupChat||directChat)){
       const g=!!(groupChat&&document.querySelector(groupChat)),d=!!(directChat&&document.querySelector(directChat));
       if(g===d||!(g?group:direct))return {ok:false};
     }
@@ -79,13 +80,23 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
       if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth||!visible(node))continue;
       if(node.closest(forbidden)||node.querySelector(forbidden+',img,a,svg,video')||
         node.parentElement.querySelector('[data-ht-slot][data-ht-state="hit"]'))continue;
+      if(restricted&&!groupChat&&!directChat){
+        const type=node.closest('[data-chat-type]')?.getAttribute('data-chat-type');
+        if(type!==(group?'group':direct?'direct':null))continue;
+      }
+      // Bind direction at selection time, even when only one direction is enabled.
+      const received=!!(receiveSelector&&node.matches(receiveSelector));
+      const sent=!!(sendSelector&&node.matches(sendSelector));
+      if(receiveSelector&&sendSelector&&received===sent)continue;
+      const out=!!(outbound&&node.matches(outbound));
       const source=node.textContent;
       const seen=state.seen.get(node);
       const key=messageKey(node);
-      if(!source.trim()||source.length>2000||(seen?.source===source&&seen.key===key&&matches(node,seen.stamp)&&seen.until>Date.now()))continue;
+      if(!source.trim()||source.length>2000||(seen?.source===source&&seen.key===key&&seen.out===out&&matches(node,seen.stamp)&&seen.until>Date.now()))continue;
       const stamp=snapshot(node);
-      state.seen.set(node,{source,key,stamp,until:Date.now()+20000});
-      state.next={node,source,token,inbound,key,stamp,out:!!(outbound&&node.matches(outbound))};
+      state.seen.set(node,{source,key,stamp,out,until:Date.now()+20000});
+      state.next={node,source,token,inbound:(out?sendSelector:receiveSelector)||inbound,
+        opposite:out?receiveSelector:sendSelector,key,stamp,out};
       const chat=stamp.peer||location.hash.slice(1);
       return {ok:true,text:source.trim(),messageId:messageKey(node),conversation:chat||title()?.textContent?.trim()};
     }
@@ -112,7 +123,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     if(!pick||pick.token!==token||!matches(pick.node,pick.stamp)||!visible(pick.node)||pick.node.textContent!==pick.source||
        pick.source.trim()!==text || pick.key!==messageKey(pick.node) || pick.node.closest(forbidden))return {ok:false};
     const node=pick.node;
-    if(auto&&(!node.matches(pick.inbound)||state.pairs.has(node)))return {ok:false};
+    if(auto&&(!node.matches(pick.inbound)||(pick.opposite&&node.matches(pick.opposite))||state.pairs.has(node)))return {ok:false};
     if(state.pairs.has(node))restore(node,state.pairs.get(node));
     if(state.pairs.size>=80)restore(...state.pairs.entries().next().value);
     const label=document.createElement('span');
@@ -121,14 +132,14 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
     label.style.cssText='display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0;font-size:inherit;line-height:1.5;color:inherit';
     label.textContent=pick.out?'回译 · '+translation:translation;
     node.after(label);
-    const pair={label,stamp:pick.stamp,out:pick.out,key:pick.key,inbound:pick.inbound,source:pick.source,display:node.style.display,hidden:false};
+    const pair={label,stamp:pick.stamp,out:pick.out,key:pick.key,inbound:pick.inbound,opposite:pick.opposite,source:pick.source,display:node.style.display,hidden:false};
     state.pairs.set(node,pair);
     update(node,pair,mode==='translation');
     if(!state.observer){
       state.observer=new MutationObserver(()=>{
         for(const [el,item] of state.pairs)update(el,item,item.hidden);
       });
-      state.observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-message-id','data-id','data-mid','data-chat-id','data-peer-id','data-conversation-id']});
+      state.observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','data-chat-type','data-direction','data-is-self','data-testid','data-e2e','dir','data-message-id','data-id','data-mid','data-chat-id','data-peer-id','data-conversation-id']});
     }
     return {ok:true,out:!!pick.out};
   }
@@ -224,7 +235,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
         const outbound=request.back===true?p.outbound:null;
         const inbound=[request.incoming===false?null:p.inbound,outbound].filter(Boolean).join(',');
         if(!inbound)return {ok:false};
-        const next=await invoke(wc,{op,token,chatTitle:p.chatTitle,inbound,outbound,groupChat:p.groupChat,directChat:p.directChat,group:request.group!==false,direct:request.direct!==false});
+        const next=await invoke(wc,{op,token,chatTitle:p.chatTitle,inbound,outbound,receiveSelector:p.inbound,sendSelector:p.outbound,groupChat:p.groupChat,directChat:p.directChat,group:request.group!==false,direct:request.direct!==false});
         if(!next.ok||!current()||scans.get(wc)!==token)return {ok:false};
         let answer;
         if(paid){

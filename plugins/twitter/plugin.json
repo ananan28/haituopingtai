@@ -44,5 +44,8 @@
       }
     }
   ],
-  "composer": "[data-testid=\"dmComposerTextInput\"] [contenteditable=\"true\"]"
+  "composer": "[data-testid=\"dmComposerTextInput\"] [contenteditable=\"true\"]",
+  "inbound": "[data-testid=\"messageEntry\"][data-direction=\"incoming\"] [data-testid=\"tweetText\"]",
+  "outbound": "[data-testid=\"messageEntry\"][data-direction=\"outgoing\"] [data-testid=\"tweetText\"]",
+  "chatTitle": "[data-testid=\"DM_Conversation_Header\"]"
 }

@@ -52,5 +52,8 @@
       }
     }
   ],
-  "composer": "[role=\"main\"] [role=\"textbox\"][contenteditable=\"true\"][data-lexical-editor=\"true\"][aria-label=\"Message\"]"
+  "composer": "[role=\"main\"] [data-lexical-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]:is([aria-label=\"Message\"],[aria-label=\"消息\"],[aria-label=\"訊息\"])",
+  "chatTitle": "[role=\"main\"] [role=\"heading\"], [role=\"main\"] h2",
+  "inbound": "[role=\"main\"] [role=\"row\"]:is([data-direction=\"incoming\"],[data-testid=\"message-incoming\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))",
+  "outbound": "[role=\"main\"] [role=\"row\"]:is([data-direction=\"outgoing\"],[data-testid=\"message-outgoing\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))"
 }

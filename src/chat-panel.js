@@ -53,10 +53,14 @@ const ChatPanel=(()=>{
       <p class="fx-note" id="chat-route" hidden>开启自动翻译后，可见消息会发送至平台，按原文字符扣费，发送回译也会消耗额度。历史消息由主模型及同型号接口优先处理，其他模型与备用接口并行分流。实时输入单独处理。</p>
       <p class="fx-note" id="chat-auto-status" role="status"></p>
       <label id="chat-preview-wrap"><input id="chat-preview" type="checkbox"> 输入回复时自动预览译文</label>
+      <p class="fx-note" id="chat-capability"></p>
       <p class="fx-note" id="incoming-help"></p>
     </div>
     <div class="fx-block" id="chat-tools">
-      <button class="hp-ghost" type="button" id="chat-pick">读取选中的消息</button>
+      <div class="chat-actions">
+        <button class="hp-ghost" type="button" id="chat-pick">读取选中文字</button>
+        <button class="hp-primary" type="button" id="chat-quick">翻译选中文字</button>
+      </div>
       <details id="chat-draft"><summary>展开翻译输入栏</summary>
       <label class="fx-field"><span>消息原文或回复草稿</span><textarea class="fx-textarea" id="chat-text" rows="3" maxlength="4000" placeholder="粘贴消息，或输入要翻译的回复"></textarea></label>
       <div class="chat-actions"><button type="button" class="hp-primary" id="chat-read">翻译收到的消息</button>
@@ -115,9 +119,15 @@ const ChatPanel=(()=>{
       preview.disabled=!back.checked;
       el('chat-route').hidden=!acc||acc.demo||acc.local;
       el('chat-scope').hidden=!acc||!!acc.demo||!pluginFor(acc.channel)?.outbound;
-      el('chat-preview-wrap').hidden=!acc?.local||!pluginFor(acc.channel)?.composer;
+      el('chat-preview-wrap').hidden=!acc?.local;
+      const plugin=acc&&pluginFor(acc.channel);
+      el('chat-capability').textContent=!acc?.local?'':[
+        plugin?.inbound?'未识别的消息可选中文字翻译。':'选中一段聊天文字，点击下方按钮翻译。',
+        plugin?.composer?'':'回复译文请复制到聊天框。'
+      ].join('');
       el('chat-auto-status').textContent='';
       el('chat-account').textContent=acc?.name || '聊天翻译';
+      el('chat-quick').hidden=!acc?.local;
       el('chat-tools').hidden=!acc||!!acc.demo;
       help();renderMode();
     }
@@ -187,12 +197,15 @@ const ChatPanel=(()=>{
         if(valid())note.textContent=result.ok?'已填入，请核对收件人和译文后手动发送。':result.error;
         return;
       }
-      if(action==='chat-pick'){
+      if(action==='chat-pick'||action==='chat-quick'){
+        if(action==='chat-quick'&&(!account.local||busy))return;
         draft.open=true;
         const result=await call({op:'pick'});
         if(!valid())return;
         clear();renderMode();source.value=result.ok?result.text:'';
-        token=result.token;note.textContent=result.ok?'请核对选中的文字，再点击翻译。':result.error;
+        token=result.token;
+        if(action==='chat-quick'&&result.ok)return run('chat-read');
+        note.textContent=result.ok?'请核对选中的文字，再点击翻译。':result.error;
         return;
       }
       const text=source.value.trim();
@@ -200,14 +213,14 @@ const ChatPanel=(()=>{
       const retry=!!answer.textContent&&original.textContent===text&&direction===(action==='chat-reply'?'out':'in');
       direction=action==='chat-reply'?'out':'in';
       el('chat-result').hidden=true;
-      el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=true;
+      el('chat-read').disabled=el('chat-reply').disabled=el('chat-quick').disabled=el('chat-pick').disabled=true;
       note.textContent='翻译中…';
       if(direction==='out')token=null;
       const started=performance.now();
       busy=true;
       const result=await call({op:'translate',text,direction,token,retry,lang:direction==='in'?lang.value:out.value,mode:mode.value,engine:engine.value}).finally(()=>{busy=false;});
       if(!valid())return;
-      el('chat-read').disabled=el('chat-reply').disabled=el('chat-pick').disabled=false;
+      el('chat-read').disabled=el('chat-reply').disabled=el('chat-quick').disabled=el('chat-pick').disabled=false;
       answer.textContent=result.ok?result.text:'';
       original.textContent=text;
       el('chat-result').hidden=!result.ok;

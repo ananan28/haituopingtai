@@ -121,7 +121,7 @@
   "loginHint": "扫码或手机号登录",
   "filter": 3,
   "chatTitle": ".chat-info .peer-title, .middle-column-header .title, #MiddleColumn .ChatInfo .fullName",
-  "outbound": ".bubble.is-out .message .translatable-message, .Message.own .text-content",
+  "outbound": ".bubble.is-out .message .translatable-message, .Message:is(.own,.is-outgoing) .text-content",
   "groupChat": ".chat-info [data-peer-id^=\"-\"], #MiddleColumn [data-chat-id^=\"-\"], .chat-info .group-chat",
   "directChat": ".chat-info [data-peer-id]:not([data-peer-id^=\"-\"]), #MiddleColumn [data-chat-id]:not([data-chat-id^=\"-\"])"
 }

@@ -2,14 +2,14 @@
   "api": 1,
   "id": "teams",
   "name": "Microsoft Teams",
-  "kind": "catalog",
+  "kind": "web",
   "catalog": [
     {
       "id": "teams",
       "name": "Microsoft Teams",
       "icon": "T",
       "tag": "商务",
-      "coming": true,
+      "coming": false,
       "order": 17,
       "art": "teams.svg",
       "source": {
@@ -20,5 +20,36 @@
     }
   ],
   "order": 17,
-  "styles": true
+  "styles": true,
+  "preview": true,
+  "defaultEnabled": false,
+  "urls": {
+    "teams": "https://teams.live.com/"
+  },
+  "hosts": [
+    "teams.live.com",
+    "login.live.com",
+    "login.microsoftonline.com",
+    "account.live.com"
+  ],
+  "notice": "Teams 个人版网页试用。若浏览器不受支持，请使用官方客户端。",
+  "local": [
+    {
+      "id": "local:teams-1",
+      "name": "Teams 1",
+      "channel": "teams",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

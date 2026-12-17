@@ -32,9 +32,10 @@ async function until(fn){
 }
 async function testBubbles(win){
   const {invokePage,createAssist}=require(path.join(root,'src/chat-assist'));
+  const ids=['whatsapp','telegram','signal','facebook','messenger','instagram','tiktok','twitter','google-voice','google-voice-biz','textnow','textfree','zalo'];
   const registry=process.argv.includes('--fixtures-only')?{
-    active:['whatsapp','telegram','signal'].map(id=>require(path.join(root,'plugins',id,'plugin.json'))),
-    groups:new Map(['whatsapp','telegram','signal'].map(id=>[id,id]))
+    active:ids.map(id=>require(path.join(root,'plugins',id,'plugin.json'))),
+    groups:new Map(ids.map(id=>[id,id]))
   }:require(path.join(root,'src/plugin-registry'));
   const {active}=registry;
   const layouts={
@@ -45,6 +46,12 @@ async function testBubbles(win){
     textnow:'<div class="message incoming"><span class="message-text">你好</span></div>',
     zalo:'<div class="chat-item"><div class="message-in"><span class="text">你好</span></div></div>'
   };
+  const directions={
+    facebook:'<div role="main"><div role="row" data-direction="incoming"><span dir="auto">你好</span></div></div>',
+    twitter:'<div data-testid="messageEntry" data-direction="incoming"><span data-testid="tweetText">你好</span></div>',
+    tiktok:'<div data-e2e="chat-item" data-direction="incoming"><span data-e2e="chat-message-text">你好</span></div>'
+  };
+  Object.assign(layouts,directions,{messenger:directions.facebook,instagram:directions.facebook,textfree:layouts.textnow});
   const view=new WebContentsView({webPreferences:{sandbox:true,nodeIntegration:false}});
   const wc=view.webContents;
   win.contentView.addChildView(view);view.setBounds({x:0,y:0,width:600,height:500});
@@ -58,6 +65,41 @@ async function testBubbles(win){
     assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'Hello');
     await invokePage(wc,{op:'clear'});
     assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'你好');
+    if(!['signal','telegram','whatsapp'].includes(p.id)){
+      const out=html.replace('incoming','outgoing').replace('class="chat-item"','class="chat-item me"').replace('message-in','message-out');
+      const load=markup=>wc.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+markup));
+      const entry={view,channel:p.id};
+      const assist=createAssist({access:{current:()=>({local:true,scope:'test',accountIds:['local:test']}),revision:()=>1,can:()=>true},
+        manager:{currentView:()=>entry},registry});
+      const scan=(incoming,back)=>assist('local:test',{op:'scan',incoming,back,lang:'en',mode:'translation',engine:'phrases'});
+      await load('<section data-chat-type="group">'+html+'</section>');
+      const privateOnly={op:'scan',incoming:true,back:false,lang:'en',mode:'both',engine:'phrases',group:false,direct:true};
+      assert.equal((await assist('local:test',privateOnly)).ok,false,p.id);
+      await wc.executeJavaScript("document.querySelector('section').dataset.chatType='direct'");
+      assert.ok((await assist('local:test',privateOnly)).ok,p.id);
+      await load(out);
+      assert.equal((await scan(true,false)).ok,false,p.id);
+      assert.equal((await scan(false,true)).out,true,p.id);
+      assert.match(await wc.executeJavaScript('document.body.innerText'),/回译 · Hello/);
+      await load(html);
+      assert.equal((await scan(false,true)).ok,false,p.id);
+      assert.equal((await scan(true,true)).out,false,p.id);
+      assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'Hello');
+      if(html.includes('data-direction')){
+        await wc.executeJavaScript('document.querySelector("[data-direction]").dataset.direction="outgoing"');
+        await until(()=>wc.executeJavaScript("!document.querySelector('[data-ht-inline]')"));
+        assert.equal(await wc.executeJavaScript('document.body.innerText.trim()'),'你好');
+        await load(html);
+        const both={op:'scan',token:'stale',receiveSelector:p.inbound,sendSelector:p.outbound,inbound:p.inbound+','+p.outbound,outbound:p.outbound};
+        assert.ok((await invokePage(wc,both)).ok);
+        await wc.executeJavaScript('document.querySelector("[data-direction]").dataset.direction="outgoing"');
+        assert.equal((await invokePage(wc,{op:'show',token:'stale',text:'你好',translation:'Hello',auto:true})).ok,false);
+        assert.ok((await scan(true,true)).out);
+        await load(html.replace('incoming','unknown'));
+        assert.equal((await scan(true,true)).ok,false);
+      }
+      console.log('PASS separate incoming and outgoing',p.id);
+    }
     if(['signal','telegram','whatsapp'].includes(p.id)){
       const account='local:test',entry={view,channel:p.id};
       const assist=createAssist({
@@ -158,6 +200,9 @@ async function testBubbles(win){
     await wc.executeJavaScript("document.querySelector('.Message').dataset.messageId='2'");
     await until(()=>wc.executeJavaScript("!document.querySelector('[data-ht-inline]')"));
     assert.equal((await scan()).text,'你好');
+    await wc.executeJavaScript("document.querySelector('.Message').classList.add('is-outgoing')");
+    assert.equal((await scan()).ok,false);
+    assert.equal((await wc.executeJavaScript('document.querySelectorAll('+JSON.stringify(telegram.outbound)+').length')),2);
     console.log('PASS Telegram A retry, own message exclusion and recycled row');
   }
   win.contentView.removeChildView(view);wc.close();
@@ -188,6 +233,11 @@ async function run(win){
       assert.equal(await js("document.querySelector('#chat-text').value"),'');
       await js(`(()=>{const input=document.querySelector('#incoming-lang');input.value='en';input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
       await guest("getSelection().selectAllChildren(document.querySelector('#text'))");
+      if(p.id==='teams'){
+        await js("document.querySelector('#chat-quick').click()");
+        await until(()=>guest("document.querySelector('[data-ht-inline=manual]')?.textContent==='Hello, do you have time today?'"));
+        await guest("getSelection().selectAllChildren(document.querySelector('#text'))");
+      }
       await js("document.querySelector('#chat-pick').click()");
       await until(()=>js("document.querySelector('#chat-text').value==='你好，今天有时间吗？'"));
       await js("document.querySelector('#chat-read').click()");

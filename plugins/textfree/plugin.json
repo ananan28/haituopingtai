@@ -42,5 +42,9 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "inbound": ".message.incoming .message-text, .message.received .message-text",
+  "outbound": ".message.outgoing .message-text, .message.sent .message-text",
+  "chatTitle": ".conversation-header .name",
+  "composer": "textarea#message-input, #message-input textarea"
 }
