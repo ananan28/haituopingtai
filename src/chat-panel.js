@@ -127,7 +127,9 @@ const ChatPanel=(()=>{
       ].join('');
       el('chat-auto-status').textContent='';
       el('chat-account').textContent=acc?.name || '聊天翻译';
-      el('chat-quick').hidden=!acc?.local;
+      el('chat-pick').hidden=!!plugin?.manualOnly;
+      el('chat-quick').hidden=!acc?.local||!!plugin?.manualOnly;
+      if(plugin?.manualOnly)el('chat-capability').textContent='在右栏粘贴文字翻译，回复译文请手动复制。';
       el('chat-tools').hidden=!acc||!!acc.demo;
       help();renderMode();
     }

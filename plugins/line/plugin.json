@@ -2,18 +2,39 @@
   "api": 1,
   "id": "line",
   "name": "LINE",
-  "kind": "catalog",
+  "kind": "native",
   "catalog": [
     {
       "id": "line",
       "name": "LINE",
       "icon": "L",
       "tag": "亚洲",
-      "coming": true,
+      "coming": false,
       "order": 5,
       "art": "line.png"
     }
   ],
   "order": 5,
-  "styles": true
+  "styles": true,
+  "defaultEnabled": true,
+  "manualOnly": true,
+  "local": [
+    {
+      "id": "local:line-1",
+      "name": "LINE 个人版",
+      "channel": "line",
+      "avatar": "",
+      "account": "本机桌面连接",
+      "status": "online",
+      "unread": 0,
+      "partition": "官方客户端",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
 }

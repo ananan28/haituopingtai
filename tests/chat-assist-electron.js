@@ -32,7 +32,7 @@ async function until(fn){
 }
 async function testBubbles(win){
   const {invokePage,createAssist}=require(path.join(root,'src/chat-assist'));
-  const ids=['whatsapp','telegram','signal','facebook','messenger','instagram','tiktok','twitter','google-voice','google-voice-biz','textnow','textfree','zalo'];
+  const ids=['whatsapp','telegram','signal','facebook','messenger','instagram','tiktok','twitter','google-voice','google-voice-biz','textnow','textfree','zalo','line-biz','line-works'];
   const registry=process.argv.includes('--fixtures-only')?{
     active:ids.map(id=>require(path.join(root,'plugins',id,'plugin.json'))),
     groups:new Map(ids.map(id=>[id,id]))
@@ -47,6 +47,8 @@ async function testBubbles(win){
     zalo:'<div class="chat-item"><div class="message-in"><span class="text">你好</span></div></div>'
   };
   const directions={
+    'line-biz':'<div data-message-id="ab" data-direction="incoming"><span class="message-text">你好</span></div>',
+    'line-works':'<div class="msg_item" data-direction="incoming"><div class="msg_body"><span class="text">你好</span></div></div>',
     facebook:'<div role="main"><div role="row" data-direction="incoming"><span dir="auto">你好</span></div></div>',
     twitter:'<div data-testid="messageEntry" data-direction="incoming"><span data-testid="tweetText">你好</span></div>',
     tiktok:'<div data-e2e="chat-item" data-direction="incoming"><span data-e2e="chat-message-text">你好</span></div>'
@@ -97,6 +99,38 @@ async function testBubbles(win){
         assert.ok((await scan(true,true)).out);
         await load(html.replace('incoming','unknown'));
         assert.equal((await scan(true,true)).ok,false);
+      }
+      const input={
+        tiktok:'<div data-e2e="message-input-area"><textarea></textarea></div>',
+        'line-biz':'<div class="chat-input"><textarea></textarea></div>',
+        'line-works':'<div class="write_area"><div contenteditable="true"></div></div>'
+      }[p.id];
+      if(input){
+        if(p.id==='tiktok'){
+          await load(html.replace('data-direction="incoming"','data-is-self="false"').replace('chat-message-text','message-text'));
+          assert.equal((await scan(true,true)).out,false);
+          await wc.executeJavaScript("document.querySelector('[data-is-self]').dataset.isSelf='true'");
+          assert.equal((await scan(true,true)).out,true);
+          await load(html.replace('data-direction="incoming"','data-direction="incoming" data-is-self="true"'));
+          assert.equal((await scan(true,true)).ok,false);
+        }
+        await load('<section data-chat-id="one">'+input+'</section>');
+        const draft=()=>assist('local:test',{op:'translate',direction:'out',lang:'en',engine:'phrases',text:'你好'});
+        const insert=()=>assist('local:test',{op:'insert',text:'Hello'});
+        const editor=`document.querySelector('textarea,[contenteditable]')`;
+        const field=editor+(input.includes('textarea')?'.value':'.textContent');
+        assert.equal((await draft()).text,'Hello');
+        await wc.executeJavaScript(field+'="draft"');
+        assert.equal((await insert()).ok,false);
+        assert.equal(await wc.executeJavaScript(field),'draft');
+        await wc.executeJavaScript(field+'=""');
+        await wc.executeJavaScript("document.querySelector('section').dataset.chatId='two'");
+        assert.equal((await insert()).ok,false);
+        assert.equal((await draft()).text,'Hello');
+        assert.equal((await insert()).ok,true);
+        assert.equal(await wc.executeJavaScript(field),'Hello');
+        assert.equal((await insert()).ok,false);
+        console.log('PASS draft protection and reply insertion',p.id);
       }
       console.log('PASS separate incoming and outgoing',p.id);
     }
@@ -212,6 +246,16 @@ async function run(win){
   await testBubbles(win);
   const js=code=>win.webContents.executeJavaScript(code);
   await js("(async()=>{const r=await HaituoAccess.enterLocal();if(!r.ok)throw Error(r.error);showApp()})()");
+  if(await js("haituo.plugins.some(p=>p.id==='line'&&p.state==='ready')")){
+    await js("selectAccount('local:line-1');if(!state.fxOpen)toggleFeature('basic-translate',true)");
+    await until(()=>js("document.querySelector('#line-connect')?.disabled===false"));
+    assert.equal(await js("document.querySelector('#chat-quick').hidden"),true);
+    await js("document.querySelector('#chat-new').click();document.querySelector('#chat-text').value='多少钱？';document.querySelector('#chat-reply').click()");
+    await until(()=>js("document.querySelector('#chat-answer').textContent==='How much is it?'"));
+    assert.equal(await js("document.querySelector('#chat-insert').hidden"),true);
+    await js("selectPage('home')");
+    console.log('PASS LINE manual panel without connecting to personal client');
+  }
   const list=await js("haituo.plugins.filter(p=>p.kind==='web')");
   for(const p of list){
     if(p.state==='disabled'){

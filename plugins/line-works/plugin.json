@@ -25,7 +25,7 @@
     "auth.worksmobile.com"
   ],
   "preview": true,
-  "defaultEnabled": false,
+  "defaultEnabled": true,
   "local": [
     {
       "id": "local:line-works-1",
@@ -44,5 +44,10 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "inbound": ".msg_item:is(.incoming,[data-direction=\"incoming\"]) .msg_body .text",
+  "outbound": ".msg_item:is(.outgoing,[data-direction=\"outgoing\"]) .msg_body .text",
+  "chatTitle": ".talk_header .title",
+  "composer": ".write_area [contenteditable=\"true\"]",
+  "notice": "LINE WORKS 企业账号 · 自动翻译试用，未识别的文字可选中翻译"
 }

@@ -17,15 +17,16 @@
   "order": 7,
   "styles": true,
   "urls": {
-    "line-biz": "https://manager.line.biz/"
+    "line-biz": "https://chat.line.biz/"
   },
   "hosts": [
     "manager.line.biz",
     "account.line.biz",
-    "access.line.me"
+    "access.line.me",
+    "chat.line.biz"
   ],
   "preview": true,
-  "defaultEnabled": false,
+  "defaultEnabled": true,
   "local": [
     {
       "id": "local:line-biz-1",
@@ -44,5 +45,10 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "inbound": "[data-message-id]:is(.incoming,[data-direction=\"incoming\"]) .message-text",
+  "outbound": "[data-message-id]:is(.outgoing,[data-direction=\"outgoing\"]) .message-text",
+  "chatTitle": ".chat-header [title]",
+  "composer": ".chat-input textarea",
+  "notice": "LINE 官方账号 · 自动翻译试用，未识别的文字可选中翻译"
 }
