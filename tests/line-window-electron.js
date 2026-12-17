@@ -14,7 +14,12 @@ Add-Type -AssemblyName System.Windows.Forms
 $src=[IO.File]::ReadAllText($env:HT_SRC)
 # Exercise the real parenting and geometry code without showing the test form.
 $src=$src.Replace('!IsWindowVisible(child)','IsWindowVisible(child)').Replace('r.bottom-r.y,0x74','r.bottom-r.y,0xB4')
-Add-Type -TypeDefinition $src
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
+$refs=@([System.Windows.Automation.AutomationElement].Assembly.Location,[System.Windows.Automation.ControlType].Assembly.Location,[System.Windows.Rect].Assembly.Location)
+Add-Type -ReferencedAssemblies $refs -TypeDefinition $src
+$bounds=[System.Windows.Rect]::new(0,0,1000,700)
+if(![LineWindow]::Incoming([System.Windows.Rect]::new(370,200,150,30),$bounds)){throw 'missing incoming'}
+if([LineWindow]::Incoming([System.Windows.Rect]::new(755,300,150,30),$bounds)){throw 'outgoing included'}
 $f=New-Object System.Windows.Forms.Form
 $f.ShowInTaskbar=$false
 $h=$f.Handle
@@ -32,9 +37,10 @@ $f.Dispose()
   let log='';
   child.stdout.on('data',data=>{log+=data;});
   child.stderr.pipe(process.stderr);
-  child.stdin.end('close\nattach\n20 20 500 400 0\nping\nclose\nattach\n');
+  child.stdin.end('close\nattach\n20 20 500 400 0\nping\nread 9\nclose\nattach\n');
   const [code]=await once(child,'close');
   assert.equal(code,0);
+  assert.match(log,/text 9 \r?\n/);
   assert.equal(log.match(/ready/g)?.length,3);
   assert.equal(log.match(/attached/g)?.length,2);
   assert.equal(host.isVisible(),false);

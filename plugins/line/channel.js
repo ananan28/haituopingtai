@@ -3,13 +3,15 @@ const {ipcMain}=require('electron');
 const {EventEmitter}=require('node:events');
 const {accountAllowed}=require('../../src/channel-identity');
 const {connect}=require('./bridge');
+const {captions}=require('./captions');
+const supported=['win32','darwin'].includes(process.platform);
 const key='local:line-1';
 let current;
 function destroyAll(){
   const session=current;
   if(!session)return;
   current=null;
-  session.untrack();
+  session.captions.reset();session.untrack();
   session.wc.emit('destroyed');
   return session.bridge?.close();
 }
@@ -27,17 +29,23 @@ function init({manager,enabled,getMainWindow}){
   handle('open',win=>{
     if(!current){
       const wc=new EventEmitter();
-      const s=current={wc,visible:false,rect:null};
-      // Only user-provided text in the translation panel. Never read the desktop UI.
+      const s=current={wc,visible:false,rect:null,captions:captions()};
+      // The draft panel has no access to the native application. Captions have a separate opt-in.
       Object.assign(wc,{mainFrame:{},getURL:()=>'local:line',isDestroyed:()=>current!==s,
         assist:async()=>({ok:false})});
       s.untrack=manager.track('line',key,destroyAll);
       manager.attach('line',key,{webContents:wc,getVisible:()=>s.visible});
     }
-    return {ok:true,windows:process.platform==='win32',connected:!!current.attached};
+    return {ok:true,supported,mac:process.platform==='darwin',connected:!!current.attached};
   });
+  function shown(win){
+    return win&&!win.isDestroyed()&&win.isVisible()&&!win.isMinimized();
+  }
   function layout(){
-    if(current?.rect)current.bridge?.layout(current.rect,current.visible);
+    if(!current?.rect)return;
+    const visible=current.visible&&shown(getMainWindow());
+    if(!visible)current.captions.reset();
+    current.bridge?.layout(current.rect,visible);
   }
   handle('setBounds',(win,r)=>{
     if(!current||!r)return;
@@ -55,11 +63,32 @@ function init({manager,enabled,getMainWindow}){
     layout();
     manager.background('line',key,!current.visible);
   });
+  handle('caption',async(win,opts)=>{
+    const s=current,bridge=s?.bridge;
+    if(!s)return {};
+    if(opts?.active!==true){s.captions.reset();return {};}
+    const revision=access.revision();
+    const valid=()=>current===s&&s.bridge===bridge&&s.attached&&s.rect&&s.visible&&shown(win)&&
+      enabled()&&manager.allows('line')&&access.revision()===revision&&access.can('basic-translate');
+    try{return await s.captions.poll(bridge,opts.lang,opts.engine,valid);}
+    catch{s.captions.reset();return {error:'读取暂停，请检查 LINE 连接。'};}
+  });
   handle('refresh',async win=>{
     const s=current;
-    if(!s||!s.visible||!s.rect||process.platform!=='win32')return {ok:false};
+    if(!s||!s.visible||!s.rect||!supported)return {ok:false};
     if(s.bridge){await s.bridge.close();return {ok:true,connected:false};}
+    const events=['move','resize','hide','show','restore','minimize'];
+    let scheduled;
+    function follow(){
+      if(current!==s)return;
+      if(!shown(win)){clearTimeout(scheduled);scheduled=null;layout();return;}
+      if(!scheduled)scheduled=setTimeout(()=>{scheduled=null;if(current===s)layout();},32);
+    }
+    function raise(){if(s.visible&&s.rect&&current===s&&shown(win))s.bridge?.raise();}
     const bridge=s.bridge=connect(win,()=>{
+      clearTimeout(scheduled);
+      for(const event of events)win.removeListener(event,follow);
+      win.removeListener('focus',raise);s.captions.reset();
       win.removeListener('close',detach);
       s.bridge=null;s.attached=false;
       if(current===s&&!win.isDestroyed())win.webContents.send('line:gone',key);
@@ -70,6 +99,8 @@ function init({manager,enabled,getMainWindow}){
       bridge.close().then(()=>{if(!win.isDestroyed())win.close();});
     }
     win.on('close',detach);
+    for(const event of events)win.on(event,follow);
+    win.on('focus',raise);
     const result=await bridge.ready;
     if(!result.ok)return result;
     if(current!==s||s.bridge!==bridge||!s.visible||!s.rect){

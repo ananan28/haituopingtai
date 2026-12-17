@@ -283,5 +283,5 @@ const ChatPanel=(()=>{
       if(id)run(id).catch(()=>{note.textContent='操作失败，请重试。';});
     };
   }
-  return {mount,syncAuto,refresh:(panel,account)=>panels.get(panel)?.(account)};
+  return {mount,syncAuto,preferences,refresh:(panel,account)=>panels.get(panel)?.(account)};
 })();

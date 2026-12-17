@@ -2,3 +2,11 @@
   background: linear-gradient(135deg, #c98d1c, #f0b429);
   color: #201703;
 }
+
+.line-captions{display:flex;align-items:center;gap:18px;padding:10px 16px;min-height:54px;border-top:1px solid #8290ae35}
+.line-captions label{font-size:13px;white-space:nowrap;cursor:pointer}
+.line-captions input{accent-color:#06a957;vertical-align:middle}
+.line-captions div{min-width:0;max-height:124px;overflow:auto}
+.line-captions small,.line-source{opacity:.72;font-size:12px}
+.line-captions p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;line-height:1.5}
+.line-answer{font-size:15px;font-weight:500}

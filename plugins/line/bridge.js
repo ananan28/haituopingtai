@@ -7,7 +7,9 @@ const path=require('node:path');
 // access, simulated input, title reads or renderer-supplied process identifiers.
 const script=`
 $ErrorActionPreference='Stop'
-Add-Type -Path $env:HT_LINE_SOURCE
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
+$refs=@([System.Windows.Automation.AutomationElement].Assembly.Location,[System.Windows.Automation.ControlType].Assembly.Location,[System.Windows.Rect].Assembly.Location)
+Add-Type -ReferencedAssemblies $refs -Path $env:HT_LINE_SOURCE
 $root=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LINE\\bin'
 $clients=@(Get-Process -Name LINE -ErrorAction SilentlyContinue | Where-Object {
   $_.MainWindowHandle -ne 0 -and $_.Path -and
@@ -22,10 +24,18 @@ if($client.HasExited){exit 2}
 [LineWindow]::Run([long]$env:HT_WINDOW,[uint32]$env:HT_OWNER,$client.MainWindowHandle.ToInt64(),$client.Id)
 `;
 function connect(win,onEnd){
-  const proc=spawn(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
+  const mac=process.platform==='darwin';
+  const proc=mac?spawn('/usr/bin/xcrun',['swift',path.join(__dirname,'LineDock.swift')],{
+    stdio:['pipe','pipe','ignore']
+  }):spawn(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,stdio:['pipe','pipe','ignore'],
     env:{...process.env,HT_LINE_SOURCE:path.join(__dirname,'LineWindow.cs'),
       HT_OWNER:String(process.pid),HT_WINDOW:String(win.getNativeWindowHandle().readUInt32LE())}});
+  let ticket=0,request;
+  function clearRead(text=''){
+    if(!request)return;
+    clearTimeout(request.timer);request.resolve(text);request=null;
+  }
   let attached=false,stopping=false,finished=false;
   let resolveReady,resolveDone;
   const ready=new Promise(r=>{resolveReady=r;});
@@ -34,20 +44,25 @@ function connect(win,onEnd){
     if(!finished&&!stopping&&proc.stdin.writable)proc.stdin.write(line+'\n');
   }
   function close(){
-    if(!finished&&!stopping){stopping=true;proc.stdin.end('close\n');}
+    if(!finished&&!stopping){stopping=true;clearRead();proc.stdin.end('close\n');}
     return done;
   }
   const ping=setInterval(()=>{if(attached)send('ping');},2000);
-  const deadline=setTimeout(()=>{if(!attached)close();},20000);
+  const deadline=setTimeout(()=>{if(!attached)close();},mac?60000:20000);
   function finish(code){
     if(finished)return;
-    finished=true;clearInterval(ping);clearTimeout(deadline);
-    resolveReady({ok:false,error:code===3?'无法验证 LINE 官方签名。':'请只保留一个正常大小的官方 LINE 主窗口，再点击连接。'});
+    finished=true;clearRead();clearInterval(ping);clearTimeout(deadline);
+    resolveReady({ok:false,error:mac&&code===1?'无法运行 Mac 辅助程序，请检查 Xcode 命令行工具。':code===4?'请先在 Mac 系统设置的隐私与安全性中允许辅助功能，再重新连接。':code===5?'LINE 窗口无法贴合，请放大海拓主窗口后重试。':code===3?'无法验证 LINE 官方签名。':'请只保留一个正常大小的官方 LINE 主窗口，再点击连接。'});
     resolveDone();onEnd();
   }
   proc.once('error',finish);proc.once('exit',finish);
   proc.stdin.on('error',()=>close());
   createInterface({input:proc.stdout}).on('line',line=>{
+    if(request&&line.startsWith('text '+request.id+' ')){
+      const data=line.split(' ')[2];
+      clearRead(data&&data.length<=12000?Buffer.from(data,'base64').toString('utf8'):'');
+      return;
+    }
     if(line==='ready'&&!attached){
       if(win.isDestroyed()||!win.isVisible()||win.isMinimized())close();
       else send('attach');
@@ -58,8 +73,22 @@ function connect(win,onEnd){
     }
   });
   let last;
-  return {ready,close,layout(rect,visible){
+  return {ready,close,
+    read(){
+      if(!attached||finished||stopping||request)return Promise.resolve('');
+      return new Promise(resolve=>{
+        request={id:++ticket,resolve,timer:setTimeout(()=>clearRead(),1600)};
+        send('read '+ticket);
+      });
+    },
+    raise(){if(mac&&attached)send('raise');},
+    layout(rect,visible){
     if(!attached)return;
+    if(!visible)clearRead();
+    if(mac){
+      const origin=win.getContentBounds();
+      rect=[origin.x+rect[0],origin.y+rect[1],rect[2],rect[3]];
+    }
     const command=[...rect,Number(visible)].join(' ');
     if(command!==last){last=command;send(command);}
   }};

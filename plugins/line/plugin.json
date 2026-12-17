@@ -18,6 +18,7 @@
   "styles": true,
   "defaultEnabled": true,
   "manualOnly": true,
+  "visibleCaptions": true,
   "local": [
     {
       "id": "local:line-1",
