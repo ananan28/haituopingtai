@@ -71,6 +71,130 @@ func latest(_ window: AXUIElement, _ bounds: CGRect, _ pid: pid_t) -> String {
     }
     return answer
 }
+// Project the official client's accessible controls into the host. No screen,
+// keyboard or clipboard monitoring. Only the signed window is traversed.
+struct Contact {
+    let node: AXUIElement
+    let name: String
+    let top: CGFloat
+    let selected: Bool
+    var key: String { String(CFHash(node)) }
+}
+struct Chat {
+    var contacts:[Contact] = []
+    var headings:[String] = []
+    var messages:[(CGFloat,String,Bool)] = []
+    var inputs:[AXUIElement] = []
+    var sends:[AXUIElement] = []
+    var selected: Contact? {
+        let matches = contacts.filter { $0.selected }
+        guard matches.count == 1, let c=matches.first,
+              headings.contains(c.name), contacts.filter({$0.name == c.name}).count == 1 else {return nil}
+        return c
+    }
+    var editable: Bool {selected != nil && inputs.count == 1 && sends.count == 1}
+    func payload() -> [String:Any] {
+        let peers:[[String:Any]] = contacts.sorted{$0.top<$1.top}.map {["key":$0.key,"name":$0.name,"selected":$0.selected]}
+        let rows:[[String:Any]] = messages.sorted{$0.0<$1.0}.suffix(40).map {["text":$0.1,"out":$0.2]}
+        return ["contacts":peers,"rows":rows,"peer":selected?.key ?? "",
+                "title":selected?.name ?? headings.first ?? "", "canSend":editable]
+    }
+}
+func exportedText(_ node:AXUIElement, _ attribute:String)->String {
+    return (value(node,attribute) as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+}
+func snapshot(_ window:AXUIElement,_ pid:pid_t)->Chat? {
+    guard let bounds=frame(window),bounds.width>300,bounds.height>240 else {return nil}
+    var chat=Chat()
+    var queue:[(AXUIElement,Bool,AXUIElement?)]=[(window,false,nil)]
+    var seen=Set<String>()
+    let until=ProcessInfo.processInfo.systemUptime+1.2
+    var count=0
+    while let (node,inside,parentRow)=queue.popLast() {
+        count+=1
+        if count>950 || ProcessInfo.processInfo.systemUptime>until {return nil}
+        var owner:pid_t=0
+        guard AXUIElementGetPid(node,&owner) == .success,owner==pid,
+              let role=value(node,"AXRole") as? String else {continue}
+        if ["AXStaticText","AXTextArea","AXButton"].contains(role) {
+            guard let rect=frame(node),bounds.contains(rect),rect.width>3,rect.height>3 else {continue}
+            let x=(rect.minX-bounds.minX)/bounds.width
+            let y=(rect.midY-bounds.minY)/bounds.height
+            if role=="AXTextArea" && x>0.23 && y>0.78 && value(node,"AXEnabled") as? Bool == true {
+                chat.inputs.append(node)
+            } else if role=="AXButton" && x>0.65 && y>0.78 {
+                let label=exportedText(node,"AXTitle")
+                let name=label.isEmpty ? exportedText(node,"AXDescription") : label
+                if ["Send","发送","傳送","送信","보내기"].contains(name) {chat.sends.append(node)}
+            } else if role=="AXStaticText" {
+                let text=exportedText(node,"AXValue")
+                guard !text.isEmpty,text.count<=2000 else {continue}
+                if let row=parentRow,x<0.35,rect.maxX<bounds.minX+bounds.width*0.42,text.count<=100 {
+                    let c=Contact(node:row,name:text,top:rect.minY,selected:value(row,"AXSelected") as? Bool == true)
+                    if seen.insert(c.key).inserted {chat.contacts.append(c)}
+                } else if x>0.26 && y<0.14 && text.count<=100 {chat.headings.append(text)}
+                else if inside && x>0.26 && y>0.14 && y<0.82 {
+                    if incoming(rect,bounds) {chat.messages.append((rect.minY,text,false))}
+                    else if rect.maxX>bounds.maxX-bounds.width*0.08 && x>0.45 {chat.messages.append((rect.minY,text,true))}
+                }
+            }
+            continue
+        }
+        guard ["AXWindow","AXGroup","AXSplitGroup","AXScrollArea","AXList","AXTable","AXRow","AXCell","AXLayoutArea","AXOutline"].contains(role) else {continue}
+        let row=role=="AXRow" ? node : parentRow
+        let inList=inside || ["AXScrollArea","AXList","AXTable"].contains(role)
+        if let children=(value(node,"AXVisibleChildren") ?? value(node,"AXChildren")) as? [AXUIElement] {
+            for child in children.prefix(120).reversed(){queue.append((child,inList,row))}
+        }
+    }
+    return chat
+}
+func decode(_ base:String)->[String:String]? {
+    guard base.count<40000,let data=Data(base64Encoded:base) else {return nil}
+    return try? JSONDecoder().decode([String:String].self,from:data)
+}
+func work(_ req:[String:String],_ w:AXUIElement,_ pid:pid_t)->[String:Any] {
+    guard let chat=snapshot(w,pid) else {return ["error":"unavailable"]}
+    if req["op"]=="view" {return chat.payload()}
+    guard let key=req["peer"],let name=req["title"],!name.isEmpty,
+          let row=chat.contacts.first(where:{$0.key==key && $0.name==name}) else {return ["error":"changed"]}
+    if req["op"]=="choose" {
+        return ["ok":set(row.node,"AXSelected",kCFBooleanTrue)]
+    }
+    guard req["op"]=="send",chat.editable,chat.selected?.key==key,
+          let text=req["text"],!text.isEmpty,text.utf16.count<=4000,
+          value(chat.inputs[0],"AXValue") as? String == "" else {return ["error":"draft"]}
+    guard set(chat.inputs[0],"AXValue",text as CFString) else {return ["error":"draft"]}
+    // Never overwrite, clear or retry a draft if the conversation changed.
+    guard let live=snapshot(w,pid),live.editable,live.selected?.key==key,live.selected?.name==name,
+          CFEqual(live.inputs[0],chat.inputs[0]),CFEqual(live.sends[0],chat.sends[0]),
+          value(live.inputs[0],"AXValue") as? String == text,
+          value(live.sends[0],"AXEnabled") as? Bool == true else {return ["error":"review"]}
+    return ["ok":AXUIElementPerformAction(live.sends[0],"AXPress" as CFString) == .success]
+}
+func integrated(_ target:AXUIElement,_ window:AXUIElement,_ pid:pid_t)->Int32 {
+    guard let first=snapshot(window,pid),!first.messages.isEmpty || !first.contacts.isEmpty else {return 6}
+    guard set(target,"AXHidden",kCFBooleanTrue) else {return 6}
+    defer {_ = set(target,"AXHidden",kCFBooleanFalse)}
+    guard let probe=snapshot(window,pid),!probe.messages.isEmpty || !probe.contacts.isEmpty else {return 6}
+    say("attached")
+    var visible=false
+    while let line=readLine(),line != "close" {
+        guard value(target,"AXHidden") as? Bool == true,value(window,"AXRole") != nil else {break}
+        if line=="ping" || line=="raise" {continue}
+        let parts=line.split(separator:" ")
+        if parts.count==5 {visible=parts[4]=="1";continue}
+        guard parts.count==3,parts[0]=="workspace",let ticket=Int(parts[1]) else {continue}
+        let result:[String:Any]=autoreleasepool {
+            guard visible,let req=decode(String(parts[2])) else {return ["error":"hidden"]}
+            return work(req,window,pid)
+        }
+        if let data=try? JSONSerialization.data(withJSONObject:result) {
+            say("workspace "+String(ticket)+" "+data.base64EncodedString())
+        }
+    }
+    return 0
+}
 func run() -> Int32 {
     if CommandLine.arguments.contains("--self-test") {
         let w = CGRect(x:-1200,y:40,width:1000,height:700)
@@ -79,6 +203,18 @@ func run() -> Int32 {
             precondition(!incoming(CGRect(origin:p,size:CGSize(width:90,height:24)),w))
         }
         precondition(!signedLine(getpid()))
+        var test=Chat()
+        let node=AXUIElementCreateApplication(getpid())
+        test.contacts=[Contact(node:node,name:"Alice",top:0,selected:true)]
+        test.headings=["Bob"]
+        precondition(test.selected == nil)
+        test.headings=["Alice"]
+        precondition(test.selected?.name=="Alice" && !test.editable)
+        test.messages=[(30,"hello",false),(20,"hi",true)]
+        let data=try! JSONSerialization.data(withJSONObject:test.payload())
+        precondition(!data.isEmpty)
+        precondition(decode("bad") == nil)
+        say("PASS single-window transcript, ambiguous recipient and missing composer checks")
         say("PASS LINE geometry, excluded areas and foreign process rejection")
         return 0
     }
@@ -96,6 +232,7 @@ func run() -> Int32 {
           value(window,"AXFullScreen") as? Bool != true else {return 2}
     say("ready")
     guard readLine()=="attach" else {return 0}
+    if CommandLine.arguments.contains("--integrated") {return integrated(target,window,pid)}
     var shown = false
     var minimized = false
     defer {
