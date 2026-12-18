@@ -23,15 +23,19 @@ if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '^CN=LY 
 if($client.HasExited){exit 2}
 [LineWindow]::Run([long]$env:HT_WINDOW,[uint32]$env:HT_OWNER,$client.MainWindowHandle.ToInt64(),$client.Id)
 `;
-function connect(win,onEnd){
+function connect(win,onEnd,integrated=false){
   const mac=process.platform==='darwin';
-  const proc=mac?spawn('/usr/bin/xcrun',['swift',path.join(__dirname,'LineDock.swift')],{
+  const proc=mac?spawn('/usr/bin/xcrun',['swift',path.join(__dirname,'LineDock.swift'),...(integrated?['--integrated']:[])],{
     stdio:['pipe','pipe','ignore']
   }):spawn(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,stdio:['pipe','pipe','ignore'],
     env:{...process.env,HT_LINE_SOURCE:path.join(__dirname,'LineWindow.cs'),
       HT_OWNER:String(process.pid),HT_WINDOW:String(win.getNativeWindowHandle().readUInt32LE())}});
-  let ticket=0,request;
+  let ticket=0,request,workspace;
+  function complete(result={error:'unavailable'}){
+    if(!workspace)return;
+    clearTimeout(workspace.timer);workspace.resolve(result);workspace=null;
+  }
   function clearRead(text=''){
     if(!request)return;
     clearTimeout(request.timer);request.resolve(text);request=null;
@@ -44,20 +48,28 @@ function connect(win,onEnd){
     if(!finished&&!stopping&&proc.stdin.writable)proc.stdin.write(line+'\n');
   }
   function close(){
-    if(!finished&&!stopping){stopping=true;clearRead();proc.stdin.end('close\n');}
+    if(!finished&&!stopping){stopping=true;clearRead();complete();proc.stdin.end('close\n');}
     return done;
   }
   const ping=setInterval(()=>{if(attached)send('ping');},2000);
   const deadline=setTimeout(()=>{if(!attached)close();},mac?60000:20000);
   function finish(code){
     if(finished)return;
-    finished=true;clearRead();clearInterval(ping);clearTimeout(deadline);
-    resolveReady({ok:false,error:mac&&code===1?'无法运行 Mac 辅助程序，请检查 Xcode 命令行工具。':code===4?'请先在 Mac 系统设置的隐私与安全性中允许辅助功能，再重新连接。':code===5?'LINE 窗口无法贴合，请放大海拓主窗口后重试。':code===3?'无法验证 LINE 官方签名。':'请只保留一个正常大小的官方 LINE 主窗口，再点击连接。'});
+    finished=true;clearRead();complete();clearInterval(ping);clearTimeout(deadline);
+    resolveReady({ok:false,error:code===6?'LINE 未提供可读取的会话，请打开聊天后重试或改用窗口贴合。':mac&&code===1?'无法运行 Mac 辅助程序，请检查 Xcode 命令行工具。':code===4?'请先在 Mac 系统设置的隐私与安全性中允许辅助功能，再重新连接。':code===5?'LINE 窗口无法贴合，请放大海拓主窗口后重试。':code===3?'无法验证 LINE 官方签名。':'请只保留一个正常大小的官方 LINE 主窗口，再点击连接。'});
     resolveDone();onEnd();
   }
   proc.once('error',finish);proc.once('exit',finish);
   proc.stdin.on('error',()=>close());
   createInterface({input:proc.stdout}).on('line',line=>{
+    if(workspace&&line.startsWith('workspace '+workspace.id+' ')){
+      const payload=line.split(' ')[2];
+      try{
+        if(payload.length>1200000)return complete();
+        complete(JSON.parse(Buffer.from(payload,'base64').toString('utf8')));
+      }catch{complete();}
+      return;
+    }
     if(request&&line.startsWith('text '+request.id+' ')){
       const data=line.split(' ')[2];
       clearRead(data&&data.length<=12000?Buffer.from(data,'base64').toString('utf8'):'');
@@ -73,7 +85,14 @@ function connect(win,onEnd){
     }
   });
   let last;
-  return {ready,close,
+  return {ready,close,integrated,
+    workspace(command){
+      if(!integrated||!attached||finished||stopping||workspace)return Promise.resolve({error:'busy'});
+      return new Promise(resolve=>{
+        workspace={id:++ticket,resolve,timer:setTimeout(()=>complete(),5000)};
+        send('workspace '+ticket+' '+Buffer.from(JSON.stringify(command)).toString('base64'));
+      });
+    },
     read(){
       if(!attached||finished||stopping||request)return Promise.resolve('');
       return new Promise(resolve=>{
@@ -85,7 +104,8 @@ function connect(win,onEnd){
     layout(rect,visible){
     if(!attached)return;
     if(!visible)clearRead();
-    if(mac){
+    if(integrated)rect=[0,0,1,1];
+    else if(mac){
       const origin=win.getContentBounds();
       rect=[origin.x+rect[0],origin.y+rect[1],rect[2],rect[3]];
     }

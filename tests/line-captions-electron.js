@@ -41,6 +41,32 @@ app.whenReady().then(async()=>{
   assert.equal(await js('reads'),reads);
   assert.equal(await js("document.querySelector('.line-answer').textContent"),'');
   assert.equal(win.isVisible(),false);
+  await js(`(()=>{
+    pluginViews.get('line').onBeforeRender();
+    window.haituo.adapters.line.open=async()=>({ok:true,supported:true,mac:true,integrated:true,connected:true});
+    window.allowSend=false;window.sent=0;
+    window.haituo.adapters.line.workspace=async(_,p)=>{
+      if(p.op==='send'){sent++;return {ok:true};}
+      return {contacts:[{name:'Alice',selected:true,key:'11'}],peer:'11',title:'Alice',canSend:allowSend,
+        rows:[{text:'Hello',translation:p.auto?'你好':''},{text:'<b>safe</b>',out:true}]};
+    };
+    const root=pluginViews.get('line').build({id:'local:line-1'});
+    document.body.replaceChildren(root);
+    root.querySelector('.webch-host').style.height='320px';
+  })()`);
+  await until("document.querySelector('.line-theirs')?.textContent==='Hello'");
+  assert.equal(await js("document.querySelector('.line-mine').textContent"),'<b>safe</b>');
+  assert.ok(await js("document.querySelector('.line-editor textarea').disabled"));
+  await js("allowSend=true;mode='both';document.querySelector('input').click()");
+  await until("document.querySelector('.line-theirs')?.textContent==='Hello你好'");
+  await js("mode='translation'");
+  await until("document.querySelector('.line-theirs')?.textContent==='你好'");
+  await js("const draft=document.querySelector('.line-editor textarea');draft.value='draft';draft.dispatchEvent(new Event('input'));document.querySelector('.line-editor button').click()");
+  assert.equal(await js('sent'),0);
+  assert.equal(BrowserWindow.getAllWindows().length,1);
+  await js("pluginViews.get('line').onBeforeRender()");
+  assert.equal(await js("!!document.querySelector('.line-workspace')"),false);
+  console.log('PASS single window, read-only fallback, safe transcript rendering and no synthetic send');
   console.log('PASS opt-in, bilingual, translation only, failure fallback and stop');
 }).then(()=>app.exit(0),e=>{console.error(e);app.exit(1);});
 setTimeout(()=>app.exit(2),25000).unref();

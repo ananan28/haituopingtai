@@ -14,7 +14,7 @@ const brand = {
 
 const plugins=ipcRenderer.sendSync('plugins:list');
 const adapters=Object.fromEntries(plugins.filter(p=>p.kind==='native').map(({id,visibleCaptions})=>[id,{
-  ...(visibleCaptions?{caption:(key,options)=>ipcRenderer.invoke(id+':caption',key,options)}:{}),
+  ...(visibleCaptions?{workspace:(key,options)=>ipcRenderer.invoke(id+':workspace',key,options),caption:(key,options)=>ipcRenderer.invoke(id+':caption',key,options)}:{}),
   onGone:fn=>ipcRenderer.on(id+':gone',(_event,key)=>fn(key)),
   ...Object.fromEntries(['open','setBounds','setVisible','sleep','refresh','destroyAll'].map(method=>[method,(...args)=>ipcRenderer.invoke(id+':'+method,...args)]))
 }]));

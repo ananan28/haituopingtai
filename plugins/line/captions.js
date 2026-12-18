@@ -20,13 +20,12 @@ function captions(translate=localTranslate){
       if(!source||source.length>2000||!/[a-z\u3400-\u9fff]/iu.test(source)){
         last=null;return {};
       }
-      if(last?.source===source&&last.lang===lang&&last.engine===engine)return last.value;
+      if(last?.source===source&&last.lang===lang&&last.engine===engine&&last.until>Date.now())return last.value;
       last=null;
       const answer=await translate(source,lang,engine,undefined,{current,background:true});
       if(!current()||(await bridge.read()).trim()!==source||!current())return {};
-      if(!answer?.ok)return {source,error:answer?.error||'本机翻译暂不可用'};
-      const value={source,translation:answer.text};
-      last={source,lang,engine,value};
+      const value=answer?.ok?{source,translation:answer.text}:{source,error:answer?.error||'本机翻译暂不可用'};
+      last={source,lang,engine,value,until:answer?.ok?Infinity:Date.now()+8000};
       return value;
     }finally{inFlight=false;}
   }

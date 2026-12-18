@@ -143,9 +143,9 @@ func snapshot(_ window:AXUIElement,_ pid:pid_t)->Chat? {
         guard ["AXWindow","AXGroup","AXSplitGroup","AXScrollArea","AXList","AXTable","AXRow","AXCell","AXLayoutArea","AXOutline"].contains(role) else {continue}
         let row=role=="AXRow" ? node : parentRow
         let inList=inside || ["AXScrollArea","AXList","AXTable"].contains(role)
-        if let children=(value(node,"AXVisibleChildren") ?? value(node,"AXChildren")) as? [AXUIElement] {
-            for child in children.prefix(120).reversed(){queue.append((child,inList,row))}
-        }
+        var children=value(node,"AXVisibleChildren") as? [AXUIElement] ?? []
+        if children.isEmpty {children=value(node,"AXChildren") as? [AXUIElement] ?? []}
+        for child in children.prefix(120).reversed(){queue.append((child,inList,row))}
     }
     return chat
 }
@@ -176,7 +176,7 @@ func integrated(_ target:AXUIElement,_ window:AXUIElement,_ pid:pid_t)->Int32 {
     guard let first=snapshot(window,pid),!first.messages.isEmpty || !first.contacts.isEmpty else {return 6}
     guard set(target,"AXHidden",kCFBooleanTrue) else {return 6}
     defer {_ = set(target,"AXHidden",kCFBooleanFalse)}
-    guard let probe=snapshot(window,pid),!probe.messages.isEmpty || !probe.contacts.isEmpty else {return 6}
+    guard value(target,"AXHidden") as? Bool == true,let probe=snapshot(window,pid),!probe.messages.isEmpty || !probe.contacts.isEmpty else {return 6}
     say("attached")
     var visible=false
     while let line=readLine(),line != "close" {

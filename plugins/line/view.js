@@ -10,11 +10,129 @@
     api.setVisible(id,false);
   }
   function destroy(id){teardown();api.sleep(id);}
+  function integratedView(host,acc,auto,hint){
+    const box=document.createElement('div');
+    box.className='line-workspace';
+    box.innerHTML=`<nav aria-label="LINE 会话"></nav>
+      <section><strong class="line-peer"></strong><div class="line-history"></div>
+      <div class="line-editor"><textarea rows="2" maxlength="4000" placeholder="输入回复或粘贴核对后的译文"></textarea>
+      <button type="button" class="hp-primary" disabled>发送</button></div>
+      <small role="status"></small></section>`;
+    host.append(box);
+    const list=box.querySelector('nav'),history=box.querySelector('.line-history'),peerLabel=box.querySelector('strong');
+    const input=box.querySelector('textarea'),send=box.querySelector('button'),status=box.querySelector('small');
+    const drafts=new Map();
+    let peer='',title='',running=false,epoch=0,timer,busy=false,rendered='',contacts='',canSend=false,action=false;
+    function refreshButton(){
+      send.disabled=action||!canSend||!peer||!input.value.trim();
+      input.disabled=action||!canSend;
+    }
+    function changePeer(key,name){
+      if(peer===key&&name===title)return;
+      if(peer){
+        const key=JSON.stringify([peer,title]);
+        drafts.delete(key);
+        if(input.value)drafts.set(key,input.value);
+        if(drafts.size>20)drafts.delete(drafts.keys().next().value);
+      }
+      peer=key;title=name;
+      peerLabel.textContent=title||'当前聊天';
+      input.value=peer?drafts.get(JSON.stringify([peer,title]))||'':'';
+      rendered='';status.textContent='';
+    }
+    const error={draft:'请检查官方输入框是否已有草稿。',review:'已停止发送，请断开后在 LINE 中核对草稿。',changed:'会话已变化，请重新选择。',unavailable:'无法确认结果，请断开并检查 LINE。'};
+    async function act(cmd){
+      if(action||!running)return;
+      const stamp=++epoch;
+      clearTimeout(timer);action=true;refreshButton();
+      status.textContent=cmd.op==='send'?'正在请求 LINE 发送…':'正在切换会话…';
+      while(busy&&stamp===epoch)await new Promise(resolve=>setTimeout(resolve,30));
+      if(!running||stamp!==epoch)return;
+      const r=await api.workspace(acc.id,cmd).catch(()=>({error:'unavailable'}));
+      if(stamp!==epoch)return;
+      if(r.ok&&cmd.op==='send'){
+        drafts.delete(JSON.stringify([peer,title]));input.value='';
+        status.textContent='已点击 LINE 发送，请在会话中核实。';
+      }else status.textContent=r.ok?'':error[r.error]||'操作未确认，请检查 LINE。';
+      action=false;canSend=false;refreshButton();schedule(250);
+    }
+    input.oninput=refreshButton;
+    send.onclick=e=>{
+      if(!e.isTrusted||send.disabled)return;
+      act({op:'send',peer,title,text:input.value});
+    };
+    function draw(data,prefs){
+      changePeer(data.peer,data.title);
+      canSend=data.canSend===true&&!!peer&&!!title;refreshButton();
+      const signature=JSON.stringify(data.contacts);
+      if(contacts!==signature){
+        contacts=signature;list.replaceChildren();
+        for(const c of data.contacts){
+          const b=document.createElement('button');
+          b.type='button';b.textContent=c.name;b.title=c.name;
+          b.setAttribute('aria-current',String(c.selected));
+          b.onclick=()=>{if(!c.selected)act({op:'choose',peer:c.key,title:c.name});};
+          list.append(b);
+        }
+        if(!data.contacts.length)list.textContent='暂无可识别会话';
+      }
+      hint.textContent=data.unsupported?'请切换到离线中英翻译或内置短语。':canSend?
+        '仅显示客户端提供的消息。发送前请核对会话。':'未能唯一确认收件人、输入框或发送按钮，当前只读。';
+      const sig=JSON.stringify([data.rows,prefs.mode,auto.checked]);
+      if(sig===rendered)return;
+      const follow=!rendered||history.scrollHeight-history.scrollTop-history.clientHeight<50;
+      rendered=sig;history.replaceChildren();
+      for(const row of data.rows){
+        const bubble=document.createElement('article');
+        bubble.className=row.out?'line-mine':'line-theirs';
+        const translated=auto.checked&&row.translation;
+        const append=(s,tag)=>{const p=document.createElement(tag);p.textContent=s;p.dir='auto';bubble.append(p);};
+        if(row.out||!translated||prefs.mode!=='translation')append(row.text,'p');
+        if(translated)append((row.out?'回译 · ':'')+translated,'div');
+        history.append(bubble);
+      }
+      if(!data.rows.length)history.textContent='暂无可读取的文字消息。可断开后选择窗口贴合。';
+      if(follow)history.scrollTop=history.scrollHeight;
+    }
+    function schedule(ms){clearTimeout(timer);if(running)timer=setTimeout(tick,ms);}
+    async function tick(){
+      if(!running||action)return;
+      if(busy)return schedule(120);
+      const stamp=epoch;
+      const {lang,engine,back}=ChatPanel.preferences(acc);
+      busy=true;
+      const data=await api.workspace(acc.id,{op:'view',auto:auto.checked,lang,engine,back:back!==false}).catch(()=>({error:'unavailable'}));
+      busy=false;
+      if(stamp!==epoch||!running)return;
+      const prefs=ChatPanel.preferences(acc);
+      if(!data.error&&data.rows&&prefs.lang===lang&&prefs.engine===engine)draw(data,prefs);
+      else if(data.error!=='busy'){
+        canSend=false;refreshButton();history.replaceChildren();list.replaceChildren();rendered=contacts='';
+        hint.textContent='等待 LINE 提供可读取的聊天内容…';
+      }
+      schedule(800);
+    }
+    return {
+      toggle(){if(action)return;epoch++;rendered='';history.replaceChildren();schedule(0);},
+      visible(on){
+        if(on===running)return;
+        running=on;
+        if(on)schedule(0);
+        else{
+          epoch++;clearTimeout(timer);action=false;canSend=false;refreshButton();
+          list.replaceChildren();history.replaceChildren();contacts=rendered='';
+          api.workspace(acc.id,{op:'stop'}).catch(()=>{});
+        }
+      },
+      destroy(){this.visible(false);drafts.clear();box.remove();}
+    };
+  }
   function build(acc,isValid,actions){
     teardown();
     const root=document.createElement('div');
     root.className='em webch-embed';
     root.innerHTML=`<header class="em-head"><strong>LINE · 个人版</strong>
+      <select id="line-mode" class="fx-select" aria-label="LINE 显示方式" hidden><option value="integrated">单窗口聊天</option><option value="dock">窗口贴合</option></select>
       <button id="line-connect" class="hp-ghost" type="button" disabled hidden>连接已打开的 LINE</button></header>
       <div class="webch-host"><div class="webch-loading">
       <strong>LINE 桌面版</strong><p role="status"></p>
@@ -27,6 +145,8 @@
     const host=root.querySelector('.webch-host'),note=root.querySelector('[role=status]'),button=root.querySelector('button');
     const id=acc.id,auto=root.querySelector('input'),hint=root.querySelector('small');
     const source=root.querySelector('.line-source'),answer=root.querySelector('.line-answer');
+    const mode=root.querySelector('#line-mode'),loading=root.querySelector('.webch-loading');
+    let workspace;
     let generation=0,timer,showing=false;
     function stop(){
       generation++;clearTimeout(timer);auto.checked=false;
@@ -35,10 +155,12 @@
       api.caption(id,{active:false}).catch(()=>{});
     }
     auto.onchange=()=>{
+      if(workspace)return workspace.toggle();
       if(!auto.checked)return stop();
       const stamp=++generation;
       const valid=()=>active?.root===root&&root.isConnected&&stamp===generation&&showing&&auto.checked;
       hint.hidden=true;
+      let unchanged=0;
       answer.textContent='正在识别可见文字…';
       async function poll(){
         if(!valid())return;
@@ -49,10 +171,11 @@
         if(lang===prefs.lang&&engine===prefs.engine){
           const raw=prefs.mode==='translation'&&r.translation?'':r.source||'';
           const translated=r.translation||r.error||'没有识别到可翻译的文字，可在右栏粘贴来信。';
+          unchanged=raw===source.textContent&&translated===answer.textContent?unchanged+1:0;
           if(raw!==source.textContent)source.textContent=raw;
           if(translated!==answer.textContent)answer.textContent=translated;
         }else source.textContent=answer.textContent='';
-        timer=setTimeout(poll,1050);
+        timer=setTimeout(poll,unchanged<3?550:unchanged<10?1000:1500);
       }
       poll();
     };
@@ -64,19 +187,30 @@
       if(!visible&&auto.checked)stop();
       if(visible)api.setBounds(id,{x,y,width,height});
       api.setVisible(id,visible);
+      workspace?.visible(visible);
     }
     const watch=new MutationObserver(layout),resize=new ResizeObserver(layout);
-    function show(connected,msg){
+    function show(connected,msg,integrated){
+      mode.disabled=!!connected;
+      workspace?.destroy();workspace=null;
+      loading.hidden=!!(connected&&integrated);
+      if(connected&&integrated){
+        mode.value='integrated';hint.hidden=false;
+        workspace=integratedView(host,acc,auto,hint);
+        workspace.visible(showing);
+      }else hint.textContent='开启后读取聊天区左侧最新可见文字。请在登录完成后开启。';
       auto.disabled=!connected;
       if(!connected&&auto.checked)stop();
       button.textContent=connected?'断开并还原窗口':'连接已打开的 LINE';
       note.textContent=msg||'打开一个普通大小的官方 LINE 窗口后点击连接。仅支持当前桌面账号，断开会还原原窗口。';
     }
-    active={root,id,watch,resize,show,stop};
+    active={root,id,watch,resize,show,stop(){workspace?.destroy();stop();}};
     api.open(id).then(r=>{
       if(active?.root!==root)return;
       if(!r?.ok){note.textContent='请在本机模式下启用此插件。';return;}
-      show(r.connected,r.mac?'Mac 贴合模式需要辅助功能权限。请保留一个普通大小的 LINE 主窗口，断开时会还原位置。':r.supported?'':'当前系统仅支持右栏手动翻译。');
+      mode.hidden=!r.mac;
+      if(r.connected&&!r.integrated)mode.value='dock';
+      show(r.connected,r.mac?'单窗口模式将隐藏官方窗口，读取可访问的会话名称和消息，在海拓内显示。请先登录并打开聊天。需要辅助功能权限。':r.supported?'':'当前系统仅支持右栏手动翻译，暂不支持桌面窗口连接。',r.integrated);
       button.hidden=!r.supported;button.disabled=false;
       watch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
       resize.observe(host);layout();
@@ -84,8 +218,8 @@
     button.onclick=async()=>{
       button.disabled=true;
       try{
-        const r=await api.refresh(id);
-        show(r?.connected,r?.ok?'':r?.error||'连接失败，请确认窗口状态。');
+        const r=await api.refresh(id,mode.hidden?'dock':mode.value);
+        show(r?.connected,r?.ok?'':r?.error||'连接失败，请确认窗口状态。',r?.integrated);
       }catch{show(false,'桌面连接不可用。');}
       finally{button.disabled=false;}
     };

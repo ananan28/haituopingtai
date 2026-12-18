@@ -36,3 +36,13 @@ test('empty and nonlinguistic lines dropped, otherwise use local translation',as
   const result=await c.poll({read:async()=>'你好'},'en','phrases',()=>true);
   assert.equal(result.translation,'Hello');
 });
+
+test('failed translation backs off for the same line but the next message runs immediately',async()=>{
+  let calls=0,line='first';
+  const service=captions(async()=>{calls++;return {ok:false,error:'miss'};});
+  const poll=()=>service.poll({read:async()=>line},'en','phrases',()=>true);
+  assert.equal((await poll()).error,'miss');
+  await poll();
+  assert.equal(calls,1);
+  line='next';await poll();assert.equal(calls,2);
+});

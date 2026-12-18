@@ -24,7 +24,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Check opt-in LINE captions with disposable fixtures
         run: |
-          node --test tests/line-captions.test.js
+          node --test tests/line-captions.test.js tests/line-workspace.test.js
           npx --no-install electron tests/line-captions-electron.js
       - name: Install CPU worker dependencies
         run: |
