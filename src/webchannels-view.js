@@ -106,7 +106,8 @@
         </div>
         <div class="em-actions">
           <span class="em-embed-note webch-note" data-web-origin></span>
-          <button type="button" class="hp-ghost" data-webch="home" title="保留当前登录会话，返回官方入口">返回入口</button>
+          ${plugin?.loginUrl?'<button type="button" class="hp-ghost" data-webch="login">官方登录</button>':''}
+          <button type="button" class="hp-ghost" data-webch="home" title="保留当前登录会话，返回官方入口">${plugin?.loginUrl?'返回会话':'返回入口'}</button>
           <button class="bar-icon" type="button" data-em-refresh data-webch="refresh" title="刷新">${SVG.refresh}</button>
           <button class="bar-icon" type="button" data-webch="sleep" title="休眠并释放内存">${SVG.sleep}</button>
           <button class="bar-icon" type="button" data-webch="more" title="账号菜单">${SVG.more}</button>
@@ -137,7 +138,7 @@
         if(active) active.failed=false;
         active && (active.opened = true);
         loadingEl.classList.add('is-hidden');
-        statusEl.textContent = '已加载 · ' + label;
+        statusEl.textContent = ev.detail?.login?'请在官方页面完成验证，再返回会话':'已加载 · ' + label;
         syncVisibility();
       } else if (ev.type === 'did-fail-load') {
         if (active) active.failed = true;
@@ -197,8 +198,10 @@
       if (active) active.failed = false;
       loadingEl.classList.remove('is-hidden');
       loadingText.textContent = '正在刷新…';
-      statusEl.textContent = home?'正在返回官方入口…':'刷新中…';
+      statusEl.textContent = home==='login'?'正在打开官方登录页…':home?'正在返回官方入口…':'刷新中…';
     }
+    const login=root.querySelector('[data-webch="login"]');
+    if(login)login.onclick=()=>reload('login');
     root.querySelector('[data-webch="home"]').onclick=()=>reload(true);
     root.querySelector('[data-webch="refresh"]').onclick=()=>reload(false);
     root.querySelector('[data-webch="sleep"]').addEventListener('click', () => {

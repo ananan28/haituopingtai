@@ -13,7 +13,7 @@ const fixture=`<!doctype html><meta charset="utf-8"><main id="main"><header clas
   <div class="bubble"><div class="message"><span class="translatable-message">谢谢</span></div></div>
   <div class="bubble is-out"><div class="message"><span class="translatable-message">谢谢</span></div></div>
   <p><span id="text">你好，今天有时间吗？</span></p>
-  <form><input type="password"></form>
+  <form hidden><input type="password"></form>
   <footer><div class="input-message-input ql-editor" contenteditable="true" role="textbox"></div></footer>
   <button id="manual">Send locally</button><output></output><div id="counter">0</div></main>
   <script>
@@ -32,7 +32,7 @@ async function until(fn){
 }
 async function testBubbles(win){
   const {invokePage,createAssist}=require(path.join(root,'src/chat-assist'));
-  const ids=['whatsapp','telegram','signal','facebook','messenger','instagram','tiktok','twitter','google-voice','google-voice-biz','textnow','textfree','zalo','line-biz','line-works'];
+  const ids=['whatsapp','telegram','signal','facebook','messenger','instagram','tiktok','twitter','xchat','google-voice','google-voice-biz','textnow','textfree','zalo','line-biz','line-works'];
   const registry=process.argv.includes('--fixtures-only')?{
     active:ids.map(id=>require(path.join(root,'plugins',id,'plugin.json'))),
     groups:new Map(ids.map(id=>[id,id]))
@@ -53,7 +53,7 @@ async function testBubbles(win){
     twitter:'<div data-testid="messageEntry" data-direction="incoming"><span data-testid="tweetText">你好</span></div>',
     tiktok:'<div data-e2e="chat-item" data-direction="incoming"><span data-e2e="chat-message-text">你好</span></div>'
   };
-  Object.assign(layouts,directions,{messenger:directions.facebook,instagram:directions.facebook,textfree:layouts.textnow});
+  Object.assign(layouts,directions,{xchat:directions.twitter,messenger:directions.facebook,instagram:directions.facebook,textfree:layouts.textnow});
   const view=new WebContentsView({webPreferences:{sandbox:true,nodeIntegration:false}});
   const wc=view.webContents;
   win.contentView.addChildView(view);view.setBounds({x:0,y:0,width:600,height:500});
@@ -100,12 +100,22 @@ async function testBubbles(win){
         await load(html.replace('incoming','unknown'));
         assert.equal((await scan(true,true)).ok,false);
       }
+      const lexical='<main role="main"><div data-lexical-editor="true" role="textbox" contenteditable="true" aria-label="发送消息"></div></main>';
       const input={
+        facebook:lexical,messenger:lexical,instagram:lexical,
+        twitter:'<div data-testid="dmComposerTextInput"><div contenteditable="true"></div></div>',
+        xchat:'<div data-testid="dmComposerTextInput"><div contenteditable="true"></div></div>',
         tiktok:'<div data-e2e="message-input-area"><textarea></textarea></div>',
         'line-biz':'<div class="chat-input"><textarea></textarea></div>',
         'line-works':'<div class="write_area"><div contenteditable="true"></div></div>'
       }[p.id];
       if(input){
+        if(input===lexical){
+          await load(html.replace('data-direction="incoming"','data-is-self="false"'));
+          assert.equal((await scan(true,true)).out,false);
+          await load(html.replace('data-direction="incoming"','data-is-self="true"'));
+          assert.equal((await scan(true,true)).out,true);
+        }
         if(p.id==='tiktok'){
           await load(html.replace('data-direction="incoming"','data-is-self="false"').replace('chat-message-text','message-text'));
           assert.equal((await scan(true,true)).out,false);
@@ -296,13 +306,30 @@ async function run(win){
       assert.equal(await js("document.querySelector('#chat-draft').open"),false);
       assert.equal(await guest("localStorage.getItem('mock-login')"),null);
       await guest("localStorage.setItem('mock-login','"+acc.id+"');document.body.id='beforeReturn'");
+      if(p.loginUrl){
+        await js("document.querySelector('[data-webch=login]').click()");
+        await until(()=>!wc.isLoading()&&wc.getURL()===p.loginUrl);
+        await guest("getSelection().selectAllChildren(document.querySelector('#text'))");
+        assert.equal(await js("haituo.channel.assist('"+acc.id+"',{op:'pick'}).then(r=>r.ok)"),false);
+        assert.equal(BrowserWindow.getAllWindows().length,1);
+        console.log('PASS fixed login destination and login translation guard',p.id);
+      }
       await js("document.querySelector('[data-webch=home]').click()");
       await until(()=>!wc.isLoading()&&guest("!!document.querySelector('#text')&&!document.body.id"));
       assert.equal(await guest("localStorage.getItem('mock-login')"),acc.id);
+      if(require('../src/login-route').isLoginRoute(wc.getURL())){
+        const origin=p.id.startsWith('google-voice')?'https://voice.google.com':new URL(wc.getURL()).origin;
+        await wc.loadURL(origin+'/fixture-chat');
+      }
+      if(p.loginUrl){
+        await guest("document.querySelector('form').hidden=false;getSelection().selectAllChildren(document.querySelector('#text'))");
+        assert.equal(await js("haituo.channel.assist('"+acc.id+"',{op:'pick'}).then(r=>r.ok)"),false);
+        await guest("document.querySelector('form').hidden=true");
+      }
       assert.equal(await js("document.querySelector('#chat-text').value"),'');
       await js(`(()=>{const input=document.querySelector('#incoming-lang');input.value='en';input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
       await guest("getSelection().selectAllChildren(document.querySelector('#text'))");
-      if(p.id==='teams'){
+      if(['teams','slack','google-chat'].includes(p.id)){
         await js("document.querySelector('#chat-quick').click()");
         await until(()=>guest("document.querySelector('[data-ht-inline=manual]')?.textContent==='Hello, do you have time today?'"));
         await guest("getSelection().selectAllChildren(document.querySelector('#text'))");
@@ -403,7 +430,7 @@ app.once('browser-window-created',(_event,win)=>{
   win.hide();win.webContents.setBackgroundThrottling(false);
   win.webContents.once('did-finish-load',()=>run(win).then(()=>app.quit(),e=>{console.error(e);app.exit(1);}));
 });
-setTimeout(()=>app.exit(1),120000).unref();
+setTimeout(()=>app.exit(1),200000).unref();
 // Hide the test host before creation so it never takes desktop focus.
 const Module=require('node:module'),file=path.join(root,'main.js'),host=new Module(file);
 host.filename=file;host.paths=Module._nodeModulePaths(root);

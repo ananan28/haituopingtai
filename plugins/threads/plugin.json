@@ -49,5 +49,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "loginUrl": "https://www.threads.com/login"
 }

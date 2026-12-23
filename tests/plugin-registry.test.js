@@ -41,3 +41,18 @@ test('new web provider loads without editing the host and malformed neighbors ar
   assert.equal(result.web.get('example').url,'https://chat.example.invalid/');
   assert.deepEqual(result.local.map(a=>a.id),['local:example-1']);
 });
+
+test('fixed login destinations reject credentials, foreign hosts and non-HTTPS schemes',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ht-login-test-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  for(const [i,loginUrl] of ['http://chat.example.invalid/','https://bad.invalid/','https://fake@chat.example.invalid/','https://chat.example.invalid/login'].entries()){
+    const id='login-'+i,folder=path.join(root,id);
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder,'plugin.json'),JSON.stringify({api:1,id,name:id,kind:'web',
+      catalog:[{id}],hosts:['chat.example.invalid'],urls:{[id]:'https://chat.example.invalid/'},loginUrl}));
+  }
+  assert.deepEqual([...registry.discover(root).web.keys()],['login-3']);
+  const {isLoginRoute}=require('../src/login-route');
+  for(const p of registry.active.filter(p=>p.loginUrl))assert.ok(isLoginRoute(p.loginUrl),p.id);
+  assert.equal(isLoginRoute('https://www.facebook.com/messages/?next=/login'),false);
+});

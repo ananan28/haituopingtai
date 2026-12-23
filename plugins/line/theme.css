@@ -31,3 +31,7 @@
 .line-editor textarea{flex:1;resize:none;min-width:0;border-radius:8px;border:1px solid #8290ae55;background:transparent;color:inherit;padding:8px;font:inherit}
 .line-editor button:disabled{opacity:.45}
 .line-workspace section small:not(:empty){padding:0 12px 10px}
+
+.line-preview:not([hidden]){display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 14px;background:#06a95713}
+.line-preview span{overflow-wrap:anywhere;white-space:pre-wrap;max-height:100px;overflow:auto;user-select:text}
+.line-preview button{flex:none}

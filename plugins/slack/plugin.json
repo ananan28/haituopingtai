@@ -1,0 +1,47 @@
+{
+  "api": 1,
+  "id": "slack",
+  "name": "Slack",
+  "kind": "web",
+  "catalog": [
+    {
+      "id": "slack",
+      "name": "Slack",
+      "icon": "SL",
+      "tag": "商务",
+      "coming": false,
+      "order": 37
+    }
+  ],
+  "order": 37,
+  "styles": true,
+  "urls": {
+    "slack": "https://app.slack.com/client"
+  },
+  "hosts": [
+    "app.slack.com",
+    "slack.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "notice": "Slack 工作区试用 · 部分组织的登录跳转暂不支持，选中文字可翻译。",
+  "local": [
+    {
+      "id": "local:slack-1",
+      "name": "Slack 1",
+      "channel": "slack",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ]
+}

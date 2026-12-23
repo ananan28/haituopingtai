@@ -45,7 +45,9 @@ app.whenReady().then(async()=>{
     pluginViews.get('line').onBeforeRender();
     window.haituo.adapters.line.open=async()=>({ok:true,supported:true,mac:true,integrated:true,connected:true});
     window.allowSend=false;window.sent=0;
+    ChatPanel.preferences=()=>({lang:'zh-CN',engine:'phrases',mode,preview:true,out:'en',back:true});
     window.haituo.adapters.line.workspace=async(_,p)=>{
+      if(p.op==='preview')return {ok:true,text:'Hello'};
       if(p.op==='send'){sent++;return {ok:true};}
       return {contacts:[{name:'Alice',selected:true,key:'11'}],peer:'11',title:'Alice',canSend:allowSend,
         rows:[{text:'Hello',translation:p.auto?'你好':''},{text:'<b>safe</b>',out:true}]};
@@ -62,10 +64,35 @@ app.whenReady().then(async()=>{
   await js("mode='translation'");
   await until("document.querySelector('.line-theirs')?.textContent==='你好'");
   await js("const draft=document.querySelector('.line-editor textarea');draft.value='draft';draft.dispatchEvent(new Event('input'));document.querySelector('.line-editor button').click()");
+  await until("!document.querySelector('.line-preview').hidden");
+  assert.equal(await js("document.querySelector('.line-editor textarea').value"),'draft');
+  await js("document.querySelector('.line-preview button').click()");
+  assert.equal(await js("document.querySelector('.line-editor textarea').value"),'Hello');
   assert.equal(await js('sent'),0);
   assert.equal(BrowserWindow.getAllWindows().length,1);
   await js("pluginViews.get('line').onBeforeRender()");
   assert.equal(await js("!!document.querySelector('.line-workspace')"),false);
+  await js(`(()=>{
+    window.steps=[];
+    window.haituo.adapters.line.open=async()=>({ok:true,supported:true,mac:true,connected:false});
+    window.haituo.adapters.line.refresh=async(id,mode)=>{
+      steps.push(mode);
+      return {ok:true,connected:mode!=='disconnect',login:mode==='login',integrated:mode==='integrated'};
+    };
+    const root=pluginViews.get('line').build({id:'local:line-1'},()=>true);
+    document.body.replaceChildren(root);
+    root.querySelector('.webch-host').style.height='320px';
+  })()`);
+  await until("!document.querySelector('#line-connect').disabled");
+  await js("document.querySelector('#line-mode').value='login';document.querySelector('#line-connect').click()");
+  await until("!document.querySelector('#line-finish').hidden");
+  assert.equal(await js("document.querySelector('input').disabled"),true);
+  assert.equal(await js("!!document.querySelector('.line-workspace')"),false);
+  await js("document.querySelector('#line-finish').click()");
+  await until("!!document.querySelector('.line-workspace')");
+  assert.equal(await js("steps.join(',')"),'login,disconnect,integrated');
+  await js("pluginViews.get('line').onBeforeRender()");
+  console.log('PASS LINE official login mode, captions paused and manual transition');
   console.log('PASS single window, read-only fallback, safe transcript rendering and no synthetic send');
   console.log('PASS opt-in, bilingual, translation only, failure fallback and stop');
 }).then(()=>app.exit(0),e=>{console.error(e);app.exit(1);});

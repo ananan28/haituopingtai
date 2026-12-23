@@ -42,3 +42,20 @@ test('hidden requests and invalid send targets never reach the client',async()=>
   assert.ok((await f.service.handle(f.bridge,command,()=>false)).error);
   assert.deepEqual(f.commands,[]);
 });
+
+test('reply preview stays local and an old recipient cannot receive a delayed result',async()=>{
+  const work=Promise.withResolvers();
+  const f=fixture(()=>work.promise);
+  f.data.canSend=true;
+  const preview={op:'preview',peer:'123',title:'Test',text:'你好',engine:'offline',lang:'en'};
+  const call=opts=>f.service.handle(f.bridge,opts,()=>true);
+  assert.equal((await call(preview)).error,'invalid');
+  await f.view({auto:false});
+  assert.equal((await call({...preview,engine:'platform'})).error,'invalid');
+  const first=call(preview);
+  f.data.peer='234';await f.view({auto:false});
+  work.resolve({ok:true,text:'Hello'});
+  assert.equal((await first).error,'changed');
+  assert.equal((await call({...preview,peer:'234'})).text,'Hello');
+  assert.ok(f.commands.every(c=>c.op==='view'));
+});

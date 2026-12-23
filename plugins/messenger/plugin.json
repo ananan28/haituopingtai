@@ -52,8 +52,9 @@
       }
     }
   ],
-  "composer": "[role=\"main\"] [data-lexical-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]:is([aria-label=\"Message\"],[aria-label=\"消息\"],[aria-label=\"訊息\"])",
+  "composer": ":is(main,[role=\"main\"]) [data-lexical-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]:is([aria-label=\"Message\" i],[aria-label=\"消息\"],[aria-label=\"訊息\"],[aria-label=\"发送消息\"],[aria-label=\"傳送訊息\"],[aria-label=\"Type a message\" i],[aria-label=\"Message…\" i])",
   "chatTitle": "[role=\"main\"] [role=\"heading\"], [role=\"main\"] h2",
-  "inbound": "[role=\"main\"] [role=\"row\"]:is([data-direction=\"incoming\"],[data-testid=\"message-incoming\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))",
-  "outbound": "[role=\"main\"] [role=\"row\"]:is([data-direction=\"outgoing\"],[data-testid=\"message-outgoing\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))"
+  "inbound": ":is(main,[role=\"main\"]) [role=\"row\"]:is([data-is-self=\"false\"],[data-direction=\"incoming\"],[data-testid=\"message-incoming\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))",
+  "outbound": ":is(main,[role=\"main\"]) [role=\"row\"]:is([data-is-self=\"true\"],[data-direction=\"outgoing\"],[data-testid=\"message-outgoing\"]) [dir=\"auto\"]:not(:has([dir=\"auto\"]))",
+  "loginUrl": "https://www.facebook.com/login.php?next=https%3A%2F%2Fwww.facebook.com%2Fmessages%2F"
 }

@@ -37,7 +37,7 @@ function init({manager,enabled,getMainWindow}){
       s.untrack=manager.track('line',key,destroyAll);
       manager.attach('line',key,{webContents:wc,getVisible:()=>s.visible});
     }
-    return {ok:true,supported,mac:process.platform==='darwin',integrated:!!current.bridge?.integrated,connected:!!current.attached};
+    return {ok:true,supported,login:!!current.login,mac:process.platform==='darwin',integrated:!!current.bridge?.integrated,connected:!!current.attached};
   });
   function shown(win){
     return win&&!win.isDestroyed()&&win.isVisible()&&!win.isMinimized();
@@ -73,7 +73,7 @@ function init({manager,enabled,getMainWindow}){
   });
   handle('caption',async(win,opts)=>{
     const s=current,bridge=s?.bridge;
-    if(!s||bridge?.integrated)return {};
+    if(!s||s.login||bridge?.integrated)return {};
     if(opts?.active!==true){s.captions.reset();return {};}
     const revision=access.revision();
     const valid=()=>current===s&&s.bridge===bridge&&s.attached&&s.rect&&s.visible&&shown(win)&&
@@ -85,6 +85,8 @@ function init({manager,enabled,getMainWindow}){
     const s=current;
     if(!s||!s.visible||!s.rect||!supported)return {ok:false};
     if(s.bridge){await s.bridge.close();return {ok:true,connected:false};}
+    if(mode==='disconnect')return {ok:true,connected:false};
+    s.login=mode==='login';
     const events=['move','resize','hide','show','restore','minimize'];
     let scheduled;
     function follow(){
@@ -98,7 +100,7 @@ function init({manager,enabled,getMainWindow}){
       for(const event of events)win.removeListener(event,follow);
       win.removeListener('focus',raise);s.captions.reset();s.workspace.reset();
       win.removeListener('close',detach);
-      s.bridge=null;s.attached=false;
+      s.bridge=null;s.attached=false;s.login=false;
       if(current===s&&!win.isDestroyed())win.webContents.send('line:gone',key);
     },process.platform==='darwin'&&mode==='integrated');
     function detach(event){
@@ -116,7 +118,7 @@ function init({manager,enabled,getMainWindow}){
       return {ok:false,error:'连接已取消，请在 LINE 账号页重试。'};
     }
     s.attached=true;layout();
-    return {ok:true,connected:true,integrated:bridge.integrated};
+    return {ok:true,connected:true,login:s.login,integrated:bridge.integrated};
   });
   handle('sleep',destroyAll);
   handle('destroyAll',destroyAll);

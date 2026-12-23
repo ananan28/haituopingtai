@@ -80,13 +80,17 @@ function accountBrowser({win,scope,accountId,channel,report,helper,entryFile}){
       host=msg.host;failed=false;report(msg.type,{host});
     }else if(msg.type==='did-fail-load'){
       failed=true;report(msg.type,{desc:'请检查网络后刷新'});
-    }else if(msg.type==='navigation-blocked'||(msg.type==='did-finish-load'&&!failed))report(msg.type,{});
+    }else if(msg.type==='navigation-blocked'||(msg.type==='did-finish-load'&&!failed))report(msg.type,{login:msg.login===true});
   });
   Object.assign(wc,{
     isDestroyed:()=>disposed,mainFrame:{},getURL:()=>host+'#'+epoch,
     assist:command=>request('assist',{command}),focus(){surface?.focus();},
     insertText:text=>request('insert',{text}),send(){},
-    close:()=>close(),reload:()=>post('reload'),loadURL:async()=>{failed=false;post('home');}
+    close:()=>close(),reload:()=>post('reload'),loadURL:async url=>{
+      failed=false;
+      const login=require('./plugin-registry').web.get(channel)?.loginUrl;
+      post('home',{login:!!login&&url===login});
+    }
   });
   post('open',{channel,accountId});
   return {webContents:wc,setBounds:r=>{rect=r;layout();},setVisible:v=>{visible=!!v;layout();},

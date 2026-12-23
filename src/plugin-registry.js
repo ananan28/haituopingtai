@@ -19,6 +19,7 @@ function discover(root, disabled = false) {
         if (p.catalog.some(c=>c.art && !/^[a-z0-9-]+\.(svg|png)$/.test(c.art))) throw Error('art');
         if (p.kind==='web') {
           const urls=[...keys].map(k=>new URL(p.urls[k]));
+          if(p.loginUrl!==undefined)urls.push(new URL(p.loginUrl));
           if (urls.some(u=>u.protocol!=='https:' || u.username || u.password || u.port)) throw Error('url');
           p.hosts ??= [...new Set(urls.map(u=>u.hostname))];
           if (!Array.isArray(p.hosts) || p.hosts.some(h=>typeof h!=='string' || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(h))
@@ -37,7 +38,7 @@ function discover(root, disabled = false) {
           const extension=!process.argv.includes('--haituo-account-browser') && p.kind==='web' && fs.existsSync(path.join(dir,'web.js')) ? require(path.join(dir,'web.js')) : null;
           for(const key of keys) {
             groups.set(key,id);
-            if(p.kind==='web')web.set(key,{id,url:p.urls[key],hosts:p.hosts,preview:!!p.preview,extension});
+            if(p.kind==='web')web.set(key,{id,url:p.urls[key],loginUrl:p.loginUrl,hosts:p.hosts,preview:!!p.preview,extension});
           }
         }
         for(const key of keys)reserved.add(key);

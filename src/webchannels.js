@@ -2,6 +2,7 @@
 // 本模块只在主进程被 main.js 引入；纯函数（channelUrl / partitionFor / siteAllowed）无 electron 依赖，便于单测。
 const { WebContentsView, ipcMain, app } = require('electron');
 const { storageToken, accountAllowed } = require('./channel-identity');
+const {isLoginRoute}=require('./login-route');
 const {web,local} = require('./plugin-registry');
 const {useInstance,runtimeInfo}=require('./browser-mode');
 const extensions = new Set([...web.values()].map(p=>p.extension).filter(Boolean));
@@ -185,7 +186,7 @@ function createView(accountId, channel, prefs) {
     if(entry.failed) report('did-fail-load',{code,desc:'HTTP '+code});
     else report('page-response',{host:entry.host});
   });
-  wc.on('did-finish-load',()=>{if (!entry.failed) report('did-finish-load');});
+  wc.on('did-finish-load',()=>{if (!entry.failed) report('did-finish-load',{login:isLoginRoute(wc.getURL())});});
   wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
     if (isMainFrame && code!==-3) {
       entry.failed=true;
@@ -271,7 +272,12 @@ function init(options = {}) {
     const entry = views.get(accountId);
     if(!entry)return {ok:false,error:'请重新打开账号'};
     if(entry.view.webContents.isDestroyed())return createView(accountId,entry.channel,entry.incoming);
-    if(entry.failed || home===true) {
+    if(home==='login'){
+      const login=web.get(entry.channel)?.loginUrl;
+      if(!login)return {ok:false,error:'此平台请在官方入口登录'};
+      entry.failed=false;
+      entry.view.webContents.loadURL(login).catch(()=>{});
+    }else if(entry.failed || home===true) {
       entry.failed=false;
       entry.view.webContents.loadURL(entry.url).catch(()=>{});
     } else entry.view.webContents.reload();

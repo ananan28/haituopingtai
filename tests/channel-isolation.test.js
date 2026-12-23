@@ -109,6 +109,7 @@ function fixture(file) {
       if (name === './browser-mode' || name === '../../src/browser-mode') return require('../src/browser-mode');
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
+      if (name === './login-route')return require('../src/login-route');
       if (name === './chat-language')return require('../src/chat-language');
       if (name === './plugin-registry') {
         const registry=require('../src/plugin-registry');

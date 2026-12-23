@@ -49,5 +49,6 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "loginUrl": "https://www.facebook.com/login.php?next=https%3A%2F%2Fbusiness.facebook.com%2Flatest%2Finbox%2Fall"
 }

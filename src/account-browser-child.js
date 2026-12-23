@@ -48,7 +48,7 @@ async function open(channel,accountId){
     send({type:'page-response',host:new URL(url).hostname});
   });
   wc.on('did-fail-load',(_e,code,_reason,_url,main)=>{if(main&&code!==-3)send({type:'did-fail-load'});});
-  wc.on('did-finish-load',()=>{wc.session.flushStorageData();if(allowed(wc.getURL()))send({type:'did-finish-load'});});
+  wc.on('did-finish-load',()=>{wc.session.flushStorageData();if(allowed(wc.getURL()))send({type:'did-finish-load',login:!native&&require('./login-route').isLoginRoute(wc.getURL())});});
   win.once('closed',quit);
   if(offscreen){
     paint=require('./mac-account-paint').painter(win,send);
@@ -66,7 +66,11 @@ process.on('message',async request=>{
     if(op==='open'&&!config)return await open(request.channel,request.accountId);
     if(paint&&(op==='viewport'||op==='ack'))return paint(request);
     if(op==='activity'){if(!native)wc.setBackgroundThrottling(!request.visible);return;}
-    if(op==='home'){await wc.loadURL(config.url);return;}
+    if(op==='home'){
+      const dest=request.login===true&&!native?config.loginUrl:config.url;
+      if(!dest||!allowed(dest))throw Error();
+      await wc.loadURL(dest);return;
+    }
     if(op==='reload'){wc.reload();return;}
     if(op==='pid'){send({id,result:{browser:process.pid,renderer:wc.getOSProcessId(),chromium:process.versions.chrome,windows:BrowserWindow.getAllWindows().length,hidden:!win.isVisible(),offscreen:wc.isOffscreen()}});return;}
     if(!allowed(wc.getURL())||request.epoch!==epoch)throw Error();

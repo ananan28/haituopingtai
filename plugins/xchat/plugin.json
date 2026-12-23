@@ -25,7 +25,7 @@
   ],
   "preview": true,
   "defaultEnabled": false,
-  "notice": "通过 X 登录，聊天功能取决于账号权限。",
+  "notice": "X Chat · 仅识别带收发方向的文字，可选中翻译",
   "local": [
     {
       "id": "local:xchat-1",
@@ -44,5 +44,10 @@
         "density": 3
       }
     }
-  ]
+  ],
+  "loginUrl": "https://x.com/i/flow/login",
+  "composer": "[data-testid=\"dmComposerTextInput\"] [contenteditable=\"true\"]",
+  "chatTitle": "[data-testid=\"DM_Conversation_Header\"]",
+  "inbound": "[data-testid=\"messageEntry\"][data-direction=\"incoming\"] [data-testid=\"tweetText\"]",
+  "outbound": "[data-testid=\"messageEntry\"][data-direction=\"outgoing\"] [data-testid=\"tweetText\"]"
 }

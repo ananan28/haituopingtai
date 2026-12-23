@@ -7,6 +7,14 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
   const state=globalThis.__htAssist ||= {pairs:new Map()};
   const forbidden='input,textarea,select,form,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-ht-slot],[data-ht-inline],[data-testid="quoted-message"],[data-spoiler],.quoted-message,.reply,.ReplyMessage,.module-quote,.spoiler:not(.revealed),[aria-hidden="true"],button,script,style';
   const visible=node=>node?.isConnected && node.getClientRects().length>0;
+  if(location.protocol==='https:'&&!['clear','mode'].includes(op)){
+    const blocked=isLoginRoute(location.href)||
+      [...document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]')].some(visible);
+    if(blocked){
+      delete state.pick;delete state.next;delete state.reply;delete state.context;
+      return {ok:false,login:true};
+    }
+  }
   function messageKey(node){
     const row=node.closest('[data-message-id],[data-id],[data-mid]');
     return row&&(row.getAttribute('data-message-id')||row.getAttribute('data-id')||row.getAttribute('data-mid'));
@@ -159,7 +167,7 @@ function pageAction({op,token,text,translation,mode,composer,inbound,auto,chatTi
 
 // Reuse the isolated world's function, never a result or a command from another page.
 const installed=new WeakMap();
-const install='(globalThis.__htPageAction=('+pageAction.toString()+'))';
+const install='(globalThis.__htPageAction=(function(isLoginRoute){return '+pageAction.toString()+'})('+require('./login-route').isLoginRoute.toString()+'))';
 async function invokePage(wc,command){
   if(wc.assist)return wc.assist(command);
   const page=wc.mainFrame;
@@ -301,6 +309,7 @@ function createAssist({access,manager,registry,translate,local=localTranslate,in
       const token=require('node:crypto').randomUUID();
       const plugin=registry.active.find(p=>p.id===registry.groups.get(entry.channel));
       const selected=await invoke(wc,{op,token,chatTitle:plugin?.chatTitle});
+      if(selected.login)return {ok:false,error:'请先在官方页面完成登录并返回会话。'};
       if(!current()||!selected.ok)return {ok:false,error:'请选中一条文字消息，或粘贴到右栏。'};
       return {...selected,token};
     }

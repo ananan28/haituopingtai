@@ -30,9 +30,9 @@ const {accountBrowser,component}=require('../src/account-browser');
 const views=[];
 async function run(){
   const win=new BrowserWindow({show:false});
-  function open(id){
+  function open(id,channel='telegram-k'){
     const events=[];
-    const view=accountBrowser({win,scope:'fixture',accountId:id,channel:'telegram-k',
+    const view=accountBrowser({win,scope:'fixture',accountId:id,channel,
       report:type=>events.push(type),entryFile:__filename,helper:component()});
     view.events=events;views.push(view);view.setBounds({x:0,y:0,width:600,height:400});
     return view;
@@ -149,6 +149,14 @@ async function run(){
   assert.equal(await read(b),two);
   assert.equal(win.isVisible(),false);
   console.log('PASS restart preserves profile, crash leaves second browser running');
+  const tk=open('tk','tiktok');await ready(tk);
+  const initial=await read(tk),config=require('../src/plugin-registry').web.get('tiktok');
+  tk.events.length=0;await tk.webContents.loadURL(config.loginUrl);await ready(tk);
+  assert.equal((await tk.webContents.assist({op:'scan',token:'guard',inbound:'.message'})).login,true);
+  tk.events.length=0;await tk.webContents.loadURL(config.url);await ready(tk);
+  assert.equal(await read(tk),initial);
+  assert.equal((await tk.pids()).windows,1);
+  console.log('PASS isolated TikTok login round trip in one window');
 }
 function finish(code){for(const v of views)v.webContents.close();setTimeout(()=>app.exit(code),1500);}
 app.whenReady().then(run).then(()=>finish(0),e=>{console.error(e);finish(1);});

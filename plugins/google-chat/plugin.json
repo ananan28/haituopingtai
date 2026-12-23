@@ -1,0 +1,49 @@
+{
+  "api": 1,
+  "id": "google-chat",
+  "name": "Google Chat",
+  "kind": "web",
+  "catalog": [
+    {
+      "id": "google-chat",
+      "name": "Google Chat",
+      "icon": "GC",
+      "tag": "商务",
+      "coming": false,
+      "order": 36
+    }
+  ],
+  "order": 36,
+  "styles": true,
+  "urls": {
+    "google-chat": "https://chat.google.com/"
+  },
+  "hosts": [
+    "chat.google.com",
+    "accounts.google.com",
+    "mail.google.com"
+  ],
+  "preview": true,
+  "defaultEnabled": false,
+  "notice": "Google Chat · 浏览器登录由 Google 验证，选中文字可翻译。",
+  "local": [
+    {
+      "id": "local:google-chat-1",
+      "name": "Google Chat 1",
+      "channel": "google-chat",
+      "avatar": "",
+      "account": "本机账号 · 网页试接",
+      "status": "online",
+      "unread": 0,
+      "partition": "独立持久会话",
+      "loggedIn": false,
+      "demo": false,
+      "local": true,
+      "ui": {
+        "font": "md",
+        "density": 3
+      }
+    }
+  ],
+  "loginUrl": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fchat.google.com%2F"
+}

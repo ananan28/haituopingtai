@@ -43,5 +43,6 @@
       }
     }
   ],
-  "composer": "[data-slate-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]"
+  "composer": "[data-slate-editor=\"true\"][role=\"textbox\"][contenteditable=\"true\"]",
+  "loginUrl": "https://discord.com/login"
 }

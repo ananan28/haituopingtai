@@ -6,8 +6,9 @@ const {localTranslate}=require('../../src/chat-language');
 function workspace(translate=localTranslate){
   let scope='',epoch=0,pending=false,busy=false,latest=[],visible=new Set();
   const cache=new Map();
+  let recipient='',previewId=0;
   function reset(){
-    scope='';epoch++;latest=[];visible.clear();cache.clear();
+    scope='';epoch++;previewId++;recipient='';latest=[];visible.clear();cache.clear();
   }
   async function run(stamp,lang,engine,valid){
     if(busy)return;
@@ -30,6 +31,15 @@ function workspace(translate=localTranslate){
     if(!bridge?.integrated||!valid())return {error:'hidden'};
     const {op,peer,title,text,lang,engine,auto,back}=options||{};
     if(op==='stop'){reset();return {ok:true};}
+    if(op==='preview'){
+      const key=JSON.stringify([peer,title]);
+      if(!peer||recipient!==key||!['phrases','offline'].includes(engine)||!['en','zh-CN'].includes(lang)||
+         typeof text!=='string'||!text.trim()||text.length>4000)return {error:'invalid'};
+      const version=++previewId;
+      const current=()=>version===previewId&&valid()&&recipient===key;
+      const result=await translate(text,lang,engine,undefined,{current});
+      return current()?result:{error:'changed'};
+    }
     if(pending)return {error:'busy'};
     pending=true;
     try{
@@ -50,6 +60,7 @@ function workspace(translate=localTranslate){
       const enabled=auto===true&&['en','zh-CN'].includes(lang)&&['phrases','offline'].includes(engine);
       const next=JSON.stringify([data.peer,data.title,enabled,back===true,lang,engine]);
       if(next!==scope){reset();scope=next;}
+      recipient=data.canSend&&data.peer&&data.title?JSON.stringify([data.peer,data.title]):'';
       latest=[];
       for(const row of data.rows){
         if(!enabled||!row.text||row.text.length>2000||(row.out&&back!==true)||!/[a-z\u3400-\u9fff]/iu.test(row.text))continue;
