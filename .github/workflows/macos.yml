@@ -7,6 +7,11 @@ on:
       - 'scripts/prepare-signal-macos.js'
       - 'scripts/verify-package.js'
       - 'package.json'
+      - 'main.js'
+      - 'preload.js'
+      - 'src/**'
+      - 'signal/**'
+      - 'tests/**'
   workflow_dispatch:
 jobs:
   macos-arm64:
@@ -25,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm run prepare:signal
       - run: node scripts/prepare-signal-macos.js
+      - name: Host security regression
+        run: npm run test:vm
       - name: Local cache, IPC and isolation tests
         run: npm run test:whatsapp:store && npm run test:channels && npm run test:signal
       - name: Verify managed processes and background sessions
