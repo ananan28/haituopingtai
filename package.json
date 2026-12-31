@@ -13,7 +13,7 @@
     "test:ui": "electron platform-preview.tmp.js",
     "test:ocr": "node ocr-security.tmp.js",
     "ci": "npm run test:vm && npm run test:local && npm run test:db && npm run test:service && npm run test:channels && npm run test:messages && npm run test:whatsapp && npm run test:whatsapp:store && npm run test:whatsapp:frames && npm run test:whatsapp:electron && npm run test:signal && npm run test:ui && npm run test:ocr",
-    "test:channels": "node --test tests/channel-isolation.test.js",
+    "test:channels": "node --test tests/channel-isolation.test.js tests/channel-overlay.test.js",
     "test:package": "node scripts/verify-package.js",
     "test:messages": "node --test tests/message-store.test.js tests/messages-ipc.test.js",
     "prepare:signal": "node scripts/prepare-signal-native.js",
