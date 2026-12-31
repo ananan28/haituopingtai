@@ -6,6 +6,7 @@ const { storageToken, accountAllowed } = require('./channel-identity');
 const path = require('node:path');
 const translations = require('./translation-store');
 const waHooks = require('./wa-dom-hook');
+const runtime = require('./channel-runtime').shared;
 
 // 延迟引入 runtime-access：本文件顶层保持无副作用，避免单测时加载 auth/dotenv。
 let access = null;
@@ -89,20 +90,12 @@ function notify(accountId, type, detail) {
 
 function destroy(accountId) {
   const entry = views.get(accountId);
-  if (!entry) return;
-  translations.flush();
-  const win = mainWindow();
-  if (win) {
-    try { win.contentView.removeChildView(entry.view); } catch { /* 已移除则忽略 */ }
-  }
-  try {
-    if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
-  } catch { /* 关闭失败不阻断 */ }
-  views.delete(accountId);
-  senders.delete(entry.view.webContents.id);
+  if (!entry) return Promise.resolve();
+  return runtime.release(entry.view.webContents.id, 'account-closed');
 }
 
 function destroyAll() {
+  runtime.cancelGroup('webchannels');
   for (const id of Array.from(views.keys())) destroy(id);
 }
 
@@ -150,13 +143,16 @@ function createView(accountId, channel) {
   win.contentView.addChildView(view);
   const entry={view,channel,url,accountId,scope:getAccess().current().scope};
   views.set(accountId,entry);senders.set(wc.id,entry);
-  wc.on('destroyed',()=>senders.delete(wc.id));
+  runtime.register({view,window:win,accountId,channel,scope:entry.scope,
+    onRelease(reason){ if(reason==='renderer-gone')notify(accountId,'did-fail-load',{code:-1,desc:'会话中断，请刷新恢复'}); translations.flush(); if(views.get(accountId)===entry)views.delete(accountId); senders.delete(wc.id); },
+
+  });
   wc.on('did-start-navigation',()=>{if(channel.startsWith('whatsapp'))translations.flush();});
-  (async()=>{
+  runtime.run('webchannels', accountId, async()=>{
     if(channel.startsWith('whatsapp'))await waHooks.install(wc);
     if(wc.isDestroyed()||views.get(accountId)!==entry||getAccess().current()?.scope!==entry.scope)return;
     await wc.loadURL(url);
-  })().catch(()=>notify(accountId,'did-fail-load',{code:-1,desc:'渠道预加载或缓存初始化失败'}));
+  }, win).catch(()=>{ if(views.get(accountId)===entry)notify(accountId,'did-fail-load',{code:-1,desc:'渠道预加载或缓存初始化失败'}); });
 
   return { ok: true, url, created: true };
 }
@@ -166,7 +162,6 @@ function init(options = {}) {
 
   if (!registered) {
     registered = true;
-    app.on('before-quit', destroyAll);
     getAccess().onChange(destroyAll);
     require('../ipc').registerWhatsAppTranslations({app,ipcMain,access:getAccess(),resolve(event){
       const entry=senders.get(event?.sender?.id);if(!entry)return null;
@@ -187,14 +182,14 @@ function init(options = {}) {
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
     const bounds = clampBounds(rect);
-    if (bounds) entry.view.setBounds(bounds);
+    if (bounds) runtime.setBounds(entry.view.webContents.id, bounds);
     return { ok: true };
   });
   ipcMain.handle('webchannels:setVisible', (event, accountId, visible) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
-    entry.view.setVisible(Boolean(visible));
+    runtime.setVisible(entry.view.webContents.id, visible);
     return { ok: true };
   });
   ipcMain.handle('webchannels:sleep', (event, accountId) => {
@@ -205,7 +200,10 @@ function init(options = {}) {
   ipcMain.handle('webchannels:refresh', (event, accountId) => {
     if (!webAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
-    if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
+    if (!entry || entry.view.webContents.isDestroyed()) {
+      const account=getAccess().current()?.accounts?.find(a=>a.id===accountId);
+      return account ? createView(accountId,account.channel) : {ok:false,error:'会话未启动'};
+    }
     entry.view.webContents.reload();
     return { ok: true };
   });

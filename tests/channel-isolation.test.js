@@ -52,6 +52,8 @@ test('Signal sender mappings disappear when a view is destroyed', () => {
 });
 
 function fixture(file) {
+  const { ChannelRuntime } = require('../src/channel-runtime');
+  const runtime = new ChannelRuntime();
   const handlers = new Map();
   const app = new EventEmitter();
   let identity = { scope: 'server:one', demo: false, accountIds: ['a:b'] };
@@ -95,6 +97,7 @@ function fixture(file) {
       if (name === './index.js') return signal;
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
+      if (name.endsWith('channel-runtime')) return {shared:runtime};
       if (name === './translation-cache') return { register(options) { resolveTranslation = options.resolve; } };
       if (name === './translation-store') return {flush(){}};
       if (name === './wa-dom-hook') return {install:async()=>{}};
@@ -141,7 +144,7 @@ for (const file of ['src/webchannels.js', 'signal/channel.js']) {
     f.call('refresh', 'a:b');
     assert.equal(f.created.length, 1);
     assert.equal(f.created[0].reloads, 1);
-    f.call('sleep', 'a:b');
+    await f.call('sleep', 'a:b');
     assert.equal(f.created[0].webContents.isDestroyed(), true);
     if (file.startsWith('signal/')) assert.equal(profiles.profileForWebContents(f.created[0].webContents), null);
   });

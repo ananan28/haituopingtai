@@ -50,6 +50,9 @@ jobs:
       - name: Test channel isolation
         run: npm run test:channels
 
+      - name: Verify managed processes and background sessions
+        run: npm run test:runtime:electron
+
       - name: Test persistent message records
         run: npm run test:messages
 
@@ -72,6 +75,8 @@ jobs:
           name: haituo-whatsapp-diagnostics
           path: |
             artifacts/whatsapp/**
+            artifacts/runtime/**
+            docs/runtime-0.1.9-acceptance.md
             docs/whatsapp-0.1.8-acceptance.md
           if-no-files-found: warn
 

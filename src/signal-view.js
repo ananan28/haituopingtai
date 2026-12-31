@@ -60,6 +60,7 @@
     if (!active) return;
     if (active.ro) active.ro.disconnect();
     if (active.onWinResize) window.removeEventListener('resize', active.onWinResize);
+    if (active.unsub) active.unsub();
     active = null;
   }
 
@@ -121,7 +122,12 @@
     ro.observe(host);
     window.addEventListener('resize', onWinResize);
 
-    active = { acc, host, ro, onWinResize, statusEl, loadingEl, opened: false, failed: false };
+    const unsub=window.haituo.runtime?.onEvent(ev=>{
+      if(ev.accountId!==acc.id || !root.isConnected || active?.host!==host)return;
+      active.failed=true;loadingEl.classList.remove('is-hidden');
+      loadingText.textContent='会话中断，请刷新恢复';statusEl.textContent='会话中断';syncVisibility();
+    });
+    active = { acc, host, ro, onWinResize, unsub, statusEl, loadingEl, opened: false, failed: false };
 
     api.open(acc.id).then((res) => {
       if (!active || active.acc !== acc || !root.isConnected) return;

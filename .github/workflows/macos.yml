@@ -27,6 +27,8 @@ jobs:
       - run: node scripts/prepare-signal-macos.js
       - name: Local cache, IPC and isolation tests
         run: npm run test:whatsapp:store && npm run test:channels && npm run test:signal
+      - name: Verify managed processes and background sessions
+        run: npm run test:runtime:electron
       - name: WhatsApp first-frame fixture
         run: npm run test:whatsapp:frames
       - name: Signal native SQLCipher and isolated views
@@ -43,7 +45,7 @@ jobs:
           hdiutil verify dist/*.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: haituo-commercial-0.1.8-macOS-arm64
+          name: haituo-commercial-0.1.9-macOS-arm64
           path: |
             dist/*.dmg
             dist/SHA256-macOS-arm64.txt
@@ -55,4 +57,6 @@ jobs:
           name: haituo-whatsapp-diagnostics-macOS-arm64
           path: |
             artifacts/whatsapp/**
+            artifacts/runtime/**
+            docs/runtime-0.1.9-acceptance.md
             docs/whatsapp-0.1.8-acceptance.md

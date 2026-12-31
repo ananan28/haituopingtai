@@ -8,6 +8,8 @@ const crypto = require('node:crypto');
 const { ProfileRuntime } = require('../signal/profile-runtime');
 const profiles = require('../signal/profiles');
 const signal = require('../signal/index.js');
+const { ChannelRuntime } = require('../src/channel-runtime');
+const channels = new ChannelRuntime();
 let runtime, directory, win;
 const views = [];
 app.disableHardwareAcceleration();
@@ -39,7 +41,11 @@ async function run() {
       const value = typeof details === 'object' ? details.message : message;
       if (String(value).includes('Uncaught')) report.errors.push(String(value).slice(0, 2000));
     });
-    win.contentView.addChildView(view); view.setBounds({ x: 0, y: 0, width: 1200, height: 800 });
+    win.contentView.addChildView(view);
+    channels.register({view,window:win,accountId,channel:'signal',scope:identity.scope,
+      workerIds:()=>entry.client.worker.threadId>0?[entry.client.worker.threadId]:[],
+      onRelease:()=>profiles.unbindWebContents(view.webContents),dispose:()=>runtime.close(entry.profile)});
+    view.setBounds({ x: 0, y: 0, width: 1200, height: 800 });
     await view.webContents.loadFile(path.join(signal.ROOT, 'background.html'));
     view.webContents.send('activate');
     const state = await view.webContents.executeJavaScript(`(async()=>{const end=Date.now()+20000;while(Date.now()<end){const text=document.body.innerText;const splash=!!document.querySelector('.app-loading-screen--before-app-load');if(typeof window.startApp==='function'&&!splash&&text.trim())return {bridge:true,text:text.slice(0,2000),splash};await new Promise(r=>setTimeout(r,100));}return {context:!!window.SignalContext,text:document.body.innerText.slice(0,2000),html:document.querySelector('#app-container')?.innerHTML.slice(0,2500),splash:!!document.querySelector('.app-loading-screen--before-app-load')};})()`);
@@ -51,6 +57,10 @@ async function run() {
     report.checks.push(accountId + ': real Signal renderer initialized in a host view');
     view.setVisible(false);
   }
+  channels.setHostVisible(win,true);
+  for(let i=0;i<50;i++) for(const view of views) channels.setVisible(view.webContents.id,true);
+  assert.equal(channels.snapshot().channels.filter(e=>e.visible).length,1);
+  report.checks.push('100 managed switches between real Signal renderers, preserving native profiles');
   assert.equal(BrowserWindow.getAllWindows().length, 1, 'No independent Signal window may be created');
   assert.equal(report.errors.length, 0, 'No unhandled renderer or preload errors');
   assert.equal(views.length, 2);
@@ -59,12 +69,14 @@ async function run() {
 }
 app.whenReady().then(run).then(async () => {
   console.log('PASS Signal embedded UI: ' + JSON.stringify(report));
-  for (const view of views) if (!view.webContents.isDestroyed()) view.webContents.close();
+  await channels.shutdown();
+  assert.equal(channels.entries.size,0);
+  assert.equal(runtime.entries.size,0);
   await runtime.closeAll();
   win?.destroy();
   await fs.rm(directory, { recursive: true, force: true }); app.exit(0);
 }, async error => {
   console.error(error, JSON.stringify(report));
-  for (const view of views) if (!view.webContents.isDestroyed()) view.webContents.close();
+  await channels.shutdown();
   if (runtime) await runtime.closeAll(); win?.destroy(); app.exit(1);
 });

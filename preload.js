@@ -18,6 +18,13 @@ contextBridge.exposeInMainWorld('haituo', {
     put: (value) => ipcRenderer.invoke('messages:put', value),
     translate: (value) => ipcRenderer.invoke('messages:translate', value)
   },
+  runtime: {
+    snapshot: () => ipcRenderer.invoke('channels:runtime'),
+    onEvent: cb => {
+      const listener=(_event,payload)=>cb(payload);ipcRenderer.on('channels:event',listener);
+      return ()=>ipcRenderer.removeListener('channels:event',listener);
+    }
+  },
   system: { fonts: () => ipcRenderer.invoke('system:fonts') },
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),
