@@ -19,7 +19,14 @@ const localKey = crypto.randomBytes(32);
 const localEncryption = { isEncryptionAvailable: () => true,
   encryptString(value) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', localKey, iv); return Buffer.concat([iv, c.update(value), c.final(), c.getAuthTag()]); },
   decryptString(value) { const c = crypto.createDecipheriv('aes-256-gcm', localKey, value.subarray(0, 12)); c.setAuthTag(value.subarray(-16)); return Buffer.concat([c.update(value.subarray(12, -16)), c.final()]).toString(); } };
-const report = { checks: [], errors: [] };
+const report = { checks: [], errors: [], blockers: [], realAccounts: 'UNTESTED' };
+function recordError(value) {
+  if(String(value).includes('SocketManager build expired')) {
+    if(!report.blockers.includes('BUNDLED_SIGNAL_CORE_EXPIRED'))report.blockers.push('BUNDLED_SIGNAL_CORE_EXPIRED');
+    return;
+  }
+  report.errors.push(String(value).slice(0,2000));
+}
 async function run() {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'haituo-signal-view-'));
   app.setPath('userData', directory);
@@ -36,10 +43,10 @@ async function run() {
     const view = new WebContentsView({ webPreferences: { ...signal.rendererPreferences(entry.profile), partition: 'persist:test-' + entry.profile } });
     views.push(view); profiles.bindWebContents(view.webContents, entry.profile);
     view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    view.webContents.on('preload-error', (_event, _file, error) => { report.errors.push(error.message); console.error('Signal preload error', error); });
+    view.webContents.on('preload-error', (_event, _file, error) => { recordError(error.message); console.error('Signal preload error', error); });
     view.webContents.on('console-message', (_event, details, message) => {
       const value = typeof details === 'object' ? details.message : message;
-      if (String(value).includes('Uncaught')) report.errors.push(String(value).slice(0, 2000));
+      if (String(value).includes('Uncaught')) recordError(value);
     });
     win.contentView.addChildView(view);
     channels.register({view,window:win,accountId,channel:'signal',scope:identity.scope,
@@ -54,7 +61,8 @@ async function run() {
     assert.ok(!state.splash, 'Signal renderer must advance past its initial splash');
     assert.equal(state.bridge, true, 'Signal preload must expose its real startApp bridge');
     assert.ok(state.text.trim(), 'Signal must render an actual installer or conversation UI');
-    report.checks.push(accountId + ': real Signal renderer initialized in a host view');
+    if(report.blockers.length)assert.ok(state.text.includes('Failed to connect to server'), 'Expired core must surface its connection error');
+    report.checks.push(accountId + ': real Signal renderer mounted in host; pairing ' + (report.blockers.length ? 'BLOCKED (expired core)' : 'UNTESTED'));
     view.setVisible(false);
   }
   channels.setHostVisible(win,true);
@@ -68,11 +76,14 @@ async function run() {
   report.checks.push('two isolated views inside one host window; no legacy desktop main loaded');
 }
 app.whenReady().then(run).then(async () => {
-  console.log('PASS Signal embedded UI: ' + JSON.stringify(report));
+  console.log('PASS Signal renderer lifecycle (not account acceptance): ' + JSON.stringify(report));
+  if(report.blockers.length)console.log('BLOCKED Signal pairing: bundled core expired; no expiry override applied.');
   await channels.shutdown();
   assert.equal(channels.entries.size,0);
   assert.equal(runtime.entries.size,0);
   await runtime.closeAll();
+  const evidence=path.resolve('artifacts/runtime');await fs.mkdir(evidence,{recursive:true});
+  await fs.writeFile(path.join(evidence,'signal-view-evidence.json'),JSON.stringify(report,null,2));
   win?.destroy();
   await fs.rm(directory, { recursive: true, force: true }); app.exit(0);
 }, async error => {

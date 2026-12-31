@@ -21,6 +21,10 @@
 
 真实 WhatsApp / Telegram / Signal 账号登录、长期后台通知与收发、特定 Mac 机器的资源占用，仍需真机验收。本地 fixture 无法证明真实平台在后台永不延迟。没有以固定百分比宣称 CPU / 内存降低，也没有宣称能承载任意数量账号。
 
+## 实测发现的连接阻塞
+
+捆绑 Signal 核心的 buildExpiration 已到期，2027 年回归出现 SocketManager build expired，真实 renderer 会显示连接错误。原生数据库与视图生命周期可独立验证，但配对/联网状态标为 BLOCKED，不能当作真实收发通过。没有修改有效期或绕过检查；恢复连接需要升级并适配官方核心。诊断报告把这项已知过期错误单列为 blocker，其他渲染错误仍失败。
+
 ## 仍有的限制
 
 - Electron 的 renderer / GPU / utility 进程与每账号数据库 worker 属于必要隔离，目标是统一管理和回收，并非强行合为一个 OS 进程。工作集统计不能当作去重后的物理内存总量。
