@@ -7,8 +7,10 @@ const https = require('node:https');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const asar = require('@electron/asar');
-const yaml = require('js-yaml');
 const VERSION = '8.39.3';
+// Pinned after official manifest, ARM64 binary and Developer ID verification.
+const ARCHIVE = 'signal-desktop-mac-arm64-8.39.3.zip';
+const ARCHIVE_SHA512 = 'Yf7YjjCWMbK9WXiP1+q7to7sHjCNyMX54p84cR3xHD+xe3E70qCN4onPbve9HXjUpIuKIvLl0hbA9SzgxzYCGQ==';
 const ADAPTERS = ['index.js','preload.js','profile-runtime.js','sql-client.js','service.js','profiles.js','channel.js','translation-policy.js','optional-resources.js','translation-preload.js'];
 function get(url, destination, redirects = 0) {
   const parsed = new URL(url);
@@ -29,11 +31,7 @@ async function main(){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'haituo-official-signal-'));
  const evidence=path.resolve('artifacts/signal-core');await fs.mkdir(evidence,{recursive:true});
  try{
-  const manifestPath=path.join(temp,'latest-mac.yml');await get('https://updates.signal.org/desktop/latest-mac.yml',manifestPath);
-  const manifest=yaml.load(await fs.readFile(manifestPath,'utf8'));
-  if(manifest.version!==VERSION)throw new Error('Official manifest is '+manifest.version+'; expected '+VERSION+'; reverify release before updating');
-  const item=manifest.files?.find(item=>typeof item.url==='string' && item.url.includes('-mac-arm64-') && item.url.endsWith('.zip'));
-  if(!item || !/^[A-Za-z0-9._-]+\.zip$/.test(item.url) || !item.url.includes(VERSION) || typeof item.sha512!=='string')throw new Error('Unexpected official release manifest');
+  const item={url:ARCHIVE,sha512:ARCHIVE_SHA512};
   const archive=path.join(temp,item.url);await get('https://updates.signal.org/desktop/'+item.url,archive);
   const sha512=await digest(archive,'sha512');if(sha512!==item.sha512)throw new Error('Official SHA512 mismatch');
   const extracted=path.join(temp,'official');await fs.mkdir(extracted);execFileSync('ditto',['-x','-k',archive,extracted]);
