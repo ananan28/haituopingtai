@@ -1,0 +1,22 @@
+name: Commercial payment backend
+on:
+  push:
+    branches: [codex/whatsapp-persistent-bubbles]
+    paths: ['backend/payments/**', '.github/workflows/payments-backend.yml']
+  pull_request:
+    paths: ['backend/payments/**', '.github/workflows/payments-backend.yml']
+jobs:
+  persistent-ledger-and-protocols:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/payments/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --prefix backend/payments
+      - run: npm test --prefix backend/payments
