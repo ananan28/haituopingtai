@@ -1,0 +1,30 @@
+begin;
+do $$declare merchant uuid:=gen_random_uuid();staff uuid:=gen_random_uuid();alien uuid:=gen_random_uuid();admin uuid:=gen_random_uuid();agent uuid:=gen_random_uuid();new_user uuid:=gen_random_uuid();mid uuid;othermid uuid;port uuid;aid uuid;model uuid;req uuid:=gen_random_uuid();r jsonb;lease uuid;denied boolean;i uuid;before_count bigint;begin
+insert into auth.users(id,email,email_confirmed_at)values(merchant,'quota-m@example.test',now()),(staff,'quota-s@example.test',now()),(alien,'quota-x@example.test',now()),(admin,'quota-a@example.test',now()),(agent,'quota-agent@example.test',now()),(new_user,'quota-new@example.test',now());
+insert into public.ht_agents(name)values('quota agent')returning id into aid;
+insert into public.ht_merchants(name,characters)values('quota merchant',20)returning id into mid;insert into public.ht_merchants(name)values('alien merchant')returning id into othermid;
+insert into public.ht_users(id,name,role,merchant_id,agent_id,char_limit)values(merchant,'merchant','merchant',mid,null,100),(staff,'staff','staff',mid,null,3),(alien,'alien','merchant',othermid,null,100),(admin,'admin','admin',null,null,100),(agent,'agent','agent',null,aid,100);
+r=public.ht_translation_control(staff,'port_save',jsonb_build_object('name','unlimited account','channel','whatsapp'));port=(r->>'id')::uuid;
+-- No per-employee account assignment is required, no account-count plan quota exists.
+r=public.ht_translation_control(staff,'client_context');if jsonb_array_length(r->'ports')<>1 then raise exception 'Staff requires per-account assignment';end if;
+r=public.ht_translation_reserve(staff,req,port,repeat('a',64),2);lease=(r->>'lease')::uuid;
+if(select characters from public.ht_merchants where id=mid)<>18 then raise exception 'Reservation failed';end if;
+denied=false;begin perform public.ht_translation_reserve(staff,gen_random_uuid(),port,repeat('b',64),2);exception when others then denied=true;end;if not denied then raise exception 'Concurrent staff quota overspend';end if;
+perform public.ht_translation_finish(staff,req,lease,false);if(select characters from public.ht_merchants where id=mid)<>20 then raise exception 'Failure not refunded';end if;
+r=public.ht_translation_reserve(staff,req,port,repeat('a',64),2);lease=(r->>'lease')::uuid;perform public.ht_translation_finish(staff,req,lease,true);perform public.ht_translation_finish(staff,req,lease,true);
+if(select char_used from public.ht_users where id=staff)<>2 or(select characters from public.ht_merchants where id=mid)<>18 then raise exception 'Success charged twice';end if;
+r=public.ht_translation_reserve(staff,req,port,repeat('a',64),2);if r->>'state'<>'replay' then raise exception 'Idempotent replay failed';end if;
+denied=false;begin perform public.ht_translation_reserve(staff,req,port,repeat('b',64),2);exception when others then denied=true;end;if not denied then raise exception 'Content fingerprint mismatch accepted';end if;
+denied=false;begin perform public.ht_translation_reserve(alien,gen_random_uuid(),port,repeat('a',64),1);exception when others then denied=true;end;if not denied then raise exception 'Foreign merchant account accepted';end if;
+denied=false;begin perform public.ht_translation_control(alien,'staff_quota',jsonb_build_object('id',staff,'limit',100));exception when others then denied=true;end;if not denied then raise exception 'Foreign staff management accepted';end if;
+r=public.ht_translation_control(admin,'model_save','{"name":"fixture","provider":"openai","model":"fixture-model","enabled":true}'::jsonb);model=(r->>'id')::uuid;
+denied=false;begin perform public.ht_translation_control(merchant,'staff_quota',jsonb_build_object('id',staff,'limit',3,'allowedModels',jsonb_build_array(model)));exception when others then denied=true;end;if not denied then raise exception 'Merchant expanded platform model grant';end if;
+perform public.ht_translation_control(admin,'model_grant',jsonb_build_object('merchant_id',mid,'model_id',model,'allowed',true));perform public.ht_translation_control(merchant,'staff_quota',jsonb_build_object('id',staff,'limit',3,'allowedModels',jsonb_build_array(model)));r=public.ht_models_execution(staff);if jsonb_array_length(r)<>1 or r->0 ? 'key' then raise exception 'Model grant or credential isolation failed';end if;
+r=public.ht_invitation_action(agent,'invite_create','{"max_uses":1}'::jsonb);i=(r->>'id')::uuid;perform public.ht_invitation_action(new_user,'join_invite',jsonb_build_object('token',i,'name','invited merchant'));
+if not exists(select 1 from public.ht_users u join public.ht_merchants m on m.id=u.merchant_id where u.id=new_user and m.agent_id=aid) then raise exception 'Invite attribution failed';end if;
+denied=false;begin perform public.ht_invitation_action(new_user,'join_invite',jsonb_build_object('token',i,'name','rebind'));exception when others then denied=true;end;if not denied then raise exception 'Existing user rebound';end if;
+if(select uses from public.ht_invites where id=i)<>1 then raise exception 'Invite usage count';end if;
+if exists(select 1 from information_schema.columns where table_schema='public'and table_name='ht_translation_jobs'and column_name in('question','text','translation','result','key'))then raise exception 'Cloud contains chat body storage';end if;
+end$$;
+select 'PASS: account-count independent access, staff auto-access, quota reservation, simultaneous held-quota bound, refund on failure, exactly-once success, replay, fingerprint binding, tenant isolation, staff management isolation, model grant ceiling, no credential return, automatic invite attribution, rebind rejection, invite use limit, no chat content storage' as result;
+rollback;

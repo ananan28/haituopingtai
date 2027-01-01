@@ -6,26 +6,33 @@ The PostgreSQL schema and `commercial-api` Edge Function are deployed. Function 
 
 ## Included
 
-- Six roles: platform admin, merchant, agent, support, finance, operations. A second merchant verifies isolation.
+- Seven roles include platform admin, merchant, agent, support, finance, operations and merchant staff. A second merchant verifies isolation.
 - Password login, token refresh, logout, user creation via official Auth admin API, role binding, account enable/disable, own password change.
 - Persistent merchant and agent/subagent records, plan and character-pack catalog, USD test orders, idempotent test credit, transactionally updated wallet/character grants, paired debit/credit journal and test commissions.
 - Cross-account merchant/support threads, replies, acceptance and close. Finance cannot read support messages. These are support tickets, not social-platform messages.
 - Collection configuration drafts, maintenance records, audit trail.
 - Admin translation rule storage and a 41-target-language UI catalog plus auto detection. Settings do not yet propagate into desktop clients; the catalog does not certify provider language support.
 
+## Commercial web console
+Serve `web-console/` as the static root. Keep the origin allowlist in edge.ts aligned with the hosted console. The preview has no Supabase session and uses fixture data only. Themes a/b/c/d use the same client-side 24-line simulation, adapted from the supplied Haituo dashboard. The authenticated console lists model configuration, enablement, key availability and average latency when sampled. The five simulated monitors have no live telemetry feed.
+
+For a new database apply schema, controls, translation, staff-profile, staff-models, quota-lock, invitations, characters-only, model-pools, usage, pool-families and inbox SQL files in order. Avoid replaying already applied migrations. Package edge.ts as index.ts alongside translation-core.mjs and notifications.mjs. Retain JWT verification. Provider credentials are server environment values named by credentialName. The current schema supports 20 slots per provider. Character-based costs are estimates.
+
+Admin-only notification_drafts and notification_save persist optional destinations and event selections in ht_settings under notify_telegram and notify_whatsapp. Delivery is always disabled. No notification worker, sending or webhook registration is performed. Reserve HAITUO_TELEGRAM_BOT_TOKEN and HAITUO_WHATSAPP_ACCESS_TOKEN in server secrets for future delivery. Never put a token into draft fields or the browser. Before enabling WhatsApp verify recipient opt-in and the approved template. UI presets group operations and finance events.
+
 ## Verification
 
-`verify.sql` runs in a transaction and rolls back its fixture users and transactions. Covers 17 invariants including scope isolation, duplicate credit, character grants, support conversations, disabled actors and RPC grants. Separate HTTP checks verify seven actual Auth logins and role snapshots. `HTTP-TEST-RESULTS.txt` records the live integration exercise. UI tests: `node console.test.cjs` covers 37 role/page renders and HTML escaping. Login page visually checked in cloud browser.
+`verify.sql` runs in a transaction and rolls back its fixture users and transactions. Covers 17 invariants including scope isolation, duplicate credit, character grants, support conversations, disabled actors and RPC grants. Separate HTTP checks verify eight actual Auth logins and role snapshots. `HTTP-TEST-RESULTS.txt` records the live integration exercise. UI tests: `node console.test.cjs` covers 50 role/page renders and HTML escaping. Login page visually checked in cloud browser.
 
 ## Remaining limits
 
 - **Real payment acceptance is disabled.** Orders, receipts and balances in this console are explicitly test mode. No real collection QR is generated. The existing `backend/payments/` chain adapters have not been integrated into this PostgreSQL console; RPC credentials, collection addresses, live FX, Alipay credentials and actual settlement verification are still required.
-- Desktop WhatsApp/Telegram/Signal/Viber integration was not changed or rebuilt in this deployment. The existing 0.1.7 platform-translation entry was not disabled. Real model execution, retry/fallback config delivery and client quota consumption are not connected to this console yet.
+- Desktop WhatsApp/Telegram/Signal/Viber integration was not changed or rebuilt in this deployment. The existing 0.1.7 platform-translation entry was not disabled. Provider keys and live social-account acceptance are pending.
 - Existing translation limitations remain: successful translations need immediate transactional local-cache commit; blank new-session first-send can lack chatId. Backfill from message data-id/conversation header, or stage by account+port+sentKey and attach chatId once observed. This deployment does not claim these are fixed.
 - Test character totals do not implement a production expiring-grant consumption allocator, refunds, withdrawal/commission payout, multi-level commission splitting or production backup/restore verification.
-- Six role-specific interfaces share one deployment and login URL, with authorization enforced by the backend. Manual support polls at 8 seconds; WebSocket realtime and push notifications are not implemented.
+- Seven role-specific interfaces share one deployment and login URL, with authorization enforced by the backend. Manual support polls at 8 seconds; WebSocket realtime and push notifications are not implemented.
 - Service status cards distinguish deployed components from missing integrations. Maintenance tasks are persistent records, not server control commands.
-- Existing website under `/` remains the in-memory product-review prototype; `/console.html` is the database-backed console. Role UI checks use fixtures; only HTTP/database checks validate real persistence and permissions. A complete browser workflow across all roles is not yet verified.
+- The website under `/` links to the product review prototype under `/#admin/overview` and isolated templates at `/preview.html?theme=a#monitor`; `/console.html` is the database-backed console. Role UI checks use fixtures; only HTTP/database checks validate real persistence and permissions. A complete browser workflow across all roles is not yet verified.
 
 ## Portability
 
