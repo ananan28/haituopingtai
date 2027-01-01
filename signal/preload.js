@@ -11,3 +11,5 @@ window.addEventListener('unhandledrejection', event => {
   ipcRenderer.send('signal:renderer-error', String(error?.stack || error || 'Unknown Signal renderer error').slice(0, 12000));
 });
 require('./bundles/preload/wrapper.js');
+
+require('./translation-preload').install({window,document,ipc:ipcRenderer});

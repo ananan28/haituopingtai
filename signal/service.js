@@ -135,9 +135,10 @@ function mount({ electron, runtime, profiles, access, translationStore, translat
   let channelTranslate;
   handle('signal:translation:config', () => ({ enabled:!access.current()?.local && access.can('translate') && Boolean(getTranslationClient()),lang:'zh-CN' }));
   handle('signal:translation:request', async (entry, _event, value) => {
-    if(!value || typeof value!=='object' || Object.keys(value).some(key=>!['messageId','lang'].includes(key)) || typeof value.messageId!=='string' || !value.messageId || value.messageId.length>512)throw new Error('Invalid Signal message translation');
+    if(!value || typeof value!=='object' || Object.keys(value).some(key=>!['messageId','lang','sourceRevision'].includes(key)) || typeof value.messageId!=='string' || !value.messageId || value.messageId.length>512)throw new Error('Invalid Signal message translation');
     const message=await entry.client.sqlRead('getMessageById',value.messageId);
     if(!message || typeof message.body!=='string' || !message.body.trim() || typeof message.conversationId!=='string')throw new Error('Signal text message unavailable');
+    if(value.sourceRevision && require('../src/translation-store').sourceHash(message.body)!==value.sourceRevision)throw new Error('Signal message revision changed');
     if(!channelTranslate){
       const {createChannelTranslation}=require('../src/channel-translation');
       channelTranslate=createChannelTranslation({access,store:translationStore || require('../src/translation-store').init(app),
