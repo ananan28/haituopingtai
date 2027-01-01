@@ -1,0 +1,6 @@
+HTTP order idempotency PASS
+HTTP merchant credit denied PASS
+HTTP duplicate financial credit prevented PASS
+HTTP cross-role support conversation persisted PASS
+HTTP other merchant access denied PASS
+HTTP credited order and unique ledger PASS
