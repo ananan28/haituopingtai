@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 40
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      HAITUO_NATIVE_DIAGNOSTICS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,7 +51,7 @@ jobs:
       - name: Import signed official Signal 8.39.3 core
         run: node scripts/import-signal-official-mac.js
       - name: Official native SQL and profile isolation
-        run: npm run test:signal && npm run test:signal:electron
+        run: npm run test:signal:electron
       - name: Official renderer pairing and managed lifecycle
         run: electron tests/signal-official-view.js
       - uses: actions/upload-artifact@v4

@@ -48,12 +48,14 @@ async function main(){
   const config=JSON.parse(await fs.readFile(path.join(core,'config/local-production.json'),'utf8'));
   if(!(config.buildCreation>0 && config.buildExpiration>Date.now() && config.buildExpiration>config.buildCreation))throw new Error('Official release itself is expired or has invalid build metadata');
   for(const file of ['background.html','bundles/preload/wrapper.js','bundles/preload/main.js','bundles/workers/sql.js'])await fs.access(path.join(core,file));
+  await fs.writeFile(path.join(evidence,'layout.json'),JSON.stringify({build:await fs.readdir(path.join(core,'build')),workers:await fs.readdir(path.join(core,'bundles/workers'))},null,2));
   const root=path.resolve('signal');const adapters=new Map();for(const file of ADAPTERS)adapters.set(file,await fs.readFile(path.join(root,file)));
   // Generate only locale expansion expected by the existing host IPC, from official compact locale data.
   const keys=JSON.parse(await fs.readFile(path.join(core,'_locales/keys.json'),'utf8'));
   const values=JSON.parse(await fs.readFile(path.join(core,'_locales/en/values.json'),'utf8'));
   if(keys.length!==values.length)throw new Error('Official locale keys and values differ');
   await fs.writeFile(path.join(core,'_locales/en/messages.json'),JSON.stringify(Object.fromEntries(keys.map((key,i)=>[key,{messageformat:values[i]}]))));
+  await fs.writeFile(path.join(evidence,'sql-worker-header.txt'),(await fs.readFile(path.join(core,'bundles/workers/sql.js'),'utf8')).slice(0,8000));
   await fs.rm(path.join(core,'bundles/main.js'),{force:true}); // no independent official desktop main/window manager
   await fs.rm(root,{recursive:true,force:true});await fs.rename(core,root);
   for(const [file,bytes] of adapters)await fs.writeFile(path.join(root,file),bytes);

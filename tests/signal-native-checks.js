@@ -4,10 +4,12 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { ProfileRuntime } = require('../signal/profile-runtime');
+const { ProfileSqlClient } = require('../signal/sql-client');
+const { Worker } = require('node:worker_threads');
 
 async function nativeChecks(safeStorage) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'haituo-signal-p4-'));
-  const runtime = new ProfileRuntime({ directory, safeStorage });
+  const runtime = new ProfileRuntime({ directory, safeStorage, ...(process.env.HAITUO_NATIVE_DIAGNOSTICS === '1' ? { clientFactory:()=>new ProfileSqlClient({workerFactory:file=>{const worker=new Worker(file);worker.on('error',error=>console.error('Official worker diagnostic:',error.stack));return worker;}}) } : {}) });
   try {
     const [a, b] = await Promise.all([runtime.open('server:merchant-one', 'signal:account'), runtime.open('server:merchant-two', 'signal:account')]);
     assert.notEqual(a.profile, b.profile);
