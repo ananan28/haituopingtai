@@ -12,7 +12,7 @@ function text(value,name,max=512,empty=false) {
 }
 function address(v,chat=true) {
   const a={accountId:text(v?.accountId,'account'),platform:text(v?.platform,'platform',64),portId:text(v?.portId,'port',128)};
-  if(!['whatsapp','whatsapp-pure','whatsapp-business'].includes(a.platform))throw new Error('WhatsApp only');
+  if(!['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(a.platform))throw new Error('Unsupported translation platform');
   if(chat)a.chatId=text(v?.chatId,'chat');
   return a;
 }

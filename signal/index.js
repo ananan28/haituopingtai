@@ -32,7 +32,7 @@ let loaded = false;
 
 function mount() {
   if (loaded) return false;
-  require('./service').mount({ electron: require('electron'), runtime: getRuntime(), profiles, access: require('../runtime-access') });
+  require('./service').mount({ electron: require('electron'), runtime: getRuntime(), profiles, access: require('../runtime-access'), getTranslationClient:()=>require('../auth').getClient() });
   loaded = true;
   return true;
 }

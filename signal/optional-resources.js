@@ -2,9 +2,9 @@
 // Public resources only, declared by the verified official core; no renderer URLs.
 const fs=require('node:fs/promises'),path=require('node:path'),https=require('node:https');
 const {createHash,randomBytes}=require('node:crypto');
-function remote(url,size){
+function remote(url,size,certificateAuthority){
  return new Promise((resolve,reject)=>{
-  const request=https.get(url,response=>{
+  const request=https.get(url,certificateAuthority?{ca:certificateAuthority}:{},response=>{
    if(response.statusCode!==200){response.resume();reject(new Error('Optional resource download failed'));return;}
    const chunks=[];let received=0;
    response.on('data',chunk=>{received+=chunk.length;if(received>size)response.destroy(new Error('Optional resource exceeds declaration'));else chunks.push(chunk);});
@@ -13,7 +13,7 @@ function remote(url,size){
  });
 }
 class OptionalResources {
- constructor({declarations,directory,fetchBuffer=remote}){this.declarations=declarations;this.directory=directory;this.fetchBuffer=fetchBuffer;this.pending=new Map();}
+ constructor({declarations,directory,fetchBuffer,certificateAuthority}){this.declarations=declarations;this.directory=directory;this.fetchBuffer=fetchBuffer || ((url,size)=>remote(url,size,certificateAuthority));this.pending=new Map();}
  get(name){
   if(typeof name!=='string'||!Object.hasOwn(this.declarations,name))return Promise.resolve(undefined);
   if(!/^[a-zA-Z0-9_.-]{1,160}$/.test(name)||name.includes('..'))return Promise.reject(new Error('Invalid resource name'));

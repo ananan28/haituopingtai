@@ -17,7 +17,7 @@ const emojiIndex = Buffer.from(JSON.stringify(Object.entries(fs.existsSync(path.
 }))));
 let mounted = false;
 
-function mount({ electron, runtime, profiles, access }) {
+function mount({ electron, runtime, profiles, access, translationStore, translate, getTranslationClient = () => null }) {
   if (mounted) return;
   const { app, ipcMain, nativeTheme, clipboard, systemPreferences } = electron;
   const senderEntry = event => {
@@ -108,7 +108,7 @@ function mount({ electron, runtime, profiles, access }) {
   handle('getMenuOptions', () => ({ development: false, includeSetup: true }));
   handle('get-media-access-status', (_entry, _event, type) => ['microphone', 'camera', 'screen'].includes(type) ? systemPreferences.getMediaAccessStatus(type) : 'denied');
   const resourceManifest=fs.existsSync(path.join(ROOT,'build/optional-resources.json')) ? read('build/optional-resources.json') : null;
-  const resourceStore=resourceManifest ? new (require('./optional-resources').OptionalResources)({declarations:resourceManifest,directory:path.join(app.getPath('userData'),'SignalPublicResources')}) : null;
+  const resourceStore=resourceManifest ? new (require('./optional-resources').OptionalResources)({declarations:resourceManifest,directory:path.join(app.getPath('userData'),'SignalPublicResources'),certificateAuthority:config.certificateAuthority}) : null;
   handle('OptionalResourceService:getData', (_entry, _event, id) => {
     if(resourceStore)return resourceStore.get(id);
     if (id === 'emoji-font.woff2') return fs.readFileSync(path.join(ROOT, 'fonts/emoji.woff2'));
@@ -132,6 +132,20 @@ function mount({ electron, runtime, profiles, access }) {
   });
   handle('caisheng:get-translation-config', () => ({ ...translationPolicy, nativeTheme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', darkTheme: nativeTheme.shouldUseDarkColors }));
   handle('caisheng:translate', () => { throw new Error('商业版平台翻译服务尚未接入，本机渠道不调用旧版免费翻译或个人 API'); });
+  let channelTranslate;
+  handle('signal:translation:config', () => ({ enabled:!access.current()?.local && access.can('translate') && Boolean(getTranslationClient()),lang:'zh-CN' }));
+  handle('signal:translation:request', async (entry, _event, value) => {
+    if(!value || typeof value!=='object' || Object.keys(value).some(key=>!['messageId','lang'].includes(key)) || typeof value.messageId!=='string' || !value.messageId || value.messageId.length>512)throw new Error('Invalid Signal message translation');
+    const message=await entry.client.sqlRead('getMessageById',value.messageId);
+    if(!message || typeof message.body!=='string' || !message.body.trim() || typeof message.conversationId!=='string')throw new Error('Signal text message unavailable');
+    if(!channelTranslate){
+      const {createChannelTranslation}=require('../src/channel-translation');
+      channelTranslate=createChannelTranslation({access,store:translationStore || require('../src/translation-store').init(app),
+        translate:translate || require('../platform-translation').createTranslator({access,getClient:getTranslationClient})});
+    }
+    return channelTranslate({scope:entry.scope,accountId:entry.accountId,channel:'signal'},
+      {chatId:message.conversationId,sourceText:message.body,messageId:value.messageId,lang:value.lang || 'zh-CN'});
+  });
   handle('cleanup-orphaned-attachments', () => {});
   handle('ensure-file-permissions', async entry => {
     if (process.platform !== 'win32') await fs.promises.chmod(path.join(runtime.directory, entry.profile), 0o700);
