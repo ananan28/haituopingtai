@@ -32,7 +32,7 @@ async function main(){
   const manifestPath=path.join(temp,'latest-mac.yml');await get('https://updates.signal.org/desktop/latest-mac.yml',manifestPath);
   const manifest=yaml.load(await fs.readFile(manifestPath,'utf8'));
   if(manifest.version!==VERSION)throw new Error('Official manifest is '+manifest.version+'; expected '+VERSION+'; reverify release before updating');
-  const item=manifest.files?.find(item=>typeof item.url==='string' && item.url.endsWith('.zip'));
+  const item=manifest.files?.find(item=>typeof item.url==='string' && item.url.includes('-mac-arm64-') && item.url.endsWith('.zip'));
   if(!item || !/^[A-Za-z0-9._-]+\.zip$/.test(item.url) || !item.url.includes(VERSION) || typeof item.sha512!=='string')throw new Error('Unexpected official release manifest');
   const archive=path.join(temp,item.url);await get('https://updates.signal.org/desktop/'+item.url,archive);
   const sha512=await digest(archive,'sha512');if(sha512!==item.sha512)throw new Error('Official SHA512 mismatch');
@@ -44,6 +44,8 @@ async function main(){
   const resources=path.join(app,'Contents','Resources'),appAsar=path.join(resources,'app.asar');
   const core=path.join(temp,'core');asar.extractAll(appAsar,core);
   try{await fs.cp(appAsar+'.unpacked',core,{recursive:true,force:true});}catch(error){if(error.code!=='ENOENT')throw error;}
+  const nativeFiles=(await fs.readdir(path.join(core,'node_modules/@signalapp/libsignal-client-darwin'),{recursive:true,withFileTypes:true})).filter(item=>item.isFile()&&item.name.endsWith('.node')).map(item=>path.join(item.parentPath,item.name));
+  if(!nativeFiles.length || !nativeFiles.some(file=>execFileSync('file',[file],{encoding:'utf8'}).includes('arm64')))throw new Error('Official core has no ARM64 libsignal native binary');
   const pkg=JSON.parse(await fs.readFile(path.join(core,'package.json'),'utf8'));if(pkg.version!==VERSION)throw new Error('Official package version mismatch');
   const config=JSON.parse(await fs.readFile(path.join(core,'config/local-production.json'),'utf8'));
   if(!(config.buildCreation>0 && config.buildExpiration>Date.now() && config.buildExpiration>config.buildCreation))throw new Error('Official release itself is expired or has invalid build metadata');
