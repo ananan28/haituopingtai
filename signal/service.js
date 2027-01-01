@@ -77,7 +77,7 @@ function mount({ electron, runtime, profiles, access, translationStore, translat
 
   for (const [name, method] of [['sql-channel:read', 'sqlReadSerialized'], ['sql-channel:write', 'sqlWriteSerialized']]) {
     handle(name, async (entry, _event, methodName, data) => {
-      try { return { ok: true, value: await entry.client[method](methodName, data) }; }
+      try { return { ok: true, value: Array.isArray(data) ? await entry.client[name==='sql-channel:read'?'sqlRead':'sqlWrite'](methodName,...data) : await entry.client[method](methodName, data) }; }
       catch (error) { return { ok: false, error: { name: error.name, message: error.message } }; }
     });
   }
