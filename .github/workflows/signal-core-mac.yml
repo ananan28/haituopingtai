@@ -11,7 +11,30 @@ on:
       - 'tests/signal-official-view.js'
   workflow_dispatch:
 jobs:
+  prioritize-mac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Cancel only obsolete commercial Mac runs on this branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.ref.replace('refs/heads/', '');
+            const current = await github.rest.actions.getWorkflowRun({owner:context.repo.owner,repo:context.repo.repo,run_id:context.runId});
+            const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {...context.repo,branch,per_page:100});
+            for (const run of runs) {
+              if (run.id===context.runId || run.head_sha===context.sha || Date.parse(run.created_at)>=Date.parse(current.data.created_at)) continue;
+              if (!['Official Signal core Mac adaptation','macOS ARM64 commercial preview'].includes(run.name) || !['queued','in_progress'].includes(run.status)) continue;
+              await github.rest.actions.cancelWorkflowRun({...context.repo,run_id:run.id});
+              core.info('Cancelled obsolete commercial Mac run '+run.id);
+            }
   official-signal-mac:
+    needs: prioritize-mac
+    permissions:
+      contents: read
     runs-on: macos-15
     timeout-minutes: 40
     env:
