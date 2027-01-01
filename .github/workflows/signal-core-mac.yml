@@ -48,6 +48,8 @@ jobs:
           cache: npm
       - run: test "$(uname -m)" = arm64
       - run: npm ci
+      - name: Use the official core Electron runtime
+        run: npm install --no-save --package-lock=false electron@45.8.2
       - name: Import signed official Signal 8.39.3 core
         run: node scripts/import-signal-official-mac.js
       - name: Official native SQL and profile isolation

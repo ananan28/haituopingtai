@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 const asar = require('@electron/asar');
 const yaml = require('js-yaml');
 const VERSION = '8.39.3';
-const ADAPTERS = ['index.js','preload.js','profile-runtime.js','sql-client.js','service.js','profiles.js','channel.js','translation-policy.js'];
+const ADAPTERS = ['index.js','preload.js','profile-runtime.js','sql-client.js','service.js','profiles.js','channel.js','translation-policy.js','optional-resources.js'];
 function get(url, destination, redirects = 0) {
   const parsed = new URL(url);
   if(parsed.protocol !== 'https:' || !(parsed.hostname === 'signal.org' || parsed.hostname.endsWith('.signal.org')) || redirects > 5) return Promise.reject(new Error('Non-official Signal download target'));

@@ -12,7 +12,7 @@ const config = { ...read('config/default.json'), ...read('config/production.json
 const signalPackage = read('package.json');
 // Use bundled canonical names when the optional localized download is unavailable.
 // Chat startup must not depend on an extra emoji-index HTTP request.
-const emojiIndex = Buffer.from(JSON.stringify(Object.entries(read('build/emoji-data.json').emojis).map(([emoji, item], rank) => ({
+const emojiIndex = Buffer.from(JSON.stringify(Object.entries(fs.existsSync(path.join(ROOT,'build/emoji-data.json')) ? read('build/emoji-data.json').emojis : {}).map(([emoji, item], rank) => ({
   emoji, shortName: item.shortName, rank, tags: [...new Set([item.shortName, ...item.shortName.split('_'), ...(item.shortNameAlts || []), ...(item.emoticon ? [item.emoticon] : []), ...(item.emoticonAlts || [])])]
 }))));
 let mounted = false;
@@ -107,7 +107,10 @@ function mount({ electron, runtime, profiles, access }) {
   handle('getMainWindowStats', () => ({ windowCount: 1, mainWindowExists: true, mainWindowIsFullScreen: false }));
   handle('getMenuOptions', () => ({ development: false, includeSetup: true }));
   handle('get-media-access-status', (_entry, _event, type) => ['microphone', 'camera', 'screen'].includes(type) ? systemPreferences.getMediaAccessStatus(type) : 'denied');
+  const resourceManifest=fs.existsSync(path.join(ROOT,'build/optional-resources.json')) ? read('build/optional-resources.json') : null;
+  const resourceStore=resourceManifest ? new (require('./optional-resources').OptionalResources)({declarations:resourceManifest,directory:path.join(app.getPath('userData'),'SignalPublicResources')}) : null;
   handle('OptionalResourceService:getData', (_entry, _event, id) => {
+    if(resourceStore)return resourceStore.get(id);
     if (id === 'emoji-font.woff2') return fs.readFileSync(path.join(ROOT, 'fonts/emoji.woff2'));
     if (typeof id === 'string' && /^emoji-index-[a-zA-Z-]+\.json$/.test(id)) return emojiIndex;
     throw new Error('Unknown optional Signal resource');
