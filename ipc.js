@@ -142,3 +142,5 @@ function registerIpc() {
 }
 
 module.exports = { registerIpc, registerWhatsAppTranslations };
+
+module.exports.registerTelegramTranslations=options=>require('./src/telegram-translation-ipc').register(options);

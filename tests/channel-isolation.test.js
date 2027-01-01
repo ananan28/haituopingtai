@@ -101,7 +101,7 @@ function fixture(file) {
       if (name === './translation-cache') return { register(options) { resolveTranslation = options.resolve; } };
       if (name === './translation-store') return {flush(){}};
       if (name === './wa-dom-hook') return {install:async()=>{}};
-      if (name === '../ipc') return {registerWhatsAppTranslations(options){resolveTranslation=options.resolve;}};
+      if (name === '../ipc') return {registerWhatsAppTranslations(options){resolveTranslation=options.resolve;},registerTelegramTranslations(){}};
       if (name === '../platform-translation') return {createTranslator(){ return async()=>{}; }};
       throw Error('Unexpected dependency: ' + name);
     }

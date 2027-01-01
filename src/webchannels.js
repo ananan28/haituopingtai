@@ -121,7 +121,7 @@ function createView(accountId, channel) {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : {})
+      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : {preload:path.join(__dirname,'telegram-preload.js'),sandbox:false})
     }
   });
 
@@ -169,6 +169,7 @@ function init(options = {}) {
       if(wc.isDestroyed()||event.sender!==wc||!event.senderFrame||event.senderFrame!==wc.mainFrame)return null;
       try{return new URL(event.senderFrame.url).origin==='https://web.whatsapp.com'?entry:null;}catch{return null;}
     }});
+    require('../ipc').registerTelegramTranslations({app,ipcMain,access:getAccess(),resolve:event=>runtime.entries.get(event?.sender?.id)});
   } else {
     return;
   }

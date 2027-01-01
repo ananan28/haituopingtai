@@ -59,7 +59,7 @@ jobs:
       - name: Import signed official Signal 8.39.3 core
         run: node scripts/import-signal-official-mac.js
       - name: Shared translation and official resource boundary tests
-        run: node --test tests/channel-translation.test.js tests/optional-resources.test.js tests/signal-service.test.js tests/signal-translation-preload.test.js
+        run: node --test tests/channel-translation.test.js tests/optional-resources.test.js tests/signal-service.test.js tests/signal-translation-preload.test.js tests/signal-sql-protocol.test.js tests/telegram-translation.test.js
       - name: Official native SQL and profile isolation
         run: npm run test:signal:electron
       - name: Official renderer pairing and managed lifecycle
