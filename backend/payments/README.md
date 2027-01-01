@@ -33,7 +33,7 @@ Node.js 24+。在本目录执行 `npm ci`，将 `.env.example` 复制为 `.env`�
 
 订单锁定商户、USD分、商品权益快照、网络、收款地址、应付最小单位、汇率、确认数和有效期。监听器发现正确代币/地址/交易成功及足够确认后，内部调用观察处理，事务同时写入唯一journal、正负平衡分录、CREDITED订单状态、交易关联与审计。余额订单只加该商户USD分；字符订单只发放购买时快照的字符权益，按配置起算有效期，不改变主套餐到期时间。
 
-`asset+address+exact amount`识别订单；TRON/ETH按txid+logIndex，BTC按txid+vout，支付宝按trade_no防重。订单和journal也有唯一约束，同一交易重复轮询/回调/进程重启不重复入账。小数增量只辅助匹配且明确随订单返回；同一资产地址的金额槽位永不复用，避免过期交易误记后来的订单，空间不足拒绝出单。本版增量不额外增加USD余额/字符数，商业收费策略需确认。
+`asset+address+exact amount`识别订单；TRON/ETH按txid+logIndex，BTC按txid+vout，支付宝按trade_no防重。订单和journal也有唯一约束，同一交易重复轮询/回调/进程重启不重复入账。小数增量只辅助匹配且明确随订单返回（BTC限制为1–99聪，USDT为1–9999微单位）；同一资产地址的金额槽位永不复用，避免过期交易误记后来的订单，空间不足拒绝出单。本版增量不额外增加USD余额/字符数，商业收费策略需确认。
 
 少付、多付、未知交易不猜测归属，保留UNMATCHED；过期支付标LATE_REVIEW；不同交易再次支付已完成订单标DUPLICATE_PAYMENT_REVIEW。深重组被检测到时标REORG_REVIEW并冻结商户进一步操作，保留原账本供人工核对，不静默重复加钱或自动撤销已消费资产。BTC和ETH具有重叠回扫及重组检查，ETH额外检查近24小时最多200条已入账交易；这不是无限期重组保护，较深/较旧重组需运维补查。TRON只处理solidity确认的成功USDT Transfer事件。
 
@@ -63,4 +63,4 @@ TRON：TronGrid历史分页发现转账，solidity交易详情校验官方USDT�
 
 ## 本轮实测结果
 
-本地16项测试全通过，独立服务实际启动返回health 200且全部未配置渠道为false，SIGTERM正常退出。BTC/USD与USDT/USD行情实测取得源端分别约1.5秒、4.4秒前成交数据；该次读取不是未来行情可用性的保证。USD/CNY无API凭证，真实支付宝和主网收款验收仍UNTESTED。
+本地17项测试全通过，独立服务实际启动返回health 200且全部未配置渠道为false，SIGTERM正常退出。BTC/USD与USDT/USD行情实测取得源端分别约1.5秒、4.4秒前成交数据；该次读取不是未来行情可用性的保证。USD/CNY无API凭证，真实支付宝和主网收款验收仍UNTESTED。
