@@ -29,6 +29,7 @@ function fixture(file) {
   const body = element();
   const window = {
     haituo: { signal: api, webchannels: api },
+    HaituoWebProviders: require('../src/webchannel-providers'),
     HaituoChannelIcons: { html: () => '' }, addEventListener() {}, removeEventListener() {}
   };
   const document = { body, createElement: element,

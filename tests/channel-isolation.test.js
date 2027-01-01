@@ -97,6 +97,7 @@ function fixture(file) {
       if (name === './index.js') return signal;
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
+      if (name === './webchannel-providers') return require('../src/webchannel-providers');
       if (name.endsWith('channel-runtime')) return {shared:runtime};
       if (name === './translation-cache') return { register(options) { resolveTranslation = options.resolve; } };
       if (name === './translation-store') return {flush(){}};

@@ -16,14 +16,8 @@ function getAccess() {
 }
 
 // 渠道 → 官方网页版地址（白名单，渲染层不可传任意 URL）。
-const CHANNEL_URLS = Object.freeze({
-  whatsapp: 'https://web.whatsapp.com/',
-  'whatsapp-pure': 'https://web.whatsapp.com/',
-  'whatsapp-business': 'https://web.whatsapp.com/',
-  telegram: 'https://web.telegram.org/k/',
-  'telegram-k': 'https://web.telegram.org/k/',
-  'telegram-a': 'https://web.telegram.org/a/'
-});
+const providerPolicy = require('./webchannel-providers');
+const CHANNEL_URLS = Object.freeze(Object.fromEntries(Object.entries(providerPolicy.providers).map(([id,p])=>[id,p.url])));
 
 // 账号 ID 允许 scope 前缀（如 demo:wa-lea）；仅排除路径分隔符与空白，防分区名注入。
 const ACCOUNT_ID_RE = /^[^\s/\\]{1,128}$/;
@@ -40,14 +34,7 @@ function partitionFor(accountId, scope, channel) {
 
 // 导航白名单：只允许停留在渠道站点及其子域内，防内嵌视图被导航到任意站点。
 function siteAllowed(channel, hostname) {
-  const url = channelUrl(channel);
-  if (!url || typeof hostname !== 'string') return false;
-  try {
-    const domain = new URL(url).hostname.replace(/^www\./, '').split('.').slice(-2).join('.');
-    return hostname === domain || hostname.endsWith('.' + domain);
-  } catch {
-    return false;
-  }
+  return providerPolicy.hostAllowed(channel, hostname);
 }
 
 let getMainWindow = () => null;
@@ -121,7 +108,7 @@ function createView(accountId, channel) {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : {preload:path.join(__dirname,'telegram-preload.js'),sandbox:false})
+      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : channel.startsWith('telegram') ? {preload:path.join(__dirname,'telegram-preload.js'),sandbox:false} : {})
     }
   });
 
@@ -130,7 +117,7 @@ function createView(accountId, channel) {
   wc.on('will-navigate', (event, navUrl) => {
     let host = '';
     try { host = new URL(navUrl).hostname; } catch { /* 非法 URL 拒绝 */ }
-    if (!siteAllowed(channel, host)) event.preventDefault();
+    if (!providerPolicy.navigationAllowed(channel, navUrl)) event.preventDefault();
   });
   wc.setUserAgent(CHROME_UA);
 

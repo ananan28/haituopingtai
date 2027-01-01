@@ -4,10 +4,7 @@
   const api = window.haituo && window.haituo.webchannels;
   const Icons = window.HaituoChannelIcons;
 
-  const SUPPORTED = Object.freeze([
-    'whatsapp', 'whatsapp-pure', 'whatsapp-business',
-    'telegram', 'telegram-k', 'telegram-a'
-  ]);
+  const SUPPORTED = Object.freeze(Object.keys(window.HaituoWebProviders.providers));
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
