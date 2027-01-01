@@ -12,7 +12,8 @@ function install({window,document,ipc,adapter={}}){
   const selection=window.getSelection?.();if(!selection?.rangeCount||!event.clipboardData)return;
   const fragment=selection.getRangeAt(0).cloneContents();const slots=fragment.querySelectorAll(slotSelector);if(!slots.length)return;
   for(const slot of slots)slot.remove();const holder=document.createElement('div');holder.append(fragment);
-  event.clipboardData.setData('text/plain',holder.textContent);event.clipboardData.setData('text/html',holder.innerHTML);event.preventDefault();
+  const html=holder.innerHTML;for(const br of holder.querySelectorAll('br'))br.replaceWith('\n');
+  event.clipboardData.setData('text/plain',holder.innerText || holder.textContent);event.clipboardData.setData('text/html',html);event.preventDefault();
  }
  function scan(){
   if(stopped||!config?.enabled)return;
@@ -21,14 +22,14 @@ function install({window,document,ipc,adapter={}}){
    const messageId=root.getAttribute('data-message-id');
    const description=adapter.describe ? adapter.describe(root,source,config) : {key:messageId,sourceText:source.textContent,payload:{messageId,lang:config.lang}};
    if(!description)continue;
-   const signature=description.key+'\0'+description.sourceText;
+   const signature=description.key+'\0'+(adapter.describe ? description.sourceText : source.innerHTML);
    if(records.get(root)?.signature===signature)continue;
    for(const old of root.querySelectorAll(slotSelector))old.remove();
    const slot=document.createElement('div');slot.setAttribute(attr,'');slot.style.cssText='font-size:inherit;opacity:.85;padding:4px 0;white-space:pre-wrap;user-select:none;';slot.textContent='翻译中…';
    const record={signature,slot};records.set(root,record);source.parentNode.append(slot);
    const attempt=()=>{
     slot.textContent='翻译中…';
-    ipc.invoke(requestRoute,{...description.payload,sourceRevision:hash(description.sourceText)}).then(result=>{
+    ipc.invoke(requestRoute,{...description.payload,...(description.payload.sourceText!==undefined?{sourceRevision:hash(description.sourceText)}:{})}).then(result=>{
      if(stopped||!root.isConnected||records.get(root)!==record)return;
      if(!result?.ok||typeof result.text!=='string')throw new Error('Translation failed');slot.textContent=result.text;
     }).catch(()=>{

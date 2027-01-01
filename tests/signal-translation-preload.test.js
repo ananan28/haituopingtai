@@ -7,7 +7,7 @@ function fixture(enabled=true){
  return{document,calls,dispose,reply:(index,value)=>replies[index](value)};
 }
 test('Signal translation slot preserves original text, deduplicates mutations and ignores recycled nodes',async()=>{
- const f=fixture();try{await pause(25);assert.equal(f.calls.length,1);assert.equal(f.document.querySelector('.module-message__text').textContent,'Original');assert.equal(f.calls[0].messageId,'m1');assert.match(f.calls[0].sourceRevision,/^[a-f0-9]{64}$/);
+ const f=fixture();try{await pause(25);assert.equal(f.calls.length,1);assert.equal(f.document.querySelector('.module-message__text').textContent,'Original');assert.equal(f.calls[0].messageId,'m1');assert.equal(f.calls[0].sourceRevision,undefined,'Signal source text is obtained from host SQL, not scraped from rich-text DOM');
  const root=f.document.querySelector('[data-message-id]');root.setAttribute('data-message-id','m2');root.querySelector('.module-message__text').textContent='New source';await pause(35);assert.equal(f.calls.length,2);
  f.reply(0,{ok:true,text:'Stale translation'});await pause(10);assert.equal(root.querySelector('[data-ht-signal-translation]').textContent,'翻译中…');
  f.reply(1,{ok:true,text:'New translation'});await pause(25);assert.equal(root.querySelectorAll('[data-ht-signal-translation]').length,1);assert.equal(root.querySelector('[data-ht-signal-translation]').textContent,'New translation');assert.equal(f.calls.length,2);

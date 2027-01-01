@@ -28,6 +28,8 @@ test('Signal host service verifies profile ownership and never routes an unknown
     translate:async input=>{translated.push(input);return{text:'Fixture translated',provider:'fixture'};} });
   events.get('get-config')(event);
   assert.equal(event.returnValue.userDataPath, path.join('/isolated', 'signal-test'));
+  assert.equal(event.returnValue.rendererLogFilePath, path.join('/isolated', 'signal-test', 'logs', 'renderer.log'));
+  assert.equal(event.returnValue.tempPath, path.join('/isolated', 'signal-test', 'temp'));
   assert.deepEqual(event.returnValue.preferredSystemLocales, ['en-US']);
   assert.equal(event.returnValue.version, require('../signal/package.json').version);
   assert.equal(handlers.has('caisheng:launch-signal-profile'), false);

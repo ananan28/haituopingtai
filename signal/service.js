@@ -67,6 +67,8 @@ function mount({ electron, runtime, profiles, access, translationStore, translat
     reducedMotionSetting: false, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     appStartInitialSpellcheckSetting: true, crashDumpsPath: app.getPath('crashDumps'), homePath: app.getPath('home'),
     installPath: ROOT, userDataPath: path.join(runtime.directory, entry.profile),
+    rendererLogFilePath: path.join(runtime.directory, entry.profile, 'logs', 'renderer.log'),
+    tempPath: path.join(runtime.directory, entry.profile, 'temp'),
     isMainWindowFullScreen: false, isMainWindowMaximized: false, argv: JSON.stringify([])
   }));
   sync('locale-data', () => read('_locales/en/messages.json'));
