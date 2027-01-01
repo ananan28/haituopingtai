@@ -1,0 +1,40 @@
+name: Official Signal core Mac adaptation
+on:
+  push:
+    branches: [codex/whatsapp-persistent-bubbles]
+    paths:
+      - '.github/workflows/signal-core-mac.yml'
+      - 'scripts/import-signal-official-mac.js'
+      - 'signal/service.js'
+      - 'signal/preload.js'
+      - 'signal/sql-client.js'
+      - 'tests/signal-official-view.js'
+  workflow_dispatch:
+jobs:
+  official-signal-mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: test "$(uname -m)" = arm64
+      - run: npm ci
+      - name: Import signed official Signal 8.39.3 core
+        run: node scripts/import-signal-official-mac.js
+      - name: Official native SQL and profile isolation
+        run: npm run test:signal && npm run test:signal:electron
+      - name: Official renderer pairing and managed lifecycle
+        run: electron tests/signal-official-view.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signal-official-mac-adaptation-evidence
+          path: |
+            artifacts/signal-core/**
+            artifacts/runtime/**
+          if-no-files-found: warn
