@@ -7,6 +7,15 @@ const { execFileSync } = require('node:child_process');
 const tar = require('tar');
 async function main() {
   if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('Run on an Apple Silicon macOS builder');
+  const marker = path.resolve('signal/official-core.json');
+  const official = await fs.access(marker).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error; });
+  if (official) {
+    const core = JSON.parse(await fs.readFile(marker,'utf8'));
+    if (core.version !== '8.39.3' || !core.signatureVerified) throw new Error('Unverified official core');
+    await fs.access(path.resolve('signal/node_modules/@signalapp/libsignal-client-darwin'));
+    console.log('Preserved complete verified official Mac native resources; no legacy npm restoration.');
+    return;
+  }
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'haituo-mac-native-'));
   try {
     for (const name of ['@signalapp/sqlcipher', '@signalapp/libsignal-client']) {

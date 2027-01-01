@@ -58,6 +58,8 @@ jobs:
         run: npm install --no-save --package-lock=false electron@45.8.2
       - name: Import signed official Signal 8.39.3 core
         run: node scripts/import-signal-official-mac.js
+      - name: Preserve imported native versions during normal preparation
+        run: npm run prepare:signal && node scripts/prepare-signal-macos.js
       - name: Shared translation and official resource boundary tests
         run: node --test tests/channel-translation.test.js tests/optional-resources.test.js tests/signal-service.test.js tests/signal-translation-preload.test.js tests/signal-sql-protocol.test.js tests/telegram-translation.test.js
       - name: Official native SQL and profile isolation
@@ -98,4 +100,5 @@ jobs:
             artifacts/signal-core/**
             artifacts/runtime/**
             artifacts/whatsapp/**
+            docs/commercial-0.1.10-mac-acceptance.md
           if-no-files-found: warn

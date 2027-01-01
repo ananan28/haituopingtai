@@ -39,6 +39,18 @@ function download() {
   });
 }
 async function prepare() {
+  const marker = path.resolve(__dirname, '../signal/official-core.json');
+  const hasOfficialCore = await fs.access(marker).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error; });
+  if (hasOfficialCore) {
+    const core = JSON.parse(await fs.readFile(marker, 'utf8'));
+    const pkg = JSON.parse(await fs.readFile(path.join(destination, 'package.json'), 'utf8'));
+    if (core.version !== '8.39.3' || !core.signatureVerified || pkg.version !== '2.77.0') throw new Error('Reverify the imported official core before preparing native resources');
+    if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('This imported official core supports Mac ARM64 only');
+    await fs.access(path.join(destination, 'build/darwin/libringrtc-arm64.node'));
+    console.log('Preserved verified official core RingRTC 2.77.0; legacy 2.71.0 restore is disabled for this core.');
+    return;
+  }
+
   const valid = await Promise.all(targets.map(async target => {
     try { return createHash('sha256').update(await fs.readFile(path.join(destination, target))).digest('hex') === FILE_HASHES[target]; }
     catch { return false; }
