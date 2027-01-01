@@ -51,6 +51,7 @@ test('simultaneous opens share one initialization; different identities get diff
   const [a, same, b] = await Promise.all([runtime.open('one', 'account'), runtime.open('one', 'account'), runtime.open('two', 'account')]);
   assert.equal(a, same); assert.notEqual(a.client, b.client); assert.equal(f.created.length, 2);
   assert.equal(a.client.options.appVersion, require('../signal/package.json').version);
+  assert.equal(a.client.options.cdn0Url,require('../signal/config/production.json').cdn['0']);
   assert.throws(() => runtime.client('unknown')); await runtime.closeAll();
 });
 

@@ -5,6 +5,7 @@ const { randomBytes } = require('node:crypto');
 const { profileForAccount } = require('./profiles');
 const { ProfileSqlClient } = require('./sql-client');
 const SIGNAL_VERSION = require('./package.json').version;
+const SIGNAL_CDN0 = require('./config/production.json').cdn['0'];
 
 async function profileKey(directory, safeStorage) {
   if (!safeStorage?.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text')) {
@@ -55,7 +56,7 @@ class ProfileRuntime {
         const key = await this.keyFor(configDir, this.safeStorage);
         if (this.entries.get(profile) !== entry || entry.generation !== this.generation) throw new Error('Signal identity changed');
         entry.client = this.clientFactory();
-        await entry.client.initialize({ appVersion: SIGNAL_VERSION, configDir, key });
+        await entry.client.initialize({ appVersion: SIGNAL_VERSION, cdn0Url: SIGNAL_CDN0, configDir, key });
         if (this.entries.get(profile) !== entry || entry.generation !== this.generation) throw new Error('Signal identity changed');
         return entry;
       } catch (error) {

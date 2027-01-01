@@ -8,6 +8,10 @@ on:
       - 'signal/service.js'
       - 'signal/preload.js'
       - 'signal/sql-client.js'
+      - 'signal/profile-runtime.js'
+      - 'signal/optional-resources.js'
+      - 'signal/translation-preload.js'
+      - 'signal/index.js'
       - 'tests/signal-official-view.js'
   workflow_dispatch:
 jobs:
