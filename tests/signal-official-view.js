@@ -89,6 +89,13 @@ app.whenReady().then(run).then(async () => {
   await fs.rm(directory, { recursive: true, force: true }); app.exit(0);
 }, async error => {
   console.error(error, JSON.stringify(report));
+  report.errors.push(String(error.stack || error));
+  const evidence = path.resolve('artifacts/runtime');
+  await fs.mkdir(evidence, {recursive:true});
+  await fs.writeFile(path.join(evidence,'signal-official-view-evidence.json'),JSON.stringify(report,null,2));
+  if (directory && runtime) for (const entry of runtime.entries.values()) {
+    await fs.cp(path.join(directory,'profiles',entry.profile,'logs'),path.join(evidence,'signal-fixture-logs',entry.profile),{recursive:true}).catch(()=>{});
+  }
   await channels.shutdown();
   if (runtime) await runtime.closeAll(); win?.destroy(); app.exit(1);
 });

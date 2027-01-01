@@ -64,6 +64,32 @@ jobs:
         run: npm run test:signal:electron
       - name: Official renderer pairing and managed lifecycle
         run: npx --no-install electron tests/signal-official-view.js
+      - name: Host and WhatsApp regressions on the official Electron runtime
+        run: npm run test:vm && npm run test:channels && npm run test:whatsapp:store
+      - name: Managed process and background session fixture
+        run: npm run test:runtime:electron
+      - name: WhatsApp before-paint fixture
+        run: npm run test:whatsapp:frames
+      - name: Build Mac ARM64 commercial 0.1.10 preview
+        run: |
+          npm pkg set version=0.1.10
+          npx --no-install electron-builder --mac dmg --arm64 --publish never --config.electronVersion=45.8.2
+      - name: Verify package, ARM64 executable and DMG
+        run: |
+          node scripts/verify-package.js "dist/mac-arm64/海拓商业版.app/Contents/Resources/app.asar"
+          file "dist/mac-arm64/海拓商业版.app/Contents/MacOS/海拓商业版" | tee dist/architecture.txt
+          grep -q arm64 dist/architecture.txt
+          codesign --verify --deep --strict "dist/mac-arm64/海拓商业版.app"
+          hdiutil verify dist/*.dmg
+          shasum -a 256 dist/*.dmg > dist/SHA256-macOS-arm64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haituo-commercial-0.1.10-macOS-arm64
+          path: |
+            dist/*.dmg
+            dist/SHA256-macOS-arm64.txt
+            dist/architecture.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -71,4 +97,5 @@ jobs:
           path: |
             artifacts/signal-core/**
             artifacts/runtime/**
+            artifacts/whatsapp/**
           if-no-files-found: warn
