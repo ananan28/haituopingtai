@@ -13,8 +13,8 @@ let sessionStorage = null;
 // 读取配置：来自环境变量（含 .env 里声明的）
 function loadConfig() {
   return {
-    url: (process.env.SUPABASE_URL || '').trim(),
-    anonKey: (process.env.SUPABASE_ANON_KEY || '').trim()
+    url: (process.env.SUPABASE_URL || require('./commercial-config').url).trim(),
+    anonKey: (process.env.SUPABASE_ANON_KEY || require('./commercial-config').publishableKey).trim()
   };
 }
 
@@ -128,6 +128,7 @@ function init(sessionFile, safeStorage) {
     // Electron 主进程（Node 20）没有原生 WebSocket，须显式提供 ws
     realtime: { transport: WebSocket }
   });
+  Object.defineProperty(client,'__haituoCommercial',{value:cfg.url.replace(/\/$/,'')===require('./commercial-config').url});
   configured = true;
   return { configured: true };
 }
@@ -174,6 +175,14 @@ async function fetchStaffAccount(c, userId) {
 
 // 身份 = 服务器核验的角色 + （子账号）被分配的渠道账号。任一缺失 fail-closed。
 async function fetchIdentity(c, userId) {
+  if (require('./commercial-config').isCommercial(c)) {
+    try {
+      const {data,error}=await c.functions.invoke('commercial-api',{body:{action:'client_context'}});
+      const role=({admin:'admin',merchant:'user',staff:'staff'})[data?.role];
+      if(error || !role || !Array.isArray(data.ports))return null;
+      return {role,accountIds:data.ports.map(p=>p.id),accounts:data.ports.map(p=>({id:p.id,name:p.name,channel:p.channel}))};
+    } catch { return null; }
+  }
   const role = await module.exports.fetchRole(c, userId);
   if (!role) return null;
   if (role === 'staff') {
@@ -199,7 +208,7 @@ async function beginFreshAuth() {
 async function signUp(email, password) {
   if (!client) return { ok: false, error: NOT_CONFIGURED };
   try { await beginFreshAuth(); }
-  catch { return { ok: false, error: '系统安全存储不可用，真实登录已关闭；可使用离线演示' }; }
+  catch { return { ok: false, error: '系统安全存储不可用，请检查钥匙串或凭据管理器' }; }
   const { data, error } = await client.auth.signUp({ email, password });
   if (error) return { ok: false, error: error.message };
   // 开启了邮箱确认时：注册返回 user 但没有 session，需确认邮箱后再登录
@@ -207,11 +216,52 @@ async function signUp(email, password) {
   return { ok: true, user: data.user ? data.user.email : null, needsEmailConfirm };
 }
 
+async function google() {
+  if(!client?.__haituoCommercial)return {ok:false,error:NOT_CONFIGURED};
+  try {
+    const provider=require('./src/google-auth');
+    if(!await provider.enabled())return {ok:false,error:'Google 登录暂未开通，请使用邮箱'};
+    const cfg=loadConfig();
+    const temp=createClient(cfg.url,cfg.anonKey,{
+      auth:{flowType:'pkce',persistSession:false,detectSessionInUrl:false,autoRefreshToken:false},
+      realtime:{transport:WebSocket}
+    });
+    const {data,error}=await provider.exchange(temp,url=>require('electron').shell.openExternal(url));
+    if(error||!data?.session)throw Error('OAuth');
+    const user=data.user;
+    const identity=await fetchIdentity(temp,user.id);
+    if(!identity)return {ok:false,error:'未找到可用的商业版账号，请联系管理员'};
+    await beginFreshAuth();
+    const result=await client.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+    if(result.error||result.data?.user?.id!==user.id)throw Error('Session');
+    return {ok:true,user:{id:user.id,email:user.email,...identity}};
+  }catch{return {ok:false,error:'Google 授权未完成或已超时，请使用邮箱或重试'}}
+}
+
 async function signIn(email, password) {
   if (!client) return { ok: false, error: NOT_CONFIGURED };
   try { await beginFreshAuth(); }
-  catch { return { ok: false, error: '系统安全存储不可用，真实登录已关闭；可使用离线演示' }; }
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  catch { return { ok: false, error: '系统安全存储不可用，请检查钥匙串或凭据管理器' }; }
+  let result;
+  if(client.__haituoCommercial && !email.includes('@')){
+    try{
+      const cfg=require('./commercial-config');
+      const response=await fetch(cfg.url+'/functions/v1/username-login',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},
+        body:JSON.stringify({username:email.trim(),password})
+      });
+      if(response.status===429)return {ok:false,error:'登录操作过于频繁，请稍后重试'};
+      if(response.status===401)return {ok:false,error:'Invalid login credentials'};
+      if(!response.ok)throw Error();
+      const session=await response.json();
+      if(!session.access_token || !session.refresh_token)throw Error();
+      result=await client.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+    }catch{return {ok:false,error:'用户名登录暂不可用，请用邮箱登录或稍后再试'}}
+  }else{
+    result=await client.auth.signInWithPassword({email,password});
+  }
+  const {data,error}=result;
   if (error) return { ok: false, error: error.message };
   const identity = data.user ? await module.exports.fetchIdentity(client, data.user.id) : null;
   if (!identity) return { ok: false, user: null, error: '无法核验服务器角色，访问已关闭' };
@@ -272,4 +322,4 @@ function resumeRefresh() {
   if (client) client.auth.startAutoRefresh();
 }
 
-module.exports = { init, isConfigured, getClient, loadConfig, signUp, signIn, signOut, getSession, onAuthStateChange, fetchRole, fetchStaffAccount, fetchIdentity, pauseRefresh, resumeRefresh, clearLocalSession };
+module.exports = { init, isConfigured, getClient, loadConfig, google, signUp, signIn, signOut, getSession, onAuthStateChange, fetchRole, fetchStaffAccount, fetchIdentity, pauseRefresh, resumeRefresh, clearLocalSession };

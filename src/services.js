@@ -206,5 +206,8 @@ window.HAITUO_LOCAL_ACCOUNTS = [
   ['telegram-k-1', 'Telegram K 1', 'telegram-k'],
   ['telegram-a-1', 'Telegram A 1', 'telegram-a'],
   ['signal-1', 'Signal 1', 'signal'],
-  ['signal-2', 'Signal 2', 'signal']
+  ['signal-2', 'Signal 2', 'signal'],
+  ['discord-1', 'Discord 1', 'discord'],
+  ['teams-1', 'Teams 1', 'teams'],
+  ['zalo-1', 'Zalo 1', 'zalo']
 ].map(([id, name, channel]) => ({ id: 'local:' + id, name, channel, avatar: '', account: '本机渠道 · 等待配对', status: 'online', unread: 0, partition: '独立持久会话', loggedIn: true, demo: false, local: true, ui: { font: 'md', density: 3 } }));

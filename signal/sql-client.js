@@ -1,11 +1,14 @@
 'use strict';
 const { Worker } = require('node:worker_threads');
 const path = require('node:path');
+const {existsSync}=require('node:fs');
+const v8=require('node:v8');
 
 // The Signal SQL worker already implements init/close/removeDB/sqlCall.
 // Keep one private worker per profile; no main-profile fallback or shared DB handle.
 class ProfileSqlClient {
-  constructor({ workerPath = path.join(__dirname, 'bundles/workers/sql.js'), workerFactory = file => new Worker(file), timeout = 30000 } = {}) {
+  constructor({ workerPath = path.join(__dirname, 'bundles/workers/sql.js'), workerFactory = file => new Worker(file), timeout = 30000, protocol = existsSync(path.join(__dirname,'official-core.json')) ? 'official' : 'legacy' } = {}) {
+    this.protocol=protocol;
     this.worker = workerFactory(workerPath);
     this.timeout = timeout;
     this.sequence = 0;
@@ -66,6 +69,12 @@ class ProfileSqlClient {
     if (typeof method !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{0,127}$/.test(method)) throw new Error('Invalid SQL method');
     if (type === 'sqlCall:write' && this.paused) await new Promise((resolve, reject) => this.waitingWrites.push({ resolve, reject }));
     if (this.state !== 'ready') throw new Error('Signal profile closed');
+    if(this.protocol==='official'){
+      const args=encoding==='js'?data:v8.deserialize(Buffer.from(data));
+      if(!Array.isArray(args))throw new Error('Signal SQL arguments must be an array');
+      const value=await this.request({type,method,args});
+      return encoding==='js'?value.result:v8.serialize(value.result);
+    }
     const value = await this.request({ type, method, encoding, ...(encoding === 'js' ? { args: data } : { data }) });
     return value.result;
   }

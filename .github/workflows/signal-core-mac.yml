@@ -1,0 +1,88 @@
+name: Official Signal core Mac adaptation
+on:
+  push:
+    branches: [codex/whatsapp-persistent-bubbles]
+    paths:
+      - '.github/workflows/signal-core-mac.yml'
+      - 'scripts/import-signal-official-mac.js'
+      - 'src/renderer.js'
+      - 'signal/service.js'
+      - 'signal/preload.js'
+      - 'signal/sql-client.js'
+      - 'signal/profile-runtime.js'
+      - 'signal/optional-resources.js'
+      - 'signal/translation-preload.js'
+      - 'signal/index.js'
+      - 'tests/signal-official-view.js'
+  workflow_dispatch:
+jobs:
+  official-signal-mac:
+    permissions:
+      contents: read
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      HAITUO_NATIVE_DIAGNOSTICS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: test "$(uname -m)" = arm64
+      - run: npm ci
+      - name: Compile and check on-device Vision OCR
+        run: |
+          mkdir -p build-tools
+          xcrun swiftc -O scripts/vision.swift -o build-tools/ht-vision
+          codesign --force --sign - build-tools/ht-vision
+          build-tools/ht-vision assets/channel-icons/discord.png /tmp/ocr-test.json
+          node -e "if(!require('/tmp/ocr-test.json').ok)process.exit(1)"
+      - name: Use the official core Electron runtime
+        run: npm install --no-save --package-lock=false electron@45.8.2
+      - name: Import signed official Signal 8.39.3 core
+        run: node scripts/import-signal-official-mac.js
+      - name: Preserve imported native versions during normal preparation
+        run: npm run prepare:signal && node scripts/prepare-signal-macos.js
+      - name: Shared translation and official resource boundary tests
+        run: node --test tests/channel-translation.test.js tests/optional-resources.test.js tests/signal-service.test.js tests/signal-translation-preload.test.js tests/signal-sql-protocol.test.js tests/telegram-translation.test.js tests/chat-adapter.test.js tests/commercial-bridge.test.js tests/commercial-preferences.test.js
+      - name: Official native SQL and profile isolation
+        run: npm run test:signal:electron
+      - name: Official renderer pairing and managed lifecycle
+        run: npx --no-install electron tests/signal-official-view.js
+      - name: Host and WhatsApp regressions on the official Electron runtime
+        run: npm run test:vm && npm run test:channels && npm run test:whatsapp:store
+      - name: Managed process and background session fixture
+        run: npm run test:runtime:electron
+      - name: WhatsApp before-paint fixture
+        run: npm run test:whatsapp:frames
+      - name: Build Mac ARM64 commercial preview
+        run: |
+          npx --no-install electron-builder --mac dmg --arm64 --publish never --config.electronVersion=45.8.2
+      - name: Verify package, ARM64 executable and DMG
+        run: |
+          node scripts/verify-package.js "dist/mac-arm64/海拓商业版.app/Contents/Resources/app.asar"
+          file "dist/mac-arm64/海拓商业版.app/Contents/MacOS/海拓商业版" | tee dist/architecture.txt
+          grep -q arm64 dist/architecture.txt
+          codesign --verify --deep --strict "dist/mac-arm64/海拓商业版.app"
+          hdiutil verify dist/*.dmg
+          shasum -a 256 dist/*.dmg > dist/SHA256-macOS-arm64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haituo-commercial-signal-macOS-arm64
+          path: |
+            dist/*.dmg
+            dist/SHA256-macOS-arm64.txt
+            dist/architecture.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signal-official-mac-adaptation-evidence
+          path: |
+            artifacts/signal-core/**
+            artifacts/runtime/**
+            artifacts/whatsapp/**
+            docs/commercial-0.1.10-mac-acceptance.md
+          if-no-files-found: warn

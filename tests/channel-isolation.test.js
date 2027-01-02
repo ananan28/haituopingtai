@@ -52,6 +52,8 @@ test('Signal sender mappings disappear when a view is destroyed', () => {
 });
 
 function fixture(file) {
+  const { ChannelRuntime } = require('../src/channel-runtime');
+  const runtime = new ChannelRuntime();
   const handlers = new Map();
   const app = new EventEmitter();
   let identity = { scope: 'server:one', demo: false, accountIds: ['a:b'] };
@@ -95,7 +97,12 @@ function fixture(file) {
       if (name === './index.js') return signal;
       if (name === './profiles.js') return profiles;
       if (name === 'node:path') return path;
+      if (name === './webchannel-providers') return require('../src/webchannel-providers');
+      if (name.endsWith('channel-runtime')) return {shared:runtime};
       if (name === './translation-cache') return { register(options) { resolveTranslation = options.resolve; } };
+      if (name === './translation-store') return {flush(){}};
+      if (name === './wa-dom-hook') return {install:async()=>{}};
+      if (name === '../ipc') return {registerWhatsAppTranslations(options){resolveTranslation=options.resolve;},registerTelegramTranslations(){}};
       if (name === '../platform-translation') return {createTranslator(){ return async()=>{}; }};
       throw Error('Unexpected dependency: ' + name);
     }
@@ -138,7 +145,7 @@ for (const file of ['src/webchannels.js', 'signal/channel.js']) {
     f.call('refresh', 'a:b');
     assert.equal(f.created.length, 1);
     assert.equal(f.created[0].reloads, 1);
-    f.call('sleep', 'a:b');
+    await f.call('sleep', 'a:b');
     assert.equal(f.created[0].webContents.isDestroyed(), true);
     if (file.startsWith('signal/')) assert.equal(profiles.profileForWebContents(f.created[0].webContents), null);
   });
@@ -155,8 +162,8 @@ test('WhatsApp cache resolves only the registered view main frame at the exact H
   const f = fixture('src/webchannels.js');
   await f.call('open', 'a:b', 'whatsapp');
   const wc = f.created[0].webContents;
-  assert.equal(f.created[0].options.webPreferences.sandbox, true);
-  assert.match(f.created[0].options.webPreferences.preload, /whatsapp-cache-preload\.js$/);
+  assert.equal(f.created[0].options.webPreferences.sandbox, false);
+  assert.match(f.created[0].options.webPreferences.preload, /wa-preload\.js$/);
   wc.mainFrame = { url: 'https://web.whatsapp.com/' };
   assert.equal(f.resolveTranslation({ sender: wc, senderFrame: wc.mainFrame }).accountId, 'a:b');
   assert.equal(f.resolveTranslation({ sender: wc, senderFrame: { url: wc.mainFrame.url } }), null);

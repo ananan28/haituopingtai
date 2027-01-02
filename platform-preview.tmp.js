@@ -38,7 +38,16 @@ async function click(sel) { await js(`const el=document.querySelector(${JSON.str
 async function fill(sel, value) { await js(`const el=document.querySelector(${JSON.stringify(sel)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));`); }
 async function shot(name) {
   await js('await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));');
-  const image = await win.webContents.capturePage();
+  // Chromium sometimes loses its frame immediately after a hidden window resize.
+  let image;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try { image = await win.webContents.capturePage(); break; }
+    catch (err) {
+      if (!String(err).includes('UnknownVizError') || attempt === 3) throw err;
+      win.webContents.invalidate();
+      await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
   fs.writeFileSync(path.join(OUT, name + '.png'), image.toPNG());
   const size = image.getSize();
   check('capture ' + name, !image.isEmpty() && size.width >= 1024 && size.height >= 640, size);
@@ -54,7 +63,7 @@ async function logout() {
   await wait(`!HaituoAccess.get() && document.querySelector('#auth-view').classList.contains('is-active')`);
 }
 async function run() {
-  require('./ipc').registerIpc();
+  require('./ipc').registerIpc({testPreview:true});
   require('./messages-ipc').init({ app, ipcMain: require('electron').ipcMain, access: require('./runtime-access') });
   // Non-Windows runners cannot enumerate Windows fonts. Keep UI rendering deterministic;
   // authorization of the production font handler is covered by runtime-security.
@@ -81,7 +90,13 @@ async function run() {
   require('./signal/channel').init({ getMainWindow: () => win });
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
   await wait(`!document.querySelector('#demo-login').disabled && typeof HaituoStudio.resetSession==='function'`);
-  check('startup enters explicit offline owner preview', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
+  check('login screen has one submit and no obsolete tabs',await js(`return document.querySelectorAll('#auth-form [type=submit]').length===1 && !document.querySelector('#tab-login,#tab-register,#google-login') && !document.querySelector('#app-view').getClientRects().length;`));
+  await click('#reveal-password');
+  check('password visibility toggles',await js(`return document.querySelector('#password').type==='text'`));
+  await click('#reveal-password');
+  check('password hidden again',await js(`return document.querySelector('#password').type==='password'`));
+  await login('owner');
+  check('explicit fixture owner login', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
   await logout();
   if (restartIndex >= 0) {
     check('restart sign-out clears preview identity', await js(`return !HaituoAccess.get()&&document.querySelector('#auth-view').classList.contains('is-active');`));
@@ -98,7 +113,7 @@ async function run() {
   check('unauthenticated provider denied', await js(`HaituoStudio.openProviderPanel();return document.querySelector('#provider-modal').hidden;`));
   await shot('01-login');
   await login('user');
-  check('merchant default home', await js(`return state.view==='home' && document.querySelector('h1').textContent.includes('商户');`));
+  check('merchant default home', await js(`return state.view==='home' && document.querySelector('#app-view h1').textContent.includes('商户');`));
   check('merchant home links scoped to grants', await js(`return !document.querySelector('[data-platform-page="providers"]')&&!document.querySelector('[data-platform-page="announcements"]')&&!!document.querySelector('[data-platform-page="staff"]');`));
   await shot('02-merchant-home');
   check('tampered role cannot authorize route or action', await js(`state.role='owner';localStorage.setItem('role','owner');localStorage.setItem('haituo.role','owner');selectPage('permissions');HaituoStudio.openProviderPanel();openModal('provider-modal');return state.view==='home'&&document.querySelector('#provider-modal').hidden&&!HaituoAccess.can('role:manage')&&!HaituoAccess.can('providers');`));
@@ -257,7 +272,8 @@ async function run() {
   check('merchant draft and appearance persist reentry', await js(`return document.querySelector('#em-input').value.includes('retained draft')&&getComputedStyle(document.querySelector('.em-bubble')).backgroundColor==='rgb(34, 51, 68)';`));
   await win.webContents.session.flushStorageData();
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  await wait(`HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active')`);
+  await wait(`!document.querySelector("#demo-login").disabled && document.querySelector("#auth-view").classList.contains("is-active")`);
+  await login("owner");
   await logout();
   await login('user');
   await js(`selectAccount('demo:wa-lea');`);

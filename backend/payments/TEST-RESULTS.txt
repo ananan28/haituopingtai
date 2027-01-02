@@ -1,0 +1,29 @@
+
+> haituo-payment-service@0.1.0 test
+> node --test test/*.test.mjs
+
+✔ integer USD quotes and CNY conversion round upward without binary floating point (1.485118ms)
+✔ confirmed transaction credits only bound merchant exactly once, with balanced immutable ledger (6.54122ms)
+✔ character pack snapshots server price and quota; grant/consumption expiry do not touch USD balance or subscription (2.060039ms)
+✔ forged address/network, before-order, late payments and mismatched amounts never auto-credit (1.752944ms)
+✔ transaction rollback leaves no partial credit and restart retains order, receipt and ledger (5.036158ms)
+✔ idempotency prevents changed-body retries and amount reservation never reuses expired slots (2.366102ms)
+✔ separate transfer after credit becomes review; deep reorg holds merchant without silent double spending (4.748597ms)
+✔ realtime rates reject stale/future/missing quotes; fresh CNY source is mandatory and USDT is not assumed $1 (6.289547ms)
+✔ unconfigured address disables channels and HTTP cannot forge identities or post credit observations (43.189993ms)
+✔ Twelve Data realtime USD/CNY adapter preserves source timestamp and refuses stale reference data (1.023585ms)
+✔ HTTP paid wallet endpoint and QR are merchant-bound; real service persists auto-credit from adapter ingestion (27.729805ms)
+✔ configured address alone cannot issue payable orders when chain watcher health fails (1.261106ms)
+✔ BTC matching increment is capped at 99 satoshis and exposed separately from base quote (1.188228ms)
+✔ TRON live adapter filters token, recipient and Transfer logs; index dedup prevents repeated credits (14.956413ms)
+✔ Bitcoin adapter verifies mainnet watch-only address and credits txid/vout once after confirmations (7.147877ms)
+✔ Ethereum adapter rejects wrong chain and verifies contract, log index, execution and canonical block (6.612265ms)
+✔ Alipay uses locked USD/CNY total, official RSA2 notification check and signed query reconciliation (119.862174ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 493.566042

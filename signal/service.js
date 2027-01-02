@@ -12,12 +12,12 @@ const config = { ...read('config/default.json'), ...read('config/production.json
 const signalPackage = read('package.json');
 // Use bundled canonical names when the optional localized download is unavailable.
 // Chat startup must not depend on an extra emoji-index HTTP request.
-const emojiIndex = Buffer.from(JSON.stringify(Object.entries(read('build/emoji-data.json').emojis).map(([emoji, item], rank) => ({
+const emojiIndex = Buffer.from(JSON.stringify(Object.entries(fs.existsSync(path.join(ROOT,'build/emoji-data.json')) ? read('build/emoji-data.json').emojis : {}).map(([emoji, item], rank) => ({
   emoji, shortName: item.shortName, rank, tags: [...new Set([item.shortName, ...item.shortName.split('_'), ...(item.shortNameAlts || []), ...(item.emoticon ? [item.emoticon] : []), ...(item.emoticonAlts || [])])]
 }))));
 let mounted = false;
 
-function mount({ electron, runtime, profiles, access }) {
+function mount({ electron, runtime, profiles, access, translationStore, translate, getTranslationClient = () => null }) {
   if (mounted) return;
   const { app, ipcMain, nativeTheme, clipboard, systemPreferences } = electron;
   const senderEntry = event => {
@@ -67,6 +67,8 @@ function mount({ electron, runtime, profiles, access }) {
     reducedMotionSetting: false, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     appStartInitialSpellcheckSetting: true, crashDumpsPath: app.getPath('crashDumps'), homePath: app.getPath('home'),
     installPath: ROOT, userDataPath: path.join(runtime.directory, entry.profile),
+    rendererLogFilePath: path.join(runtime.directory, entry.profile, 'logs', 'renderer.log'),
+    tempPath: path.join(runtime.directory, entry.profile, 'temp'),
     isMainWindowFullScreen: false, isMainWindowMaximized: false, argv: JSON.stringify([])
   }));
   sync('locale-data', () => read('_locales/en/messages.json'));
@@ -77,7 +79,7 @@ function mount({ electron, runtime, profiles, access }) {
 
   for (const [name, method] of [['sql-channel:read', 'sqlReadSerialized'], ['sql-channel:write', 'sqlWriteSerialized']]) {
     handle(name, async (entry, _event, methodName, data) => {
-      try { return { ok: true, value: await entry.client[method](methodName, data) }; }
+      try { return { ok: true, value: Array.isArray(data) ? await entry.client[name==='sql-channel:read'?'sqlRead':'sqlWrite'](methodName,...data) : await entry.client[method](methodName, data) }; }
       catch (error) { return { ok: false, error: { name: error.name, message: error.message } }; }
     });
   }
@@ -107,7 +109,10 @@ function mount({ electron, runtime, profiles, access }) {
   handle('getMainWindowStats', () => ({ windowCount: 1, mainWindowExists: true, mainWindowIsFullScreen: false }));
   handle('getMenuOptions', () => ({ development: false, includeSetup: true }));
   handle('get-media-access-status', (_entry, _event, type) => ['microphone', 'camera', 'screen'].includes(type) ? systemPreferences.getMediaAccessStatus(type) : 'denied');
+  const resourceManifest=fs.existsSync(path.join(ROOT,'build/optional-resources.json')) ? read('build/optional-resources.json') : null;
+  const resourceStore=resourceManifest ? new (require('./optional-resources').OptionalResources)({declarations:resourceManifest,directory:path.join(app.getPath('userData'),'SignalPublicResources'),certificateAuthority:config.certificateAuthority}) : null;
   handle('OptionalResourceService:getData', (_entry, _event, id) => {
+    if(resourceStore)return resourceStore.get(id);
     if (id === 'emoji-font.woff2') return fs.readFileSync(path.join(ROOT, 'fonts/emoji.woff2'));
     if (typeof id === 'string' && /^emoji-index-[a-zA-Z-]+\.json$/.test(id)) return emojiIndex;
     throw new Error('Unknown optional Signal resource');
@@ -129,6 +134,21 @@ function mount({ electron, runtime, profiles, access }) {
   });
   handle('caisheng:get-translation-config', () => ({ ...translationPolicy, nativeTheme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', darkTheme: nativeTheme.shouldUseDarkColors }));
   handle('caisheng:translate', () => { throw new Error('商业版平台翻译服务尚未接入，本机渠道不调用旧版免费翻译或个人 API'); });
+  let channelTranslate;
+  handle('signal:translation:config', entry => ({ enabled:!access.current()?.local && access.can('translate') && Boolean(getTranslationClient()),lang:require('../commercial-preferences').get(access.current().scope,entry.accountId).receiveLanguage }));
+  handle('signal:translation:request', async (entry, _event, value) => {
+    if(!value || typeof value!=='object' || Object.keys(value).some(key=>!['messageId','lang','sourceRevision'].includes(key)) || typeof value.messageId!=='string' || !value.messageId || value.messageId.length>512)throw new Error('Invalid Signal message translation');
+    const message=await entry.client.sqlRead('getMessageById',value.messageId);
+    if(!message || typeof message.body!=='string' || !message.body.trim() || typeof message.conversationId!=='string')throw new Error('Signal text message unavailable');
+    if(value.sourceRevision && require('../src/translation-store').sourceHash(message.body)!==value.sourceRevision)throw new Error('Signal message revision changed');
+    if(!channelTranslate){
+      const {createChannelTranslation}=require('../src/channel-translation');
+      channelTranslate=createChannelTranslation({access,store:translationStore || require('../src/translation-store').init(app),
+        translate:translate || require('../platform-translation').createTranslator({access,getClient:getTranslationClient})});
+    }
+    return channelTranslate({scope:entry.scope,accountId:entry.accountId,channel:'signal'},
+      {chatId:message.conversationId,sourceText:message.body,messageId:value.messageId,lang:value.lang || 'zh-CN'});
+  });
   handle('cleanup-orphaned-attachments', () => {});
   handle('ensure-file-permissions', async entry => {
     if (process.platform !== 'win32') await fs.promises.chmod(path.join(runtime.directory, entry.profile), 0o700);

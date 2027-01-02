@@ -13,7 +13,7 @@ const RULES = {
     'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view'],
   user: [...COMMON, ...TRANSLATE, 'recharge', 'catalog', 'account-edit', 'account-delete',
     'staff:manage', 'quota:allocate', 'password:reset', 'order:view'],
-  staff: [...COMMON, 'translate', 'basic-translate', 'password:reset']
+  staff: [...COMMON, 'translate', 'basic-translate', 'advanced-translate', 'catalog', 'account-edit', 'password:reset']
 };
 const LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 const ROLES = ['owner', 'admin', 'user', 'staff'];
@@ -44,7 +44,7 @@ function identity(user, isDemo) {
   return Object.freeze({
     id: user.id, email: user.email, role, label: LABELS[role], demo: isDemo, revision: generation,
     scope: isDemo ? 'demo:' + role : 'server:' + user.id,
-    permissions: Object.freeze((RULES[role] || []).slice()),
+    permissions: Object.freeze((RULES[role] || []).concat(!isDemo && role==='staff' && Array.isArray(user.accounts) ? ['screenshot'] : [])),
     ...(!isDemo && Array.isArray(user.accounts) ? {accounts:Object.freeze(user.accounts.map(a=>Object.freeze({...a})))} : {}),
     accountIds: Object.freeze(isDemo ? (role === 'staff' ? ['demo:wa-lea'] : ACCOUNT_IDS.map((id) => 'demo:' + id)) : serverAccounts)
   });
@@ -77,8 +77,9 @@ async function restore() {
 async function authenticate(method, email, password) {
   if (demo || local) return denied('请先退出本机工作区或离线演示，再使用服务器账号');
   if (busy) return denied('认证处理中，请稍候');
-  if (!['signIn', 'signUp'].includes(method) || typeof email !== 'string' || email.length > 320
-    || typeof password !== 'string' || password.length < 6 || password.length > 1024) return denied('邮箱或密码格式无效');
+  if (method === 'google' && current) return denied('请先退出当前账号');
+  if (method !== 'google' && (!['signIn', 'signUp'].includes(method) || typeof email !== 'string' || email.length > 320
+    || typeof password !== 'string' || password.length < 6 || password.length > 1024)) return denied('邮箱或密码格式无效');
   busy = true;
   current = null;
   allowRestore = false;
@@ -87,12 +88,12 @@ async function authenticate(method, email, password) {
   try {
     const result = await auth[method](email, password);
     if (stamp !== generation) return denied('身份已切换');
-    if (method === 'signIn' && result.ok && result.user && ROLES.includes(result.user.role)) {
+    if (method !== 'signUp' && result.ok && result.user && ROLES.includes(result.user.role)) {
       current = identity(result.user, false);
       allowRestore = true;
       auth.resumeRefresh();
     }
-    return method === 'signIn' ? { ...result, user: current, ok: Boolean(current) } : result;
+    return method !== 'signUp' ? { ...result, user: current, ok: Boolean(current) } : result;
   } finally { busy = false; }
 }
 

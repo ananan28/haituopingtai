@@ -12,16 +12,33 @@ const brand = {
 
 contextBridge.exposeInMainWorld('haituo', {
   brand,
+  commercialTranslation:{
+    context:()=>ipcRenderer.invoke('commercial:context'),
+    get:value=>ipcRenderer.invoke('commercial:preferences:get',value),
+    set:value=>ipcRenderer.invoke('commercial:preferences:set',value),
+    panel:visible=>ipcRenderer.invoke('commercial:panel',visible),
+    draft:value=>ipcRenderer.invoke('commercial:draft',value)
+  },
   channel: { create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
   messages: {
     list: (value) => ipcRenderer.invoke('messages:list', value),
     put: (value) => ipcRenderer.invoke('messages:put', value),
     translate: (value) => ipcRenderer.invoke('messages:translate', value)
   },
+  runtime: {
+    snapshot: () => ipcRenderer.invoke('channels:runtime'),
+    onEvent: cb => {
+      const listener=(_event,payload)=>cb(payload);ipcRenderer.on('channels:event',listener);
+      return ()=>ipcRenderer.removeListener('channels:event',listener);
+    }
+  },
   system: { fonts: () => ipcRenderer.invoke('system:fonts') },
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),
     signUp: (email, password) => ipcRenderer.invoke('auth:signup', email, password),
+    registerMerchant: () => ipcRenderer.invoke('auth:register-merchant'),
+    googleStatus: () => ipcRenderer.invoke('auth:google-status'),
+    google: () => ipcRenderer.invoke('auth:google'),
     signIn: (email, password) => ipcRenderer.invoke('auth:signin', email, password),
     signOut: () => ipcRenderer.invoke('auth:signout'),
     enterDemo: (role) => ipcRenderer.invoke('auth:demo', role),
@@ -62,6 +79,8 @@ contextBridge.exposeInMainWorld('haituo', {
     }
   },
   screenshot: {
+    shortcuts:v=>ipcRenderer.invoke('screenshot:shortcuts',v),
+    onError:cb=>ipcRenderer.on('screenshot:error',(_,message)=>cb(message)),
     start: (mode) => ipcRenderer.invoke('screenshot:start', mode),
     setDefault: (mode) => ipcRenderer.invoke('screenshot:setDefault', mode),
     status: () => ipcRenderer.invoke('screenshot:status'),

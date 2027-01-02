@@ -96,6 +96,7 @@ function setImage(dataUrl) {
 
 function setTip(text) {
   tip.innerHTML = '<span class="cap-tip-key">Alt + Shift + S</span><span></span>';
+  tip.firstElementChild.textContent=state.hotkey||'Alt + Shift + S';
   tip.lastElementChild.textContent = text;
 }
 
@@ -291,6 +292,7 @@ async function boot() {
   }
   if (init && init.image) {
     state.demo = false;
+    state.hotkey=init.hotkey;
     state.defaultMode = MODE_NAMES[init.defaultMode] ? init.defaultMode : 'translate';
     setTip('拖动选择区域 · 双击直接执行默认模式 · Esc 取消');
   } else {

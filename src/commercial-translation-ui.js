@@ -1,0 +1,22 @@
+(() => {
+ 'use strict';const bridge=window.haituo?.commercialTranslation;if(!bridge)return;
+ const langs=[['auto','自动检测'],['zh-CN','简体中文'],['zh-TW','繁体中文'],['en','英语'],['fr','法语'],['de','德语'],['es','西班牙语'],['pt','葡萄牙语'],['it','意大利语'],['ru','俄语'],['uk','乌克兰语'],['ja','日语'],['ko','韩语'],['th','泰语'],['vi','越南语'],['id','印度尼西亚语'],['ms','马来语'],['fil','菲律宾语'],['hi','印地语'],['bn','孟加拉语'],['ur','乌尔都语'],['ar','阿拉伯语'],['fa','波斯语'],['tr','土耳其语'],['he','希伯来语'],['nl','荷兰语'],['pl','波兰语'],['sv','瑞典语'],['da','丹麦语'],['no','挪威语'],['fi','芬兰语'],['cs','捷克语'],['ro','罗马尼亚语'],['el','希腊语'],['hu','匈牙利语'],['sk','斯洛伐克语'],['bg','保加利亚语'],['hr','克罗地亚语'],['sr','塞尔维亚语'],['ta','泰米尔语'],['te','泰卢固语'],['sw','斯瓦希里语']];
+ const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x};
+ const button=el('button','翻译语言');button.style.cssText='position:fixed;right:190px;top:9px;z-index:9999;-webkit-app-region:no-drag;padding:5px 12px;border:1px solid #d7d9e8;border-radius:7px;background:#fff;color:#3a356c;font-size:13px;';document.getElementById('app-view').append(button);
+ button.onclick=async()=>{const ctx=await bridge.context();if(!ctx?.ok){button.textContent='请先登录商业账号';setTimeout(()=>button.textContent='翻译语言',2500);return;}await bridge.panel(true);
+ const cover=el('div');cover.style.cssText='position:fixed;inset:0;background:#10182a70;z-index:10000;display:grid;place-items:center;-webkit-app-region:no-drag;';const panel=el('div');panel.style.cssText='background:#fff;color:#223047;border-radius:15px;padding:28px;width:520px;max-height:90vh;overflow:auto;font:15px/1.6 sans-serif;';cover.append(panel);document.body.append(cover);panel.append(el('h2','聊天翻译设置'),el('p','员工可自由选择市场语言；模型与额度由商户授权。'));
+ const field=(name,node)=>{panel.append(el('label',name),node);node.style.cssText='display:block;width:100%;padding:9px;margin:5px 0 13px;border:1px solid #dce0e9;border-radius:7px;font:inherit;';return node};
+ const ports=field('聊天账号',el('select'));for(const p of ctx.ports){const o=el('option',p.name);o.value=p.id;ports.append(o)}
+ const chat=field('会话 ID（留空应用于整个账号）',el('input'));chat.maxLength=512;
+ const choices=(source)=>{const select=el('select');for(const[c,n]of langs){if(!source&&c==='auto')continue;const o=el('option',n);o.value=c;select.append(o)}return select};
+ const source=field('源语言',choices(true)),receive=field('接收译文语言',choices(false)),send=field('发送草稿目标语言',choices(false)),models=field('模型',el('select'));const def=el('option','后台主备顺序');def.value='';models.append(def);for(const m of ctx.models){const o=el('option',m.name+(m.configured?'':'（密钥未配置）'));o.value=m.id;models.append(o)}
+ const note=el('p','当前可用字符：'+Number(ctx.characters||0).toLocaleString());panel.append(note);
+ const bonus=ctx.registrationBonus;
+ if(bonus?.status==='granted'){const until=bonus.expires?new Date(bonus.expires):null;panel.append(el('p','首次注册赠送 '+bonus.total+' · 可用 '+bonus.available+' · '+(until?(until<=new Date()?'已到期 ':until-Date.now()<259200000?'即将到期 ':'到期 ')+until.toLocaleString():'永久有效')+' · 其他字符 '+(ctx.baseCharacters??0)))}
+ else if(bonus?.status)panel.append(el('p',bonus.status==='rejected'?'未获得本次注册奖励':bonus.status==='failed'?'注册赠送待核对':'注册赠送处理中'));
+ async function read(){if(!ports.value)return;const r=await bridge.get({accountId:ports.value,chatId:chat.value});if(r.ok){source.value=r.settings.sourceLanguage;receive.value=r.settings.receiveLanguage;send.value=r.settings.sendLanguage;models.value=r.settings.modelId;}}ports.onchange=read;chat.onchange=read;await read();
+ const save=el('button','保存语言设置');save.style.cssText='padding:10px 18px;background:#635bff;color:#fff;border:0;border-radius:8px;margin-right:12px';const close=el('button','关闭');panel.append(save,close);const dismiss=async()=>{cover.remove();await bridge.panel(false)};close.onclick=dismiss;
+ save.onclick=async()=>{const result=await bridge.set({accountId:ports.value,chatId:chat.value,settings:{sourceLanguage:source.value,receiveLanguage:receive.value,sendLanguage:send.value,modelId:models.value}});note.textContent=result.ok?'已保存到本机；接收语言已通知聊天视图。':result.error;};
+ const draft=field('发送前翻译草稿（不会自动发送）',el('textarea'));draft.maxLength=20000;const translate=el('button','翻译草稿'),result=el('pre');result.style.cssText='white-space:pre-wrap;word-break:break-word;';panel.append(translate,result);translate.onclick=async()=>{translate.disabled=true;const r=await bridge.draft({accountId:ports.value,chatId:chat.value,text:draft.value});result.textContent=r.ok?r.text:r.error;translate.disabled=false};
+ };
+})();

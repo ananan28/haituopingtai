@@ -1,0 +1,53 @@
+/* Sign-in is deliberately independent of the workspace toolbar and accent. */
+#auth-view{
+ --paper:#252b37;--primary-ink:#faf8f5;--secondary-ink:#c5cbd5;--field:#202631;--edge:#596172;
+ --hint:#adb6c7;--gold:#ffda91;--error:#ffaba2;
+ background:var(--paper);color:var(--primary-ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif
+}
+html[data-theme=light] #auth-view{--paper:#fffcf6;--primary-ink:#24262c;--secondary-ink:#525962;--field:#fff;--edge:#bdbab4;--hint:#6e717a;--gold:#966322;--error:#bd283a}
+#auth-view .login-art{
+ position:relative;flex:0 0 52%;overflow:hidden;align-self:stretch;
+ background:radial-gradient(ellipse at 75% 63%,#82551d60,transparent 50%),radial-gradient(ellipse at 9% 2%,#4c39252e,transparent 70%),linear-gradient(145deg,#1a1c23,#17191f 65%,#211e1d);color:#fff7e7
+}
+.login-art:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#fde0a309 1px,transparent 1px),linear-gradient(#fde0a309 1px,transparent 1px);background-size:65px 65px;mask-image:linear-gradient(125deg,transparent 13%,#000 75%,transparent)}
+.login-wordmark,.login-edition,.login-art h1{position:absolute;left:10%;z-index:1}
+.login-wordmark{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;top:7%;letter-spacing:.03em}
+.login-wordmark span{display:grid;place-items:center;width:41px;height:41px;border-radius:12px;background:linear-gradient(145deg,#fff1c1,#e3b464);color:#352513;font:800 28px/1 Arial;box-shadow:inset 0 0 0 1px #fff5da66}
+.login-wordmark b{font:700 17px/1 Arial;letter-spacing:.12em;color:#edcc90}
+.login-art h1{top:24%;font-size:clamp(38px,min(4.05vw,6.7vh),74px);letter-spacing:.01em;line-height:1.36;font-weight:650}
+.login-art h1::first-line{color:#f3ce8a}
+.login-art .flight{position:absolute;bottom:4%;width:100%;height:56%;pointer-events:none}
+.login-edition{bottom:6%;display:flex;align-items:center;gap:13px;color:#e8dfcd;font-size:14px;letter-spacing:.05em}
+.login-edition span{font:14px Arial;color:#d6bc8e;padding-left:13px;border-left:1px solid #dbc08355;letter-spacing:.05em}
+#auth-view .auth-card{display:flex;align-items:safe center;justify-content:center;width:auto;flex:1;max-height:none;height:100%;background:var(--paper)!important;box-shadow:none;border:0;border-radius:0;margin:0;padding:55px 0 32px;overflow:auto}
+.login-inner{width:min(72%,390px)}
+#auth-view .auth-title{font-size:34px;letter-spacing:.02em;font-weight:680;margin:0 0 8px;color:var(--primary-ink)!important;line-height:1.35}
+.login-intro{font-size:16px;line-height:1.6;color:var(--secondary-ink);margin-bottom:36px}
+#auth-view .auth-form{gap:0}
+#auth-view .auth-form>label{font-size:15px;font-weight:550;color:var(--primary-ink)!important;line-height:1.5;margin-bottom:9px}
+#auth-view .login-field{display:flex;position:relative;align-items:center}
+#auth-view .login-field+label{margin-top:22px}
+#auth-view .login-field input{width:100%;height:52px;padding:0 46px;background:var(--field)!important;border:1px solid var(--edge)!important;color:var(--primary-ink)!important;border-radius:10px;font:inherit;font-size:16px;box-shadow:none}
+#auth-view .login-field input:focus{outline:none;border-color:var(--gold)!important;box-shadow:0 0 0 3px #dfb66526}
+#auth-view .login-field input::placeholder{color:var(--hint)}
+.login-field svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.login-field>svg{position:absolute;left:15px;pointer-events:none;color:var(--secondary-ink)}
+#reveal-password{position:absolute;right:5px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;background:none;border:0;border-radius:8px;color:var(--secondary-ink)}
+#reveal-password:hover{background:#8d8d8d22;color:var(--primary-ink)}
+#reveal-password[aria-pressed=false] .eye-slash{display:none}
+#auth-msg{color:var(--error);min-height:37px;font-size:14px;line-height:21px;padding:8px 0;overflow-wrap:anywhere}
+#auth-view #auth-submit{font-size:17px;letter-spacing:.1em;color:#31220e!important;background:linear-gradient(105deg,#ffe4a8,#e6b665)!important;border-radius:10px;height:52px;font-weight:650;box-shadow:0 4px 14px #35240b17}
+#auth-view #auth-submit:disabled{cursor:wait;opacity:.74}
+#auth-view button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.login-help{margin-top:22px;line-height:1.65;font-size:14px;color:var(--secondary-ink);text-align:center}
+#auth-view .win-btn{color:var(--secondary-ink)}
+#auth-view .win-btn:hover{color:var(--primary-ink);background:#85858526!important}
+#auth-view .win-close:hover{background:#bd2736!important;color:white}
+@media(max-height:690px){.login-intro{margin-bottom:26px}.login-art h1{top:21%}.login-art .flight{bottom:5%}}
+#auth-view .signup-line{font-size:15px;color:var(--secondary-ink);margin:16px 0;text-align:center}
+#auth-view #create-merchant{background:none;color:var(--gold);border:0;font:inherit;font-weight:650;cursor:pointer;padding:4px}
+#auth-view #create-merchant:hover{text-decoration:underline}
+#auth-view #google-auth{font:inherit;font-size:15px;color:var(--primary-ink);border:1px solid var(--edge);background:var(--field);border-radius:10px;height:44px;cursor:pointer}
+#auth-view #google-auth:disabled{color:var(--secondary-ink);cursor:default}
+#auth-view .login-help{margin-top:14px}
+@media(max-height:710px){#auth-view .auth-card{padding:36px 0 14px}.login-intro{margin-bottom:15px}#auth-view .login-field+label{margin-top:14px}#auth-view .signup-line{margin:10px 0}}

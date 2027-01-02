@@ -49,6 +49,7 @@ function clock() {
   };
 }
 function load(file, deps, globals = {}) {
+  deps={ './commercial-bridge':{register:()=>{}},'./commercial-config':{url:'',publishableKey:'',isCommercial:()=>false},...deps };
   const module = { exports: {} };
   const context = vm.createContext({
     module, exports: module.exports, __dirname: ROOT, __filename: path.join(ROOT, file),
@@ -219,7 +220,7 @@ const STAFF_CHANNELS = [
   ['staff:allocateChars', 'quota:allocate'], ['password:reset', 'password:reset'], ['audit:list', 'audit:read']
 ];
 const CHANNEL_METHOD = Object.fromEntries(STAFF_CHANNELS.map(([ch], i) => [ch, STAFF_METHODS[i]]));
-function ipcFixture(rt = runtime(), withScreenshot = false) {
+function ipcFixture(rt = runtime(), withScreenshot = false, testPreview = true) {
   const handlers = new Map(), calls = [], behavior = {};
   const event = eventFor();
   rt.access.bindWindow(event.sender);
@@ -248,7 +249,7 @@ function ipcFixture(rt = runtime(), withScreenshot = false) {
     child_process: { execFile() { throw new HarnessError('Subprocess forbidden'); } },
     util: { promisify: fn => fn }
   });
-  registerIpc();
+  registerIpc({testPreview});
   if (withScreenshot) {
     const screenshot = load('screenshot.js', { electron, path, url: { pathToFileURL }, './runtime-access': rt.access });
     screenshot.init({ getMainWindow: () => ({ isDestroyed: () => false, webContents: event.sender }) });
@@ -269,7 +270,7 @@ const EXPECTED = {
     'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view'],
   user: [...COMMON, ...TRANSLATE, 'recharge', 'catalog', 'account-edit', 'account-delete',
     'staff:manage', 'quota:allocate', 'password:reset', 'order:view'],
-  staff: [...COMMON, 'translate', 'basic-translate', 'password:reset']
+  staff: [...COMMON, 'translate', 'basic-translate', 'advanced-translate', 'catalog', 'account-edit', 'password:reset']
 };
 const LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 for (const role of Object.keys(EXPECTED)) {
@@ -483,7 +484,7 @@ test('race: server invalidation during pending login must discard late identity'
   const before = f.access.revision(); f.access.invalidate(); d.resolve(session('owner'));
   const result = await pending;
   denied(result); check(f.access.revision() > before); check(f.access.current() === null);
-}, [['runtime-access.js', 'if (demo || local) return;'], ['runtime-access.js', "if (method === 'signIn' && result.ok"]]);
+}, [['runtime-access.js', 'if (demo || local) return;'], ['runtime-access.js', "if (method !== 'signUp' && result.ok"]]);
 test('race: newer verification denial must stop older authorize and backend mutation', async () => {
   const d = deferred(); let n = 0;
   const f = ipcFixture(runtime({ getSession: () => ++n === 1 ? d.promise : Promise.resolve({ ok: false, user: null, error: 'revoked' }) }));
@@ -590,7 +591,7 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
   } });
   equal(exposed.length, 1); equal(exposed[0][0], 'haituo'); const bridge = exposed[0][1];
   const keys = Object.keys(bridge);
-  const allowedGroups = ['brand', 'system', 'auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls', 'channel', 'realtimeConfig', 'appSettings', 'webchannels', 'signal', 'messages'];
+  const allowedGroups = ['brand','commercialTranslation', 'system', 'auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls', 'channel', 'realtimeConfig', 'appSettings', 'webchannels', 'signal', 'messages', 'runtime'];
   check(keys.every((k) => allowedGroups.includes(k)), 'Unexpected bridge group: ' + JSON.stringify(keys));
   for (const g of ['auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls']) check(keys.includes(g), 'Missing bridge group ' + g);
   const routes = {
@@ -608,7 +609,7 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
     equal(invoked.at(-1)[0], channel); check(f.handlers.has(channel));
   }
   // Signal 渠道处理器由 signal/channel.js 注册（非 ipc.js），仅校验桥接通道名。
-  for (const [key, channel] of Object.entries({ 'signal.open': 'signal:open', 'signal.setBounds': 'signal:setBounds', 'signal.setVisible': 'signal:setVisible', 'signal.sleep': 'signal:sleep' })) {
+  for (const [key, channel] of Object.entries({ 'commercialTranslation.context':'commercial:context','commercialTranslation.get':'commercial:preferences:get','commercialTranslation.set':'commercial:preferences:set','commercialTranslation.panel':'commercial:panel','commercialTranslation.draft':'commercial:draft','runtime.snapshot': 'channels:runtime', 'signal.open': 'signal:open', 'signal.setBounds': 'signal:setBounds', 'signal.setVisible': 'signal:setVisible', 'signal.sleep': 'signal:sleep' })) {
     const [group, method] = key.split('.'); await bridge[group][method]('arg1', 'arg2');
     equal(invoked.at(-1)[0], channel);
   }
@@ -928,6 +929,8 @@ test('main wiring: binds actual main contents before loading and forwards SIGNED
     './src/webchannels': { init: () => {} },
     './signal/channel': { init: () => {} },
     './messages-ipc': { init: () => {} },
+    './src/translation-store': {init:()=>{},flush:()=>{}},
+    './src/channel-runtime': {shared:{bindApp(){},releaseWindow:async()=>{},setHostVisible(){}}},
     electron: { BrowserWindow: FakeWindow, app: { setName() {}, getPath: () => path.parse(ROOT).root,
       whenReady: () => ({ then(fn) { ready = fn; } }), on: (name, fn) => callbacks.set(name, fn), quit() {} } } });
   ready(); equal(windows.length, 1);
@@ -984,6 +987,14 @@ test('auth restore: initial SDK session lookup timeout releases unauthenticated 
 // Keep the previously passing 241 tests intact; encryption extensions start here.
 const BASELINE_TEST_COUNT = tests.length;
 if (BASELINE_TEST_COUNT !== 258) throw new HarnessError(`Baseline inventory changed: ${BASELINE_TEST_COUNT}/258`);
+test('commercial IPC rejects offline identities and unbound signup', async () => {
+  const f=ipcFixture(runtime(),false,false);
+  denied(await f.invoke('auth:demo','owner'));
+  denied(await f.invoke('auth:local'));
+  denied(await f.invoke('auth:signup','x@example.invalid','test-only-account'));
+  check(!f.access.current());
+});
+
 const ENCRYPTION_REFS = [['auth.js', 'const requireEncryption ='], ['auth.js', 'const write = async (obj)']];
 const MIGRATION_REFS = [['auth.js', 'if (loaded.legacy)'], ['auth.js', 'return suspended || version !== epoch ? null']];
 function encryptedFixtureMap(data) {
@@ -1327,6 +1338,8 @@ test('encryption: main passes the exact safeStorage dependency to auth only afte
     './src/webchannels': { init: () => {} },
     './signal/channel': { init: () => {} },
     './messages-ipc': { init: () => {} },
+    './src/translation-store': {init:()=>{},flush:()=>{}},
+    './src/channel-runtime': {shared:{bindApp(){},releaseWindow:async()=>{},setHostVisible(){}}},
     './ipc': { registerIpc: () => { throw stop; } },
     electron: { safeStorage: secure.api, BrowserWindow: function () { throw new HarnessError('GUI forbidden'); },
       app: { setName() {}, getPath(name) { equal(name, 'userData'); return fakeDirectory; },
@@ -1391,7 +1404,7 @@ test('staff via real ipc: guard forwards and discards after identity switch', as
   const { registerIpc } = load('ipc.js', { electron, './auth': rt.auth, './runtime-access': rt.access, './distribution': dist,
     './ocr': { recognize: async () => ({ ok: true }) }, './realtime-config': { attach: async () => ({ ok: true }), snapshot: async () => ({ ok: true, config: {} }), detach: () => {}, setConfig: async () => ({ ok: true }) },
     child_process: { execFile() { throw new HarnessError('Subprocess forbidden'); } }, util: { promisify: (fn) => fn } });
-  registerIpc();
+  registerIpc({testPreview:true});
   const invoke = (channel, ...args) => handlers.get(channel)(event, ...args);
   const pending = invoke('staff:allocateChars', 'staff-1', 20);
   for (let i = 0; i < 32 && !delayed.calls.some((c) => c[0] === 'rpc'); i++) await flush();

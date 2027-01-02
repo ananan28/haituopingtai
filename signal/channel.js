@@ -15,6 +15,7 @@ const { WebContentsView, ipcMain, app } = require('electron');
 const path = require('node:path');
 const signal = require('./index.js');
 const profiles = require('./profiles.js');
+const runtime = require('../src/channel-runtime').shared;
 const { accountAllowed } = require('../src/channel-identity');
 
 let access = null;
@@ -61,24 +62,16 @@ function clampBounds(rect) {
 
 function destroy(accountId) {
   accountEpochs.set(accountId, (accountEpochs.get(accountId) || 0) + 1);
-  const identity = getAccess().current();
-  if (identity) signal.closeProfile(profiles.profileForAccount(accountId, identity.scope)).catch(() => {});
   const entry = views.get(accountId);
-  if (!entry) return;
-  const win = mainWindow();
-  if (win) {
-    try { win.contentView.removeChildView(entry.view); } catch { /* 已移除则忽略 */ }
-  }
-  profiles.unbindWebContents(entry.view.webContents);
-  try {
-    if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
-  } catch { /* 关闭失败不阻断 */ }
-  views.delete(accountId);
-  if (entry.profile) signal.closeProfile(entry.profile).catch(() => {});
+  if (entry) return runtime.release(entry.view.webContents.id, 'account-closed');
+  const identity = getAccess().current();
+  if (identity) return signal.closeProfile(profiles.profileForAccount(accountId, identity.scope));
+  return Promise.resolve();
 }
 
 function destroyAll() {
   lifecycle++;
+  runtime.cancelGroup('signal');
   for (const id of Array.from(views.keys())) destroy(id);
   openings.clear();
   signal.closeAllProfiles().catch(() => {});
@@ -114,7 +107,19 @@ async function createView(accountId) {
 
   view.setVisible(false);
   win.contentView.addChildView(view);
-  views.set(accountId, { view, profile });
+  const record = { view, profile };
+  views.set(accountId, record);
+  try {
+    runtime.register({ view, window:win, accountId, channel:'signal', scope:identity.scope,
+      workerIds:()=>entry.client?.worker?.threadId > 0 ? [entry.client.worker.threadId] : [],
+      onRelease(reason){ if(reason==='renderer-gone'){const host=mainWindow();if(host)host.webContents.send('channels:event',{accountId,channel:'signal',type:'crashed'});} profiles.unbindWebContents(wc); if(views.get(accountId)===record)views.delete(accountId); },
+      dispose:()=>signal.closeProfile(profile)
+    });
+  } catch(error) {
+    views.delete(accountId); profiles.unbindWebContents(wc);
+    if(!wc.isDestroyed())wc.close();
+    await signal.closeProfile(profile); throw error;
+  }
 
   try {
     await wc.loadFile(path.join(signal.ROOT, 'background.html'));
@@ -131,7 +136,6 @@ function init(options = {}) {
 
   if (!registered) {
     registered = true;
-    app.on('before-quit', destroyAll);
     getAccess().onChange(destroyAll);
   } else {
     return;
@@ -140,7 +144,7 @@ function init(options = {}) {
   ipcMain.handle('signal:open', async (event, accountId) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
     if (openings.has(accountId)) return openings.get(accountId);
-    const operation = createView(accountId).catch(() => ({ ok: false, error: 'Signal 初始化失败，请检查系统密钥与数据库运行依赖' }));
+    const operation = runtime.run('signal', accountId, () => createView(accountId), mainWindow()).catch(() => ({ ok: false, error: 'Signal 初始化失败，请检查系统密钥与数据库运行依赖' }));
     openings.set(accountId, operation);
     try { return await operation; }
     finally { if (openings.get(accountId) === operation) openings.delete(accountId); }
@@ -150,14 +154,14 @@ function init(options = {}) {
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
     const bounds = clampBounds(rect);
-    if (bounds) entry.view.setBounds(bounds);
+    if (bounds) runtime.setBounds(entry.view.webContents.id, bounds);
     return { ok: true };
   });
   ipcMain.handle('signal:setVisible', (event, accountId, visible) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
     if (!entry || entry.view.webContents.isDestroyed()) return { ok: true };
-    entry.view.setVisible(Boolean(visible));
+    runtime.setVisible(entry.view.webContents.id, visible);
     if (visible) entry.view.webContents.send('activate');
     return { ok: true };
   });
@@ -166,16 +170,16 @@ function init(options = {}) {
     destroyAll();
     return { ok: true };
   });
-  ipcMain.handle('signal:refresh', (event, accountId) => {
+  ipcMain.handle('signal:refresh', async (event, accountId) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
     const entry = views.get(accountId);
-    if (!entry || entry.view.webContents.isDestroyed()) return { ok: false, error: '会话未启动' };
+    if (!entry || entry.view.webContents.isDestroyed()) return runtime.run('signal',accountId,()=>createView(accountId),mainWindow()).catch(()=>({ok:false,error:'会话恢复失败'}));
     entry.view.webContents.reload();
     return { ok: true };
   });
-  ipcMain.handle('signal:sleep', (event, accountId) => {
+  ipcMain.handle('signal:sleep', async (event, accountId) => {
     if (!signalAllowed(event, accountId)) return { ok: false, error: '无权限' };
-    destroy(accountId);
+    await destroy(accountId);
     return { ok: true };
   });
 }

@@ -17,9 +17,17 @@
     more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>'
   };
 
-  const OVERLAY_IDS = ['context-menu', 'user-menu', 'fx-manager', 'shot-studio'];
+  const OVERLAY_IDS = ['context-menu', 'user-menu', 'fx-manager', 'shot-studio', 'lock-screen'];
 
   let active = null; // { acc, host, ro, onWinResize, statusEl, loadingEl, opened, failed }
+
+  let overlayObserver = null;
+
+  function ensureOverlayObserver() {
+    if (overlayObserver || !api) return;
+    overlayObserver = new MutationObserver(syncVisibility);
+    overlayObserver.observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });
+  }
 
   function supports(acc) {
     return Boolean(api && acc && typeof acc.channel === 'string' && acc.channel.startsWith('signal'));
@@ -52,6 +60,7 @@
     if (!active) return;
     if (active.ro) active.ro.disconnect();
     if (active.onWinResize) window.removeEventListener('resize', active.onWinResize);
+    if (active.unsub) active.unsub();
     active = null;
   }
 
@@ -74,6 +83,7 @@
   }
 
   function build(acc, isValid, actions) {
+    ensureOverlayObserver();
     teardown();
 
     const root = document.createElement('div');
@@ -112,7 +122,12 @@
     ro.observe(host);
     window.addEventListener('resize', onWinResize);
 
-    active = { acc, host, ro, onWinResize, statusEl, loadingEl, opened: false, failed: false };
+    const unsub=window.haituo.runtime?.onEvent(ev=>{
+      if(ev.accountId!==acc.id || !root.isConnected || active?.host!==host)return;
+      active.failed=true;loadingEl.classList.remove('is-hidden');
+      loadingText.textContent='会话中断，请刷新恢复';statusEl.textContent='会话中断';syncVisibility();
+    });
+    active = { acc, host, ro, onWinResize, unsub, statusEl, loadingEl, opened: false, failed: false };
 
     api.open(acc.id).then((res) => {
       if (!active || active.acc !== acc || !root.isConnected) return;

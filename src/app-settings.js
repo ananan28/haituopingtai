@@ -61,7 +61,7 @@
     const s = cached.settings || { ...DEFAULTS };
     const root = document.createElement('div');
     root.className = 'platform-page';
-    const badge = (AccessRef && AccessRef.get() && AccessRef.get().demo) ? '离线演示 · 不连接业务服务器' : '服务器身份 · 服务接入待部署';
+    const badge = (AccessRef && AccessRef.get() && AccessRef.get().demo) ? '离线演示 · 不连接业务服务器' : '商业账号 · 已登录';
     root.innerHTML = `
       <header class="platform-head">
         <div>
@@ -73,11 +73,21 @@
       </header>
 
       <section class="platform-card">
+        <h2>快捷键与截图翻译</h2>
+        <div class="as-shortcuts"><label>全局截屏 <select id="shot-key"></select></label>
+        <button class="hp-ghost" id="shot-copy">截图复制</button><button class="hp-primary" id="shot-translate">截图翻译</button>
+        <button class="hp-ghost" id="shot-privacy" hidden>打开 Mac 录屏权限</button></div>
+        <label><input type="checkbox" id="draft-space"> 连按三次空格翻译草稿</label>
+        <p>在聊天输入框连续按三次空格，译文会替换草稿，由你确认发送。目标语言在「翻译语言」中设置。</p>
+        <p>截图翻译在本机识别原图文字，将文字提交给商业翻译服务。请先打开聊天账号，再使用快捷键框选。</p>
+        <p role="status" id="key-state"></p>
+      </section>
+      <section class="platform-card">
         <h2>主题</h2>
         <div class="as-seg" role="radiogroup" aria-label="主题">
           ${['dark', 'light', 'system'].map((v) => `<button class="as-seg-btn${s.theme === v ? ' is-active' : ''}" type="button" data-as-theme="${v}">${THEME_LABELS[v]}</button>`).join('')}
         </div>
-        <p class="platform-notice">跟随系统时以操作系统深浅色为准；浅色为首轮覆盖，个别细节待完善。</p>
+        <p class="platform-notice">跟随系统时，海拓会自动切换深浅配色。</p>
       </section>
 
       <section class="platform-card">
@@ -115,6 +125,23 @@
 
     const statusEl = root.querySelector('#as-update-status');
 
+    const shot=window.haituo?.screenshot;
+    const key=root.querySelector('#shot-key'),space=root.querySelector('#draft-space'),msg=root.querySelector('#key-state'),privacy=root.querySelector('#shot-privacy');
+    if(shot?.shortcuts){
+      const refresh=async v=>{
+        const r=await shot.shortcuts(v);
+        if(!r?.ok){if(v)await refresh();msg.textContent=r?.error||'快捷键不可用';return}
+        key.replaceChildren();
+        for(const k of r.keys){const o=document.createElement('option');o.value=k;o.textContent=k.replace('CommandOrControl',r.mac?'⌘':'Ctrl').replace('Alt',r.mac?'⌥ Option':'Alt');key.append(o)}
+        key.value=r.hotkey;space.checked=r.triple;privacy.hidden=!r.mac;
+        msg.textContent=(r.hotkeyRegistered?'快捷键已启用':'注册失败，请更换快捷键')+(r.mac&&r.permission!=='granted'?' · 请开启录屏权限并重新启动应用':'');
+      };
+      key.onchange=space.onchange=()=>refresh({hotkey:key.value,triple:space.checked});
+      privacy.onclick=()=>refresh({openPrivacy:true});
+      root.querySelector('#shot-copy').onclick=()=>window.HaituoStudio.startCapture('copy');
+      root.querySelector('#shot-translate').onclick=()=>window.HaituoStudio.startCapture('translate');
+      refresh();
+    }
     root.querySelectorAll('[data-as-theme]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const res = await apply({ theme: btn.dataset.asTheme });

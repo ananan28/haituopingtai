@@ -8,6 +8,7 @@ const NOT_CONFIGURED = '未配置 Supabase：请在 .env 或环境变量中填�
 
 // 当前活跃的 Realtime channel 与转发目标 webContents
 let channel = null;
+let commercialPoll = null;
 let sender = null;
 
 // 快照缓存：public 全员可见，admin 仅 owner/admin（由服务端 RLS 决定，这里原样透传）
@@ -78,6 +79,13 @@ function forward(payload) {
 async function fetchConfig() {
   const c = client();
   if (!c) return { ok: false, error: NOT_CONFIGURED };
+  if(require('./commercial-config').isCommercial(c)){
+    const {data,error}=await c.functions.invoke('commercial-api',{body:{action:'client_context'}});
+    if(error||!data?.ok)return{ok:false,error:'商业版配置读取失败'};
+    require('./commercial-preferences').policy(data.policy);
+    const config={public:{translation:data.policy,models:data.models,languages:data.languages},admin:{}};
+    snapshotCache={ok:true,config,fetchedAt:Date.now()};snapshotLoaded=true;return{ok:true,config};
+  }
   const { data, error } = await c
     .from('platform_config')
     .select('key, value, scope, updated_at');
@@ -108,6 +116,10 @@ async function attach(webContents) {
   sender = webContents;
   const snap = await fetchConfig();
 
+  if(require('./commercial-config').isCommercial(c)){
+    let prior=JSON.stringify(snap.config);
+    commercialPoll=setInterval(async()=>{const next=await fetchConfig();if(next.ok&&JSON.stringify(next.config)!==prior){prior=JSON.stringify(next.config);for(const[key,value]of Object.entries(next.config.public))try{sender?.send('realtime-config:event',{type:'update',key,scope:'public',value,updated_at:new Date().toISOString()})}catch{}}},15000);commercialPoll.unref?.();return snap;
+  }
   const topic = 'platform-config-realtime';
   channel = c
     .channel(topic)
@@ -126,6 +138,7 @@ async function attach(webContents) {
 }
 
 function detach() {
+  if(commercialPoll){clearInterval(commercialPoll);commercialPoll=null;}
   if (channel) {
     try { channel.unsubscribe(); } catch { /* ignore */ }
     channel = null;

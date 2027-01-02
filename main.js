@@ -9,12 +9,21 @@ const appSettings = require('./app-settings');
 const webchannels = require('./src/webchannels');
 const signalChannel = require('./signal/channel');
 const messages = require('./messages-ipc');
+const translationStore = require('./src/translation-store');
+const channelRuntime = require('./src/channel-runtime').shared;
 
 // 品牌唯一来源：package.json 的 productName
 const BRAND_NAME = pkg.productName || pkg.name;
 const BRAND_VERSION = pkg.version;
 
 app.setName(BRAND_NAME);
+const ownsInstance = app.requestSingleInstanceLock?.() !== false;
+if (!ownsInstance) app.quit();
+app.on('second-instance',()=>{
+  if(!mainWin || mainWin.isDestroyed())return;
+  if(mainWin.isMinimized())mainWin.restore();
+  mainWin.show();mainWin.focus();
+});
 let mainWin = null;
 
 function createWindow() {
@@ -38,10 +47,12 @@ function createWindow() {
   });
 
   mainWin = win;
+  win.on('hide',()=>{translationStore.flush();channelRuntime.setHostVisible(win,false);});
+  win.on('show',()=>channelRuntime.setHostVisible(win,true));
   win.on('close', (event) => {
     if (appSettings.shouldMinimizeToTray()) { event.preventDefault(); win.hide(); }
   });
-  win.on('closed', () => { if (mainWin === win) { mainWin = null; access.bindWindow(null); } });
+  win.on('closed', () => { void channelRuntime.releaseWindow(win);  if (mainWin === win) { mainWin = null; access.bindWindow(null); } });
   access.bindWindow(win.webContents);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -50,9 +61,14 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if(!ownsInstance)return;
+  translationStore.init(app);
   appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME });
   auth.init(path.join(app.getPath('userData'), 'session.json'), safeStorage);
   registerIpc();
+  require('./commercial-bridge').register({app,ipcMain:require('electron').ipcMain,BrowserWindow,access,auth,runtime:channelRuntime});
+  channelRuntime.bindApp(app, { flush:()=>translationStore.flush(), ipcMain:require('electron').ipcMain,
+    authorized:event=>access.trusted(event)&&access.can('account') });
   messages.init({ app, ipcMain: require('electron').ipcMain, access });
   console.log('[' + BRAND_NAME + '] Supabase 已配置:', auth.isConfigured(), '| 会话文件:', path.join(app.getPath('userData'), 'session.json'));
 
@@ -77,3 +93,4 @@ app.on('window-all-closed', () => {
   if (process.platform === 'darwin') return;
   if (!appSettings.shouldMinimizeToTray()) app.quit();
 });
+app.on('before-quit',()=>translationStore.flush());

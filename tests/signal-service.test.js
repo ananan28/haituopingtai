@@ -16,14 +16,20 @@ test('Signal host service verifies profile ownership and never routes an unknown
   const client = { state: 'ready', sqlReadSerialized: async (method, bytes) => { calls.push([method, v8.deserialize(bytes)]); return v8.serialize({ id: 'a', value: 'private' }); } };
   const entry = { profile: 'signal-test', scope: 'server:one', accountId: 'a', client };
   const runtime = { directory: '/isolated', entries: new Map([['signal-test', entry]]), client(profile) { if (profile !== entry.profile || client.state !== 'ready') throw new Error('Unknown profile'); return client; } };
+  const translated=[];let committed=0;
+  client.sqlRead=async (method,id)=>{assert.equal(method,'getMessageById');assert.equal(id,'message-one');return{body:'Database original',conversationId:'chat-from-db'};};
   const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
   mount({ electron: { app: { getPreferredSystemLanguages: () => ['C', 'en_US'], getPath: name => '/host/' + name },
     ipcMain: { on: (name, fn) => events.set(name, fn), handle: (name, fn) => handlers.set(name, fn) }, nativeTheme,
     clipboard: {}, systemPreferences: {} }, runtime,
     profiles: { profileForWebContents: wc => wc === sender ? 'signal-test' : null },
-    access: { current: () => identity, revision: () => revision, can: () => true } });
+    access: { current: () => identity, revision: () => revision, can: () => true, authorize:async()=>({ok:true}) },
+    translationStore:{get:()=>null,put(){},flush(){committed++;}},
+    translate:async input=>{translated.push(input);return{text:'Fixture translated',provider:'fixture'};} });
   events.get('get-config')(event);
   assert.equal(event.returnValue.userDataPath, path.join('/isolated', 'signal-test'));
+  assert.equal(event.returnValue.rendererLogFilePath, path.join('/isolated', 'signal-test', 'logs', 'renderer.log'));
+  assert.equal(event.returnValue.tempPath, path.join('/isolated', 'signal-test', 'temp'));
   assert.deepEqual(event.returnValue.preferredSystemLocales, ['en-US']);
   assert.equal(event.returnValue.version, require('../signal/package.json').version);
   assert.equal(handlers.has('caisheng:launch-signal-profile'), false);
@@ -31,6 +37,9 @@ test('Signal host service verifies profile ownership and never routes an unknown
   const policy = await handlers.get('caisheng:get-translation-config')(event);
   assert.equal(policy.autoTranslateIncoming, false); assert.equal(policy.provider, 'platform'); assert.equal(policy.apiKey, '');
   await assert.rejects(handlers.get('caisheng:translate')(event), /尚未接入/);
+  await assert.rejects(handlers.get('signal:translation:request')(event,{messageId:'message-one',accountId:'forged'}));
+  const translatedResult=await handlers.get('signal:translation:request')(event,{messageId:'message-one',lang:'en'});
+  assert.equal(translatedResult.text,'Fixture translated');assert.equal(committed,1);assert.equal(translated[0].question,'Database original');assert.equal(translated[0].conversationId,'chat-from-db');assert.equal(translated[0].accountId,'a');
   const data = v8.serialize(['key']);
   const result = await handlers.get('sql-channel:read')(event, 'getItemById', data);
   assert.equal(v8.deserialize(result.value).value, 'private');

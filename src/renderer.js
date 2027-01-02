@@ -154,21 +154,12 @@ const TITLE_ICONS = {
 
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
-const configNotice = document.getElementById('config-notice');
-const authTitle = document.getElementById('auth-title');
-const tabLogin = document.getElementById('tab-login');
-const tabRegister = document.getElementById('tab-register');
 const authForm = document.getElementById('auth-form');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
 const authMsg = document.getElementById('auth-msg');
 const authSubmit = document.getElementById('auth-submit');
-const loginOnly = document.getElementById('login-only');
-const oauthBlock = document.getElementById('oauth-block');
-const forgotPassword = document.getElementById('forgot-password');
-const googleLogin = document.getElementById('google-login');
 const demoLogin = document.getElementById('demo-login');
-const demoHint = document.getElementById('demo-hint');
 
 const titleTools = document.getElementById('title-tools');
 const acctChips = document.getElementById('acct-chips');
@@ -319,18 +310,25 @@ function bindWindowControls() {
 
 /* ---------- 认证 ---------- */
 
-let authMode = 'login';
 let authenticating = false;
-
-function setMode(next) {
-  authMode = next;
-  tabLogin.classList.toggle('is-active', next === 'login');
-  tabRegister.classList.toggle('is-active', next === 'register');
-  authSubmit.textContent = next === 'login' ? '登录' : '注册';
-  authTitle.textContent = next === 'login' ? '会员登录' : '立即注册';
-  loginOnly.hidden = next !== 'login';
-  oauthBlock.hidden = next !== 'login';
+const revealPassword = document.getElementById('reveal-password');
+function showPassword(visible) {
+  passwordInput.type = visible ? 'text' : 'password';
+  revealPassword.setAttribute('aria-pressed', String(visible));
+  revealPassword.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
 }
+revealPassword.addEventListener('click', () => showPassword(passwordInput.type === 'password'));
+authForm.addEventListener('input', () => setAuthMessage(''));
+document.getElementById('login-version').textContent = BRAND.version ? 'v' + BRAND.version.replace(/^v/, '') : '';
+// Keep the decorative paths local and static, without animation or network requests.
+for (const [id,markup] of [
+  ['flight-lines',Array.from({length:80},(_,i)=>{
+    const t=i/79;
+    return '<path opacity="'+(.12+.42*Math.pow(Math.sin(t*7),2))+'" d="M-30 '+(190+t*256)+' C165 '+(524-t*42)+' 365 '+(454-360*t)+' 755 '+(118+t*313)+'"/>';
+  }).join('')],
+  ['flight-dust',Array.from({length:110},(_,i)=>
+    '<circle cx="'+((i*911)%720)+'" cy="'+((i*i*41+33*i)%470)+'" r="'+(.4+i%4*.27)+'" fill="#fee0a2" opacity="'+(.15+i%6*.09)+'"/>').join('')]
+]) document.getElementById(id).innerHTML=markup;
 
 function setAuthMessage(text, isOk) {
   authMsg.textContent = text || '';
@@ -386,6 +384,8 @@ function showAuth(message, isOk) {
   state.editingId = null;
   state.demo = false;
   appView.classList.remove('is-active');
+  showPassword(false);
+  passwordInput.value = '';
   authView.classList.add('is-active');
   setAuthMessage(message, isOk);
 }
@@ -398,6 +398,8 @@ function showApp() {
   state.role = role;
   state.demo = demo;
 
+  showPassword(false);
+  passwordInput.value = '';
   authView.classList.remove('is-active');
   appView.classList.add('is-active');
   userAvatar.textContent = demo ? '演' : email.charAt(0).toUpperCase();
@@ -427,7 +429,7 @@ function enterWorkspace() {
   state.mode = readStorage(STORAGE.mode, 'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
   try { state.hiddenFx = JSON.parse(readStorage(STORAGE.hidden, '[]')).filter((id) => FEATURES.some((f) => f.id === id)); } catch { state.hiddenFx = []; }
   state.activeId = state.accounts[0] ? state.accounts[0].id : null;
-  state.view = 'home';
+  state.view = identity.demo ? 'home' : 'account';
   state.sysUnread = 0;
   state.fxOpen = false;
   state.collapsed = false;
@@ -593,6 +595,7 @@ function pageWrap(node) {
 }
 
 function renderContent() {
+  document.body.dataset.chatAccount=state.activeId||'';
   if (window.HaituoWebChannels) window.HaituoWebChannels.onBeforeRender();
   if (window.HaituoSignal) window.HaituoSignal.onBeforeRender();
   content.innerHTML = '';
@@ -679,6 +682,41 @@ function buildEmbed(acc) {
   const revision = Access.get().revision;
   const currentAccount = () => Access.can('account') && Access.get().revision === revision
     && Access.account(acc.id) && state.accounts.includes(acc);
+  // 新增渠道注册点：WhatsApp / Telegram 网页版用 WebContentsView 内嵌（见 webchannels-view.js）；演示账号走本地 mock，不加载真实网页
+  if (window.HaituoWebChannels && window.HaituoWebChannels.supports(acc) && !acc.demo) {
+    return window.HaituoWebChannels.build(acc, currentAccount, {
+      openMenu: openAccountMenu,
+      setSleep: (on) => {
+        if (!currentAccount()) return;
+        acc.status = on ? 'sleep' : 'online';
+        renderAccounts();
+        renderPageTabs();
+        renderContent();
+        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
+      }
+    });
+  }
+
+  // Signal 渠道：非演示账号走源码级内嵌（同进程 WebContentsView 承载真实渲染器）
+  if (window.HaituoSignal && window.HaituoSignal.supports(acc) && !acc.demo) {
+    return window.HaituoSignal.build(acc, currentAccount, {
+      openMenu: openAccountMenu,
+      setSleep: (on) => {
+        if (!currentAccount()) return;
+        acc.status = on ? 'sleep' : 'online';
+        renderAccounts();
+        renderPageTabs();
+        renderContent();
+        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
+      }
+    });
+  }
+
+  if(!Access.get().demo){
+    const warning=document.createElement('p');
+    warning.textContent='此渠道暂不可用，请检查客户端版本或切换聊天账号。';
+    return warning;
+  }
   const root = document.createElement('div');
   root.className = 'em';
   Platform.applyAppearance(root, acc.id);
@@ -727,36 +765,6 @@ function buildEmbed(acc) {
     });
     bindEmbedHead(root, acc);
     return root;
-  }
-
-  // 新增渠道注册点：WhatsApp / Telegram 网页版用 WebContentsView 内嵌（见 webchannels-view.js）；演示账号走本地 mock，不加载真实网页
-  if (window.HaituoWebChannels && window.HaituoWebChannels.supports(acc) && !acc.demo) {
-    return window.HaituoWebChannels.build(acc, currentAccount, {
-      openMenu: openAccountMenu,
-      setSleep: (on) => {
-        if (!currentAccount()) return;
-        acc.status = on ? 'sleep' : 'online';
-        renderAccounts();
-        renderPageTabs();
-        renderContent();
-        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
-      }
-    });
-  }
-
-  // Signal 渠道：非演示账号走源码级内嵌（同进程 WebContentsView 承载真实渲染器）
-  if (window.HaituoSignal && window.HaituoSignal.supports(acc) && !acc.demo) {
-    return window.HaituoSignal.build(acc, currentAccount, {
-      openMenu: openAccountMenu,
-      setSleep: (on) => {
-        if (!currentAccount()) return;
-        acc.status = on ? 'sleep' : 'online';
-        renderAccounts();
-        renderPageTabs();
-        renderContent();
-        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
-      }
-    });
   }
 
   const meta = channelMeta(acc.channel);
@@ -896,7 +904,7 @@ function buildEmptyWorkspace() {
   wrap.innerHTML = `<div class="em-state">
     <span class="em-state-icon">${ICONS.plus}</span>
     <h2>还没有渠道账号</h2>
-    <p>37 个渠道和自定义 URL 当前仅保存配置草稿，真实渠道尚未接入。</p>
+    <p>点击下方按钮添加聊天账号，再按对应平台提示登录或扫码。</p>
     ${Access.can('catalog') ? '<button class="hp-primary em-state-btn" type="button" data-add-channel>查看渠道目录</button>' : '<p>请联系商户分配账号。</p>'}
   </div>`;
   return wrap;
@@ -1778,8 +1786,8 @@ contextMenu.addEventListener('click', (e) => {
 function catalogCardHtml(channel) {
   const custom = Boolean(channel.custom);
   const status = window.HaituoChannelIcons.status(channel.id);
-  const label = { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
-  return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="来源核验不代表商标授权或官方合作；尚未接入真实渠道">
+  const label = !Access.get()?.demo ? '添加账号' : { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
+  return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="选择渠道">
     <span class="ch-tile cat-icon" data-channel="${escapeHtml(channel.id)}">${window.HaituoChannelIcons.html(channel.id)}</span>
     <span class="cat-name">${escapeHtml(channel.name)}</span>
     <span class="cat-tag">${escapeHtml(channel.tag)}</span>
@@ -1789,7 +1797,7 @@ function catalogCardHtml(channel) {
 
 function renderCatalog(keyword) {
   const q = String(keyword || '').trim().toLowerCase();
-  const list = CATALOG.filter((c) => !q || (c.name + ' ' + c.tag + ' ' + c.id).toLowerCase().includes(q));
+  const list = CATALOG.filter(c=>Access.get()?.demo || c.id==='signal'||Object.hasOwn(window.HaituoWebProviders.providers,c.id)).filter((c) => !q || (c.name + ' ' + c.tag + ' ' + c.id).toLowerCase().includes(q));
   catalogGrid.innerHTML = list.map(catalogCardHtml).join('') || '<p class="catalog-empty">没有匹配的渠道</p>';
   catalogCount.textContent = list.length + ' 个服务';
 }
@@ -1812,6 +1820,12 @@ function openConfig(channel) {
   cfgChannelIcon.dataset.channel = channel.id;
   cfgChannelIcon.innerHTML = window.HaituoChannelIcons.html(channel.id);
   cfgTitle.textContent = custom ? '配置自定义服务' : '配置 ' + channel.name + ' 端口';
+  const live=!Access.get()?.demo;
+  channelForm.querySelectorAll('.cfg-coming,.cfg-section').forEach(el=>el.hidden=live);
+  if(live){
+    channelForm.querySelector('.cfg-note').textContent='创建后请在对应平台完成登录或扫码配对。';
+    channelForm.querySelector('[type=submit]').textContent='创建并打开';
+  }
   cfgName.value = channel.name + ' 01';
   cfgName.placeholder = custom ? '例如：我的独立站客服' : '例如：法国批发 01';
   cfgCount.value = '1';
@@ -2006,7 +2020,6 @@ async function doLogout() {
   closeAllOverlays();
   const result = await Access.signOut();
   passwordInput.value = '';
-  setMode('login');
   showAuth(result.ok ? '' : result.error || '退出未获确认，请重试');
 }
 
@@ -2086,7 +2099,7 @@ channelForm.addEventListener('submit', async (e) => {
     return;
   }
   if(!Access.get()?.demo && !Access.get()?.local) {
-    if(custom || !['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(channel.id)) {
+    if(custom || !['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a','discord','teams','zalo'].includes(channel.id)) {
       showGlobalToast('该渠道尚未接入平台服务'); return;
     }
     const identity=Access.get(),button=channelForm.querySelector('[type="submit"]');
@@ -2103,7 +2116,9 @@ channelForm.addEventListener('submit', async (e) => {
       if(Access.get()!==identity)return;
       const refreshed=await Access.refresh();
       if(!refreshed.ok)throw new Error('端口已创建，但刷新身份失败，请重新登录');
-      enterWorkspace(); closeModal('channel-config'); showGlobalToast('已创建 '+created+' 个平台端口');
+      const added=Access.get().accountIds.find(id=>!identity.accountIds.includes(id));
+      closeModal('channel-config'); enterWorkspace();
+      if(added)selectAccount(added); showGlobalToast('已创建 '+created+' 个平台端口');
     } catch(error) { if(Access.get()===identity)showGlobalToast('已创建 '+created+' 个；'+error.message); }
     finally { if(button)button.disabled=false; }
     return;
@@ -2188,23 +2203,10 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- 认证事件 ---------- */
 
-tabLogin.addEventListener('click', () => setMode('login'));
-tabRegister.addEventListener('click', () => setMode('register'));
-
-forgotPassword.addEventListener('click', (e) => {
-  e.preventDefault();
-  setAuthMessage('密码重置功能待接入（将通过邮件完成）');
-});
-
-googleLogin.addEventListener('click', () => {
-  setAuthMessage('Google 登录待接入（需在 Supabase 配置 OAuth Provider）');
-});
-
 demoLogin.addEventListener('click', async () => {
   if (demoLogin.disabled) return;
   demoLogin.disabled = true;
   passwordInput.value = '';
-  setMode('login');
   try {
     const result = await Access.enterDemo(document.getElementById('demo-role').value);
     if (result.ok) showApp();
@@ -2212,50 +2214,64 @@ demoLogin.addEventListener('click', async () => {
   } finally { demoLogin.disabled = false; }
 });
 
-document.querySelectorAll('.auth-terms a').forEach((a) => {
-  a.addEventListener('click', (e) => {
-    e.preventDefault();
-    setAuthMessage('服务协议 / 隐私政策待补充');
-  });
+const signupLink=document.getElementById('create-merchant');
+const googleLogin=document.getElementById('google-auth');
+signupLink?.addEventListener('click',async()=>{
+  try{
+    const result=await window.haituo.auth.registerMerchant();
+    if(!result.ok)throw Error();
+    setAuthMessage('请在浏览器完成注册和邮箱验证，然后返回登录。');
+  }catch{setAuthMessage('无法打开浏览器，请从官网下载页注册。')}
 });
-
-authForm.addEventListener('submit', async (e) => {
+async function checkGoogle(){
+  if(!googleLogin)return;
+  try{
+    const result=await window.haituo.auth.googleStatus();
+    if(!result.ok)throw Error();
+    googleLogin.disabled=!result.enabled;
+    googleLogin.textContent=result.enabled?'使用 Google 继续':'Google 登录暂未开通';
+  }catch{googleLogin.textContent='Google 服务状态未知，点击重试';googleLogin.disabled=false}
+}
+checkGoogle();
+googleLogin?.addEventListener('click',async()=>{
+  if(authenticating||authSubmit.disabled)return;
+  if(googleLogin.textContent.includes('重试'))return checkGoogle();
+  setAuthMessage('');
+  showPassword(false);
+  passwordInput.value='';
+  authenticating=authSubmit.disabled=demoLogin.disabled=googleLogin.disabled=true;
+  googleLogin.textContent='请在浏览器完成授权…';
+  try{
+    const result=await Access.google();
+    if(result.ok && result.user && !result.user.demo && !result.user.local)showApp();
+    else setAuthMessage(result.error||'未完成 Google 登录');
+  }finally{
+    authenticating=authSubmit.disabled=demoLogin.disabled=false;
+    checkGoogle();
+  }
+});
+authForm.addEventListener('submit', async e => {
   e.preventDefault();
+  if (authenticating || authSubmit.disabled) return;
   const email = emailInput.value.trim();
-  const p = passwordInput.value;
-  authMsg.classList.remove('is-ok');
-  authMsg.textContent = '';
-
-  if (!email || !p) {
-    authMsg.textContent = '请输入邮箱和密码';
+  if (!email || !emailInput.validity.valid || !passwordInput.value) {
+    const missingEmail = !email || !emailInput.validity.valid;
+    setAuthMessage(missingEmail ? '请输入用户名或邮箱' : '请输入密码');
+    (missingEmail ? emailInput : passwordInput).focus();
     return;
   }
-
-  if (authenticating) return;
-  authenticating = true;
-  authSubmit.disabled = true;
-  demoLogin.disabled = true;
-  const mode = authMode;
-  let res;
+  setAuthMessage('');
+  showPassword(false);
+  authenticating = authSubmit.disabled = demoLogin.disabled = true;
+  authSubmit.textContent = '登录中…';
   try {
-    res = mode === 'login' ? await Access.signIn(email, p) : await window.haituo.auth.signUp(email, p);
-  } catch { res = { ok: false, error: '身份服务暂不可用，请重试' }; }
-  finally { authenticating = false; authSubmit.disabled = false; demoLogin.disabled = false; }
-
-  if (res.ok) {
-    if (mode === 'register') {
-      emailInput.value = '';
-      passwordInput.value = '';
-      setMode('login');
-      authMsg.classList.add('is-ok');
-      authMsg.textContent = res.needsEmailConfirm
-        ? '注册成功，请查收邮箱确认链接后登录'
-        : '注册成功，请登录';
-    } else {
-      showApp(res.user);
-    }
-  } else {
-    authMsg.textContent = res.error || '操作失败';
+    const result = await Access.signIn(email, passwordInput.value);
+    if (result.ok && result.user && !result.user.demo && !result.user.local) showApp();
+    else setAuthMessage(result.error === 'Invalid login credentials' ? '用户名、邮箱或密码不正确，请重试' : result.error || '登录失败，请重试');
+  } catch { setAuthMessage('登录服务暂不可用，请重试'); }
+  finally {
+    authenticating = authSubmit.disabled = demoLogin.disabled = false;
+    authSubmit.textContent = '登录';
   }
 });
 
@@ -2273,10 +2289,11 @@ async function boot() {
   demoLogin.disabled = true;
   authSubmit.disabled = true;
   try {
-    // 预览版：打开直接进入平台（默认 owner 演示身份），无登录门禁；账号系统后续接入后加回登录页。
-    const result = await Access.enterDemo('owner');
-    if (result.ok) showApp();
-    else showAuth(result.error);
+    const status=await window.haituo.auth.status();
+    if(status?.preview)document.querySelector('.auth-demo').hidden=false;
+    const result=await Access.refresh();
+    if(result.ok && result.user && !result.user.demo && !result.user.local)showApp();
+    else showAuth(result.error||'');
   } catch { showAuth('身份服务暂不可用，可稍后重试'); }
   finally { demoLogin.disabled = false; authSubmit.disabled = false; }
 }

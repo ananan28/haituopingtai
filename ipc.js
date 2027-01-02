@@ -7,8 +7,12 @@ const realtimeConfig = require('./realtime-config');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const execute = promisify(execFile);
+// Kept separate from platform-page IPC: WhatsApp uses its bound view/main frame.
+function registerWhatsAppTranslations(options){return require('./src/wa-ipc').register(options);}
 
-function registerIpc() {
+function registerIpc({testPreview=false}={}) {
+  const preview=testPreview===true && !require('electron').app?.isPackaged;
+  const blocked={ok:false,error:'商业版请使用商户或员工账号登录'};
   const handle = (channel, fn) =>
     ipcMain.handle(channel, async (event, ...args) => {
       if (!access.trusted(event)) return { ok: false, error: '不受信任的调用来源' };
@@ -19,13 +23,19 @@ function registerIpc() {
       }
     });
 
-  handle('auth:status', () => ({ configured: auth.isConfigured() }));
-  handle('auth:signup', (email, password) => access.authenticate('signUp', email, password));
+  handle('auth:status', () => ({ configured: auth.isConfigured(),preview }));
+  handle('auth:signup', (email, password) => preview ? access.authenticate('signUp', email, password) : blocked);
+  handle('auth:register-merchant',async()=>{
+    await require('electron').shell.openExternal('https://haituo-commercial-web-preview.generouscheetah256.chatgpt.site/console.html#register');
+    return {ok:true};
+  });
+  handle('auth:google-status',async()=>({ok:true,enabled:await require('./src/google-auth').enabled()}));
+  handle('auth:google',()=>access.authenticate('google'));
   handle('auth:signin', (email, password) => access.authenticate('signIn', email, password));
   handle('auth:signout', () => access.signOut());
   handle('auth:session', () => access.restore());
-  handle('auth:demo', (role) => access.enterDemo(role));
-  handle('auth:local', () => access.enterLocal());
+  handle('auth:demo', (role) => preview ? access.enterDemo(role) : blocked);
+  handle('auth:local', () => preview ? access.enterLocal() : blocked);
 
   const protectedCall = (permission, fn) => async (...args) => {
     const verdict = await access.authorize(permission);
@@ -52,10 +62,15 @@ function registerIpc() {
   }));
   handle('audit:list', protectedCall('audit:read', () => distribution.listAudit()));
   handle('channel:create', protectedCall('catalog', async (channel,name,guard) => {
-    if(!['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(channel)
+    if(!['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a','discord','teams','zalo'].includes(channel)
       || typeof name!=='string' || !name.trim() || name.length>100) return {ok:false,error:'端口参数无效'};
     const client=auth.getClient();
     if(!client)return {ok:false,error:'平台服务未配置'};
+    if(require('./commercial-config').isCommercial(client)){
+      const normalized=channel==='telegram'?'telegram-k':channel.startsWith('whatsapp')?'whatsapp':channel;
+      const {data,error}=await client.functions.invoke('commercial-api',{body:{action:'port_save',payload:{channel:normalized,name:name.trim()}}});
+      if(!guard()||error||!data?.ok)return{ok:false,error:'聊天账号登记失败，请刷新核对'};return{ok:true,port:data.id};
+    }
     const {data,error}=await client.rpc('create_channel_port',{p_channel:channel,p_name:name.trim()});
     if(!guard() || error)return {ok:false,error:'端口创建未确认，请刷新账号列表核对'};
     return {ok:true,port:data};
@@ -139,4 +154,6 @@ function registerIpc() {
   });
 }
 
-module.exports = { registerIpc };
+module.exports = { registerIpc, registerWhatsAppTranslations };
+
+module.exports.registerTelegramTranslations=options=>require('./src/telegram-translation-ipc').register(options);
