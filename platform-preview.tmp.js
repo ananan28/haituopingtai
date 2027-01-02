@@ -38,7 +38,16 @@ async function click(sel) { await js(`const el=document.querySelector(${JSON.str
 async function fill(sel, value) { await js(`const el=document.querySelector(${JSON.stringify(sel)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));`); }
 async function shot(name) {
   await js('await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));');
-  const image = await win.webContents.capturePage();
+  // Chromium sometimes loses its frame immediately after a hidden window resize.
+  let image;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try { image = await win.webContents.capturePage(); break; }
+    catch (err) {
+      if (!String(err).includes('UnknownVizError') || attempt === 3) throw err;
+      win.webContents.invalidate();
+      await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
   fs.writeFileSync(path.join(OUT, name + '.png'), image.toPNG());
   const size = image.getSize();
   check('capture ' + name, !image.isEmpty() && size.width >= 1024 && size.height >= 640, size);
@@ -104,7 +113,7 @@ async function run() {
   check('unauthenticated provider denied', await js(`HaituoStudio.openProviderPanel();return document.querySelector('#provider-modal').hidden;`));
   await shot('01-login');
   await login('user');
-  check('merchant default home', await js(`return state.view==='home' && document.querySelector('h1').textContent.includes('商户');`));
+  check('merchant default home', await js(`return state.view==='home' && document.querySelector('#app-view h1').textContent.includes('商户');`));
   check('merchant home links scoped to grants', await js(`return !document.querySelector('[data-platform-page="providers"]')&&!document.querySelector('[data-platform-page="announcements"]')&&!!document.querySelector('[data-platform-page="staff"]');`));
   await shot('02-merchant-home');
   check('tampered role cannot authorize route or action', await js(`state.role='owner';localStorage.setItem('role','owner');localStorage.setItem('haituo.role','owner');selectPage('permissions');HaituoStudio.openProviderPanel();openModal('provider-modal');return state.view==='home'&&document.querySelector('#provider-modal').hidden&&!HaituoAccess.can('role:manage')&&!HaituoAccess.can('providers');`));
