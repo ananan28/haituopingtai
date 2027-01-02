@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/signal-core-mac.yml'
       - 'scripts/import-signal-official-mac.js'
+      - 'src/renderer.js'
       - 'signal/service.js'
       - 'signal/preload.js'
       - 'signal/sql-client.js'

@@ -54,7 +54,7 @@ async function logout() {
   await wait(`!HaituoAccess.get() && document.querySelector('#auth-view').classList.contains('is-active')`);
 }
 async function run() {
-  require('./ipc').registerIpc();
+  require('./ipc').registerIpc({testPreview:true});
   require('./messages-ipc').init({ app, ipcMain: require('electron').ipcMain, access: require('./runtime-access') });
   // Non-Windows runners cannot enumerate Windows fonts. Keep UI rendering deterministic;
   // authorization of the production font handler is covered by runtime-security.
@@ -81,7 +81,8 @@ async function run() {
   require('./signal/channel').init({ getMainWindow: () => win });
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
   await wait(`!document.querySelector('#demo-login').disabled && typeof HaituoStudio.resetSession==='function'`);
-  check('startup enters explicit offline owner preview', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
+  await login('owner');
+  check('explicit fixture owner login', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
   await logout();
   if (restartIndex >= 0) {
     check('restart sign-out clears preview identity', await js(`return !HaituoAccess.get()&&document.querySelector('#auth-view').classList.contains('is-active');`));

@@ -220,7 +220,7 @@ const STAFF_CHANNELS = [
   ['staff:allocateChars', 'quota:allocate'], ['password:reset', 'password:reset'], ['audit:list', 'audit:read']
 ];
 const CHANNEL_METHOD = Object.fromEntries(STAFF_CHANNELS.map(([ch], i) => [ch, STAFF_METHODS[i]]));
-function ipcFixture(rt = runtime(), withScreenshot = false) {
+function ipcFixture(rt = runtime(), withScreenshot = false, testPreview = true) {
   const handlers = new Map(), calls = [], behavior = {};
   const event = eventFor();
   rt.access.bindWindow(event.sender);
@@ -249,7 +249,7 @@ function ipcFixture(rt = runtime(), withScreenshot = false) {
     child_process: { execFile() { throw new HarnessError('Subprocess forbidden'); } },
     util: { promisify: fn => fn }
   });
-  registerIpc();
+  registerIpc({testPreview});
   if (withScreenshot) {
     const screenshot = load('screenshot.js', { electron, path, url: { pathToFileURL }, './runtime-access': rt.access });
     screenshot.init({ getMainWindow: () => ({ isDestroyed: () => false, webContents: event.sender }) });
@@ -987,6 +987,14 @@ test('auth restore: initial SDK session lookup timeout releases unauthenticated 
 // Keep the previously passing 241 tests intact; encryption extensions start here.
 const BASELINE_TEST_COUNT = tests.length;
 if (BASELINE_TEST_COUNT !== 258) throw new HarnessError(`Baseline inventory changed: ${BASELINE_TEST_COUNT}/258`);
+test('commercial IPC rejects offline identities and unbound signup', async () => {
+  const f=ipcFixture(runtime(),false,false);
+  denied(await f.invoke('auth:demo','owner'));
+  denied(await f.invoke('auth:local'));
+  denied(await f.invoke('auth:signup','x@example.invalid','test-only-account'));
+  check(!f.access.current());
+});
+
 const ENCRYPTION_REFS = [['auth.js', 'const requireEncryption ='], ['auth.js', 'const write = async (obj)']];
 const MIGRATION_REFS = [['auth.js', 'if (loaded.legacy)'], ['auth.js', 'return suspended || version !== epoch ? null']];
 function encryptedFixtureMap(data) {
@@ -1396,7 +1404,7 @@ test('staff via real ipc: guard forwards and discards after identity switch', as
   const { registerIpc } = load('ipc.js', { electron, './auth': rt.auth, './runtime-access': rt.access, './distribution': dist,
     './ocr': { recognize: async () => ({ ok: true }) }, './realtime-config': { attach: async () => ({ ok: true }), snapshot: async () => ({ ok: true, config: {} }), detach: () => {}, setConfig: async () => ({ ok: true }) },
     child_process: { execFile() { throw new HarnessError('Subprocess forbidden'); } }, util: { promisify: (fn) => fn } });
-  registerIpc();
+  registerIpc({testPreview:true});
   const invoke = (channel, ...args) => handlers.get(channel)(event, ...args);
   const pending = invoke('staff:allocateChars', 'staff-1', 20);
   for (let i = 0; i < 32 && !delayed.calls.some((c) => c[0] === 'rpc'); i++) await flush();

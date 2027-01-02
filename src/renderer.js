@@ -427,7 +427,7 @@ function enterWorkspace() {
   state.mode = readStorage(STORAGE.mode, 'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
   try { state.hiddenFx = JSON.parse(readStorage(STORAGE.hidden, '[]')).filter((id) => FEATURES.some((f) => f.id === id)); } catch { state.hiddenFx = []; }
   state.activeId = state.accounts[0] ? state.accounts[0].id : null;
-  state.view = 'home';
+  state.view = identity.demo ? 'home' : 'account';
   state.sysUnread = 0;
   state.fxOpen = false;
   state.collapsed = false;
@@ -679,6 +679,41 @@ function buildEmbed(acc) {
   const revision = Access.get().revision;
   const currentAccount = () => Access.can('account') && Access.get().revision === revision
     && Access.account(acc.id) && state.accounts.includes(acc);
+  // 新增渠道注册点：WhatsApp / Telegram 网页版用 WebContentsView 内嵌（见 webchannels-view.js）；演示账号走本地 mock，不加载真实网页
+  if (window.HaituoWebChannels && window.HaituoWebChannels.supports(acc) && !acc.demo) {
+    return window.HaituoWebChannels.build(acc, currentAccount, {
+      openMenu: openAccountMenu,
+      setSleep: (on) => {
+        if (!currentAccount()) return;
+        acc.status = on ? 'sleep' : 'online';
+        renderAccounts();
+        renderPageTabs();
+        renderContent();
+        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
+      }
+    });
+  }
+
+  // Signal 渠道：非演示账号走源码级内嵌（同进程 WebContentsView 承载真实渲染器）
+  if (window.HaituoSignal && window.HaituoSignal.supports(acc) && !acc.demo) {
+    return window.HaituoSignal.build(acc, currentAccount, {
+      openMenu: openAccountMenu,
+      setSleep: (on) => {
+        if (!currentAccount()) return;
+        acc.status = on ? 'sleep' : 'online';
+        renderAccounts();
+        renderPageTabs();
+        renderContent();
+        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
+      }
+    });
+  }
+
+  if(!Access.get().demo){
+    const warning=document.createElement('p');
+    warning.textContent='此渠道暂不可用，请检查客户端版本或切换聊天账号。';
+    return warning;
+  }
   const root = document.createElement('div');
   root.className = 'em';
   Platform.applyAppearance(root, acc.id);
@@ -727,36 +762,6 @@ function buildEmbed(acc) {
     });
     bindEmbedHead(root, acc);
     return root;
-  }
-
-  // 新增渠道注册点：WhatsApp / Telegram 网页版用 WebContentsView 内嵌（见 webchannels-view.js）；演示账号走本地 mock，不加载真实网页
-  if (window.HaituoWebChannels && window.HaituoWebChannels.supports(acc) && !acc.demo) {
-    return window.HaituoWebChannels.build(acc, currentAccount, {
-      openMenu: openAccountMenu,
-      setSleep: (on) => {
-        if (!currentAccount()) return;
-        acc.status = on ? 'sleep' : 'online';
-        renderAccounts();
-        renderPageTabs();
-        renderContent();
-        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
-      }
-    });
-  }
-
-  // Signal 渠道：非演示账号走源码级内嵌（同进程 WebContentsView 承载真实渲染器）
-  if (window.HaituoSignal && window.HaituoSignal.supports(acc) && !acc.demo) {
-    return window.HaituoSignal.build(acc, currentAccount, {
-      openMenu: openAccountMenu,
-      setSleep: (on) => {
-        if (!currentAccount()) return;
-        acc.status = on ? 'sleep' : 'online';
-        renderAccounts();
-        renderPageTabs();
-        renderContent();
-        showGlobalToast(on ? '服务已休眠，进程已释放' : '服务已唤醒：' + acc.name);
-      }
-    });
   }
 
   const meta = channelMeta(acc.channel);
@@ -896,7 +901,7 @@ function buildEmptyWorkspace() {
   wrap.innerHTML = `<div class="em-state">
     <span class="em-state-icon">${ICONS.plus}</span>
     <h2>还没有渠道账号</h2>
-    <p>37 个渠道和自定义 URL 当前仅保存配置草稿，真实渠道尚未接入。</p>
+    <p>点击下方按钮添加聊天账号，再按对应平台提示登录或扫码。</p>
     ${Access.can('catalog') ? '<button class="hp-primary em-state-btn" type="button" data-add-channel>查看渠道目录</button>' : '<p>请联系商户分配账号。</p>'}
   </div>`;
   return wrap;
@@ -1778,8 +1783,8 @@ contextMenu.addEventListener('click', (e) => {
 function catalogCardHtml(channel) {
   const custom = Boolean(channel.custom);
   const status = window.HaituoChannelIcons.status(channel.id);
-  const label = { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
-  return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="来源核验不代表商标授权或官方合作；尚未接入真实渠道">
+  const label = !Access.get()?.demo ? '添加账号' : { verified: '待接入 · 官方来源素材', pending: '待接入 · 图标待核验', retired: '消费者版已停运', custom: '自定义 URL 草稿' }[status];
+  return `<button class="cat-card${custom ? ' is-custom' : ''}" type="button" data-channel-id="${escapeHtml(channel.id)}"${status === 'retired' ? ' disabled' : ''} title="选择渠道">
     <span class="ch-tile cat-icon" data-channel="${escapeHtml(channel.id)}">${window.HaituoChannelIcons.html(channel.id)}</span>
     <span class="cat-name">${escapeHtml(channel.name)}</span>
     <span class="cat-tag">${escapeHtml(channel.tag)}</span>
@@ -1789,7 +1794,7 @@ function catalogCardHtml(channel) {
 
 function renderCatalog(keyword) {
   const q = String(keyword || '').trim().toLowerCase();
-  const list = CATALOG.filter((c) => !q || (c.name + ' ' + c.tag + ' ' + c.id).toLowerCase().includes(q));
+  const list = CATALOG.filter(c=>Access.get()?.demo || c.id==='signal'||Object.hasOwn(window.HaituoWebProviders.providers,c.id)).filter((c) => !q || (c.name + ' ' + c.tag + ' ' + c.id).toLowerCase().includes(q));
   catalogGrid.innerHTML = list.map(catalogCardHtml).join('') || '<p class="catalog-empty">没有匹配的渠道</p>';
   catalogCount.textContent = list.length + ' 个服务';
 }
@@ -1812,6 +1817,12 @@ function openConfig(channel) {
   cfgChannelIcon.dataset.channel = channel.id;
   cfgChannelIcon.innerHTML = window.HaituoChannelIcons.html(channel.id);
   cfgTitle.textContent = custom ? '配置自定义服务' : '配置 ' + channel.name + ' 端口';
+  const live=!Access.get()?.demo;
+  channelForm.querySelectorAll('.cfg-coming,.cfg-section').forEach(el=>el.hidden=live);
+  if(live){
+    channelForm.querySelector('.cfg-note').textContent='创建后请在对应平台完成登录或扫码配对。';
+    channelForm.querySelector('[type=submit]').textContent='创建并打开';
+  }
   cfgName.value = channel.name + ' 01';
   cfgName.placeholder = custom ? '例如：我的独立站客服' : '例如：法国批发 01';
   cfgCount.value = '1';
@@ -2103,7 +2114,9 @@ channelForm.addEventListener('submit', async (e) => {
       if(Access.get()!==identity)return;
       const refreshed=await Access.refresh();
       if(!refreshed.ok)throw new Error('端口已创建，但刷新身份失败，请重新登录');
-      enterWorkspace(); closeModal('channel-config'); showGlobalToast('已创建 '+created+' 个平台端口');
+      const added=Access.get().accountIds.find(id=>!identity.accountIds.includes(id));
+      closeModal('channel-config'); enterWorkspace();
+      if(added)selectAccount(added); showGlobalToast('已创建 '+created+' 个平台端口');
     } catch(error) { if(Access.get()===identity)showGlobalToast('已创建 '+created+' 个；'+error.message); }
     finally { if(button)button.disabled=false; }
     return;
@@ -2273,10 +2286,17 @@ async function boot() {
   demoLogin.disabled = true;
   authSubmit.disabled = true;
   try {
-    // 预览版：打开直接进入平台（默认 owner 演示身份），无登录门禁；账号系统后续接入后加回登录页。
-    const result = await Access.enterDemo('owner');
-    if (result.ok) showApp();
-    else showAuth(result.error);
+    const status=await window.haituo.auth.status();
+    if(status?.preview)document.querySelector('.auth-demo').hidden=false;
+    else {
+      tabRegister.hidden=true;
+      document.getElementById('login-only').style.display='none';
+      oauthBlock.style.display='none';
+      document.querySelector('.auth-terms').textContent='请使用商户账号或商户为你创建的员工邮箱和密码登录。';
+    }
+    const result=await Access.refresh();
+    if(result.ok && result.user && !result.user.demo && !result.user.local)showApp();
+    else showAuth(result.error||'');
   } catch { showAuth('身份服务暂不可用，可稍后重试'); }
   finally { demoLogin.disabled = false; authSubmit.disabled = false; }
 }

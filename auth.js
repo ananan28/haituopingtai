@@ -208,7 +208,7 @@ async function beginFreshAuth() {
 async function signUp(email, password) {
   if (!client) return { ok: false, error: NOT_CONFIGURED };
   try { await beginFreshAuth(); }
-  catch { return { ok: false, error: '系统安全存储不可用，真实登录已关闭；可使用离线演示' }; }
+  catch { return { ok: false, error: '系统安全存储不可用，请检查钥匙串或凭据管理器' }; }
   const { data, error } = await client.auth.signUp({ email, password });
   if (error) return { ok: false, error: error.message };
   // 开启了邮箱确认时：注册返回 user 但没有 session，需确认邮箱后再登录
@@ -219,7 +219,7 @@ async function signUp(email, password) {
 async function signIn(email, password) {
   if (!client) return { ok: false, error: NOT_CONFIGURED };
   try { await beginFreshAuth(); }
-  catch { return { ok: false, error: '系统安全存储不可用，真实登录已关闭；可使用离线演示' }; }
+  catch { return { ok: false, error: '系统安全存储不可用，请检查钥匙串或凭据管理器' }; }
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) return { ok: false, error: error.message };
   const identity = data.user ? await module.exports.fetchIdentity(client, data.user.id) : null;

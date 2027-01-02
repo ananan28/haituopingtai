@@ -10,7 +10,9 @@ const execute = promisify(execFile);
 // Kept separate from platform-page IPC: WhatsApp uses its bound view/main frame.
 function registerWhatsAppTranslations(options){return require('./src/wa-ipc').register(options);}
 
-function registerIpc() {
+function registerIpc({testPreview=false}={}) {
+  const preview=testPreview===true && !require('electron').app?.isPackaged;
+  const blocked={ok:false,error:'商业版请使用商户或员工账号登录'};
   const handle = (channel, fn) =>
     ipcMain.handle(channel, async (event, ...args) => {
       if (!access.trusted(event)) return { ok: false, error: '不受信任的调用来源' };
@@ -21,13 +23,13 @@ function registerIpc() {
       }
     });
 
-  handle('auth:status', () => ({ configured: auth.isConfigured() }));
-  handle('auth:signup', (email, password) => access.authenticate('signUp', email, password));
+  handle('auth:status', () => ({ configured: auth.isConfigured(),preview }));
+  handle('auth:signup', (email, password) => preview ? access.authenticate('signUp', email, password) : blocked);
   handle('auth:signin', (email, password) => access.authenticate('signIn', email, password));
   handle('auth:signout', () => access.signOut());
   handle('auth:session', () => access.restore());
-  handle('auth:demo', (role) => access.enterDemo(role));
-  handle('auth:local', () => access.enterLocal());
+  handle('auth:demo', (role) => preview ? access.enterDemo(role) : blocked);
+  handle('auth:local', () => preview ? access.enterLocal() : blocked);
 
   const protectedCall = (permission, fn) => async (...args) => {
     const verdict = await access.authorize(permission);
