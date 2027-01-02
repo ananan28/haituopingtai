@@ -81,6 +81,11 @@ async function run() {
   require('./signal/channel').init({ getMainWindow: () => win });
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
   await wait(`!document.querySelector('#demo-login').disabled && typeof HaituoStudio.resetSession==='function'`);
+  check('login screen has one submit and no obsolete tabs',await js(`return document.querySelectorAll('#auth-form [type=submit]').length===1 && !document.querySelector('#tab-login,#tab-register,#google-login') && !document.querySelector('#app-view').getClientRects().length;`));
+  await click('#reveal-password');
+  check('password visibility toggles',await js(`return document.querySelector('#password').type==='text'`));
+  await click('#reveal-password');
+  check('password hidden again',await js(`return document.querySelector('#password').type==='password'`));
   await login('owner');
   check('explicit fixture owner login', await js(`return HaituoAccess.get()?.demo===true&&HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active');`));
   await logout();

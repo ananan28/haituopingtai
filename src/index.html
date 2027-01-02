@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="platform.css" />
   <link rel="stylesheet" href="webchannels.css" />
   <link rel="stylesheet" href="app-settings.css" />
+  <link rel="stylesheet" href="signin.css" />
 </head>
 <body>
   <!-- 认证视图：未登录时显示 -->
@@ -21,41 +22,53 @@
         <button id="auth-win-close" class="win-btn win-close" type="button" title="关闭" aria-label="关闭"></button>
       </div>
     </div>
+    <section class="login-art" aria-label="海拓商业版">
+      <div class="login-wordmark"><span aria-hidden="true">H</span>海拓 <b>HAITUO</b></div>
+      <h1>跨越语言，<br>让对话自然发生。</h1>
+      <svg class="flight" aria-hidden="true" viewBox="0 0 720 470">
+        <defs>
+          <linearGradient id="strand" x2="1" y2="0"><stop stop-color="#d8a059" stop-opacity=".03"/><stop offset=".6" stop-color="#ffd990"/><stop offset="1" stop-color="#bd7534" stop-opacity=".04"/></linearGradient>
+          <linearGradient id="foil" x2=".48" y2="1"><stop stop-color="#fff9e1"/><stop offset=".5" stop-color="#efbc62"/><stop offset=".86" stop-color="#fff0b7"/><stop offset="1" stop-color="#b7762d"/></linearGradient>
+          <linearGradient id="fold" x2=".45" y2="1"><stop stop-color="#f9d693"/><stop offset=".54" stop-color="#84501d"/><stop offset=".98" stop-color="#402712"/></linearGradient>
+          <radialGradient id="shine"><stop stop-color="#fff"/><stop offset=".12" stop-color="#ffdb8d"/><stop offset="1" stop-color="#ffb834" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g id="flight-lines" fill="none" stroke="url(#strand)" stroke-width=".85"></g>
+        <g id="flight-dust"></g>
+        <g stroke="#ffe4a0" stroke-width="1" stroke-linejoin="round">
+          <path d="M0 397 Q244 365 589 67" stroke="url(#strand)" fill="none" stroke-width="2"/>
+          <path d="M290 170 589 67 381 202Z" fill="url(#foil)"/>
+          <path d="M381 202 589 67 406 273Z" fill="url(#fold)"/>
+          <path d="M406 273 415 211 589 67Z" fill="#f0b455"/>
+          <path d="M406 273 456 227 415 211Z" fill="url(#fold)"/>
+          <path d="M415 211 589 67 510 254Z" fill="url(#foil)"/>
+          <path d="M415 211 589 67 510 254Z" fill="none" stroke="#fff2d5" stroke-width="1.7"/>
+        </g>
+        <circle cx="589" cy="67" r="16" fill="url(#shine)"/>
+        <circle cx="381" cy="202" r="8" fill="url(#shine)"/>
+      </svg>
+      <div class="login-edition">海拓商业版 <span id="login-version"></span></div>
+    </section>
     <div class="auth-card">
-      <div class="auth-brand">
-        <span class="brand-name" data-brand>海拓商业版</span>
-        <span class="brand-sub">平台</span>
-      </div>
-      <div id="config-notice" class="config-notice" hidden>
-        未配置 Supabase：请复制 .env.example 为 .env 并填写 SUPABASE_URL 和 SUPABASE_ANON_KEY
-      </div>
-      <h2 id="auth-title" class="auth-title">商户与员工登录</h2>
-      <div class="auth-tabs">
-        <button id="tab-login" class="auth-tab is-active" type="button">登录</button>
-        <button id="tab-register" class="auth-tab" type="button">注册</button>
-      </div>
-      <form id="auth-form" class="auth-form">
-        <label>
-          邮箱
-          <input id="email" type="email" autocomplete="email" placeholder="you@example.com" />
-        </label>
-        <label>
-          密码
-          <input id="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" />
-        </label>
-        <div id="login-only" class="auth-row">
-          <label class="auth-remember">
-            <input id="remember" type="checkbox" checked />
-            记住密码
-          </label>
-          <a id="forgot-password" class="auth-link" href="#">忘记密码</a>
+      <div class="login-inner">
+      <h2 id="auth-title" class="auth-title">欢迎回来</h2>
+      <p class="login-intro">使用商户或员工账号登录工作台</p>
+      <form id="auth-form" class="auth-form" novalidate>
+        <label for="email">登录邮箱</label>
+        <div class="login-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
+          <input id="email" name="email" type="email" autocomplete="username" placeholder="请输入邮箱地址" required maxlength="320" spellcheck="false" />
         </div>
-        <div id="auth-msg" class="auth-msg"></div>
-        <button id="auth-submit" type="submit">登录</button>
-        <div id="oauth-block">
-          <div class="auth-divider"><span>或</span></div>
-          <button id="google-login" class="auth-oauth" type="button">使用 Google 登录</button>
+        <label for="password">密码</label>
+        <div class="login-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required maxlength="1024" />
+          <button type="button" id="reveal-password" aria-label="显示密码" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3 21 21"/></svg>
+          </button>
         </div>
+        <div id="auth-msg" class="auth-msg" role="status" aria-live="polite"></div>
+        <button id="auth-submit" type="submit" disabled>登录</button>
+        <p class="login-help">还没有员工账号？请联系商户管理员创建。</p>
         <div class="auth-demo" hidden>
           <label>选择离线演示视角
             <select id="demo-role" class="fx-select">
@@ -66,13 +79,9 @@
             </select>
           </label>
           <button id="demo-login" class="auth-demo-btn" type="button">暂不登录，进入离线演示</button>
-          <p id="demo-hint" class="auth-demo-hint" hidden>未连接服务器，可进入离线演示或配置后登录</p>
-          <p class="auth-demo-hint">进入演示会清除本机旧登录会话，不删除业务存档。正式管理员及员工身份尚未部署。</p>
-        </div>
-        <div class="auth-terms">
-          登录/注册即代表你同意 <a href="#">服务协议</a> 与 <a href="#">隐私政策</a>
         </div>
       </form>
+      </div>
     </div>
   </div>
 

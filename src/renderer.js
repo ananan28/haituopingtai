@@ -154,21 +154,12 @@ const TITLE_ICONS = {
 
 const authView = document.getElementById('auth-view');
 const appView = document.getElementById('app-view');
-const configNotice = document.getElementById('config-notice');
-const authTitle = document.getElementById('auth-title');
-const tabLogin = document.getElementById('tab-login');
-const tabRegister = document.getElementById('tab-register');
 const authForm = document.getElementById('auth-form');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
 const authMsg = document.getElementById('auth-msg');
 const authSubmit = document.getElementById('auth-submit');
-const loginOnly = document.getElementById('login-only');
-const oauthBlock = document.getElementById('oauth-block');
-const forgotPassword = document.getElementById('forgot-password');
-const googleLogin = document.getElementById('google-login');
 const demoLogin = document.getElementById('demo-login');
-const demoHint = document.getElementById('demo-hint');
 
 const titleTools = document.getElementById('title-tools');
 const acctChips = document.getElementById('acct-chips');
@@ -319,18 +310,25 @@ function bindWindowControls() {
 
 /* ---------- 认证 ---------- */
 
-let authMode = 'login';
 let authenticating = false;
-
-function setMode(next) {
-  authMode = next;
-  tabLogin.classList.toggle('is-active', next === 'login');
-  tabRegister.classList.toggle('is-active', next === 'register');
-  authSubmit.textContent = next === 'login' ? '登录' : '注册';
-  authTitle.textContent = next === 'login' ? '会员登录' : '立即注册';
-  loginOnly.hidden = next !== 'login';
-  oauthBlock.hidden = next !== 'login';
+const revealPassword = document.getElementById('reveal-password');
+function showPassword(visible) {
+  passwordInput.type = visible ? 'text' : 'password';
+  revealPassword.setAttribute('aria-pressed', String(visible));
+  revealPassword.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
 }
+revealPassword.addEventListener('click', () => showPassword(passwordInput.type === 'password'));
+authForm.addEventListener('input', () => setAuthMessage(''));
+document.getElementById('login-version').textContent = BRAND.version ? 'v' + BRAND.version.replace(/^v/, '') : '';
+// Keep the decorative paths local and static, without animation or network requests.
+for (const [id,markup] of [
+  ['flight-lines',Array.from({length:80},(_,i)=>{
+    const t=i/79;
+    return '<path opacity="'+(.12+.42*Math.pow(Math.sin(t*7),2))+'" d="M-30 '+(190+t*256)+' C165 '+(524-t*42)+' 365 '+(454-360*t)+' 755 '+(118+t*313)+'"/>';
+  }).join('')],
+  ['flight-dust',Array.from({length:110},(_,i)=>
+    '<circle cx="'+((i*911)%720)+'" cy="'+((i*i*41+33*i)%470)+'" r="'+(.4+i%4*.27)+'" fill="#fee0a2" opacity="'+(.15+i%6*.09)+'"/>').join('')]
+]) document.getElementById(id).innerHTML=markup;
 
 function setAuthMessage(text, isOk) {
   authMsg.textContent = text || '';
@@ -386,6 +384,8 @@ function showAuth(message, isOk) {
   state.editingId = null;
   state.demo = false;
   appView.classList.remove('is-active');
+  showPassword(false);
+  passwordInput.value = '';
   authView.classList.add('is-active');
   setAuthMessage(message, isOk);
 }
@@ -398,6 +398,8 @@ function showApp() {
   state.role = role;
   state.demo = demo;
 
+  showPassword(false);
+  passwordInput.value = '';
   authView.classList.remove('is-active');
   appView.classList.add('is-active');
   userAvatar.textContent = demo ? '演' : email.charAt(0).toUpperCase();
@@ -2018,7 +2020,6 @@ async function doLogout() {
   closeAllOverlays();
   const result = await Access.signOut();
   passwordInput.value = '';
-  setMode('login');
   showAuth(result.ok ? '' : result.error || '退出未获确认，请重试');
 }
 
@@ -2202,23 +2203,10 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- 认证事件 ---------- */
 
-tabLogin.addEventListener('click', () => setMode('login'));
-tabRegister.addEventListener('click', () => setMode('register'));
-
-forgotPassword.addEventListener('click', (e) => {
-  e.preventDefault();
-  setAuthMessage('密码重置功能待接入（将通过邮件完成）');
-});
-
-googleLogin.addEventListener('click', () => {
-  setAuthMessage('Google 登录待接入（需在 Supabase 配置 OAuth Provider）');
-});
-
 demoLogin.addEventListener('click', async () => {
   if (demoLogin.disabled) return;
   demoLogin.disabled = true;
   passwordInput.value = '';
-  setMode('login');
   try {
     const result = await Access.enterDemo(document.getElementById('demo-role').value);
     if (result.ok) showApp();
@@ -2226,50 +2214,28 @@ demoLogin.addEventListener('click', async () => {
   } finally { demoLogin.disabled = false; }
 });
 
-document.querySelectorAll('.auth-terms a').forEach((a) => {
-  a.addEventListener('click', (e) => {
-    e.preventDefault();
-    setAuthMessage('服务协议 / 隐私政策待补充');
-  });
-});
-
-authForm.addEventListener('submit', async (e) => {
+authForm.addEventListener('submit', async e => {
   e.preventDefault();
+  if (authenticating || authSubmit.disabled) return;
   const email = emailInput.value.trim();
-  const p = passwordInput.value;
-  authMsg.classList.remove('is-ok');
-  authMsg.textContent = '';
-
-  if (!email || !p) {
-    authMsg.textContent = '请输入邮箱和密码';
+  if (!email || !emailInput.validity.valid || !passwordInput.value) {
+    const missingEmail = !email || !emailInput.validity.valid;
+    setAuthMessage(missingEmail ? '请输入有效的邮箱地址' : '请输入密码');
+    (missingEmail ? emailInput : passwordInput).focus();
     return;
   }
-
-  if (authenticating) return;
-  authenticating = true;
-  authSubmit.disabled = true;
-  demoLogin.disabled = true;
-  const mode = authMode;
-  let res;
+  setAuthMessage('');
+  showPassword(false);
+  authenticating = authSubmit.disabled = demoLogin.disabled = true;
+  authSubmit.textContent = '登录中…';
   try {
-    res = mode === 'login' ? await Access.signIn(email, p) : await window.haituo.auth.signUp(email, p);
-  } catch { res = { ok: false, error: '身份服务暂不可用，请重试' }; }
-  finally { authenticating = false; authSubmit.disabled = false; demoLogin.disabled = false; }
-
-  if (res.ok) {
-    if (mode === 'register') {
-      emailInput.value = '';
-      passwordInput.value = '';
-      setMode('login');
-      authMsg.classList.add('is-ok');
-      authMsg.textContent = res.needsEmailConfirm
-        ? '注册成功，请查收邮箱确认链接后登录'
-        : '注册成功，请登录';
-    } else {
-      showApp(res.user);
-    }
-  } else {
-    authMsg.textContent = res.error || '操作失败';
+    const result = await Access.signIn(email, passwordInput.value);
+    if (result.ok && result.user && !result.user.demo && !result.user.local) showApp();
+    else setAuthMessage(result.error === 'Invalid login credentials' ? '邮箱或密码不正确，请重试' : result.error || '登录失败，请重试');
+  } catch { setAuthMessage('登录服务暂不可用，请重试'); }
+  finally {
+    authenticating = authSubmit.disabled = demoLogin.disabled = false;
+    authSubmit.textContent = '登录';
   }
 });
 
@@ -2289,12 +2255,6 @@ async function boot() {
   try {
     const status=await window.haituo.auth.status();
     if(status?.preview)document.querySelector('.auth-demo').hidden=false;
-    else {
-      tabRegister.hidden=true;
-      document.getElementById('login-only').style.display='none';
-      oauthBlock.style.display='none';
-      document.querySelector('.auth-terms').textContent='请使用商户账号或商户为你创建的员工邮箱和密码登录。';
-    }
     const result=await Access.refresh();
     if(result.ok && result.user && !result.user.demo && !result.user.local)showApp();
     else showAuth(result.error||'');
