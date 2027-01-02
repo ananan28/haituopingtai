@@ -242,7 +242,26 @@ async function signIn(email, password) {
   if (!client) return { ok: false, error: NOT_CONFIGURED };
   try { await beginFreshAuth(); }
   catch { return { ok: false, error: '系统安全存储不可用，请检查钥匙串或凭据管理器' }; }
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  let result;
+  if(client.__haituoCommercial && !email.includes('@')){
+    try{
+      const cfg=require('./commercial-config');
+      const response=await fetch(cfg.url+'/functions/v1/username-login',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},
+        body:JSON.stringify({username:email.trim(),password})
+      });
+      if(response.status===429)return {ok:false,error:'登录操作过于频繁，请稍后重试'};
+      if(response.status===401)return {ok:false,error:'Invalid login credentials'};
+      if(!response.ok)throw Error();
+      const session=await response.json();
+      if(!session.access_token || !session.refresh_token)throw Error();
+      result=await client.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+    }catch{return {ok:false,error:'用户名登录暂不可用，请用邮箱登录或稍后再试'}}
+  }else{
+    result=await client.auth.signInWithPassword({email,password});
+  }
+  const {data,error}=result;
   if (error) return { ok: false, error: error.message };
   const identity = data.user ? await module.exports.fetchIdentity(client, data.user.id) : null;
   if (!identity) return { ok: false, user: null, error: '无法核验服务器角色，访问已关闭' };

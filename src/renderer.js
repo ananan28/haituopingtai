@@ -2256,7 +2256,7 @@ authForm.addEventListener('submit', async e => {
   const email = emailInput.value.trim();
   if (!email || !emailInput.validity.valid || !passwordInput.value) {
     const missingEmail = !email || !emailInput.validity.valid;
-    setAuthMessage(missingEmail ? '请输入有效的邮箱地址' : '请输入密码');
+    setAuthMessage(missingEmail ? '请输入用户名或邮箱' : '请输入密码');
     (missingEmail ? emailInput : passwordInput).focus();
     return;
   }
@@ -2267,7 +2267,7 @@ authForm.addEventListener('submit', async e => {
   try {
     const result = await Access.signIn(email, passwordInput.value);
     if (result.ok && result.user && !result.user.demo && !result.user.local) showApp();
-    else setAuthMessage(result.error === 'Invalid login credentials' ? '邮箱或密码不正确，请重试' : result.error || '登录失败，请重试');
+    else setAuthMessage(result.error === 'Invalid login credentials' ? '用户名、邮箱或密码不正确，请重试' : result.error || '登录失败，请重试');
   } catch { setAuthMessage('登录服务暂不可用，请重试'); }
   finally {
     authenticating = authSubmit.disabled = demoLogin.disabled = false;

@@ -59,7 +59,7 @@ jobs:
           hdiutil verify dist/*.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: haituo-commercial-0.1.15-macOS-arm64
+          name: haituo-commercial-0.1.16-macOS-arm64
           path: |
             dist/*.dmg
             dist/SHA256-macOS-arm64.txt

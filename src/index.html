@@ -53,10 +53,10 @@
       <h2 id="auth-title" class="auth-title">欢迎回来</h2>
       <p class="login-intro">使用商户或员工账号登录工作台</p>
       <form id="auth-form" class="auth-form" novalidate>
-        <label for="email">登录邮箱</label>
+        <label for="email">用户名或邮箱</label>
         <div class="login-field">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
-          <input id="email" name="email" type="email" autocomplete="username" placeholder="请输入邮箱地址" required maxlength="320" spellcheck="false" />
+          <input id="email" name="email" type="text" autocapitalize="none" autocomplete="username" placeholder="请输入用户名或邮箱" required maxlength="320" spellcheck="false" />
         </div>
         <label for="password">密码</label>
         <div class="login-field">
@@ -70,7 +70,7 @@
         <button id="auth-submit" type="submit" disabled>登录</button>
         <div class="signup-line">还没有账号？ <button type="button" id="create-merchant">免费注册主账号 ↗</button></div>
         <button type="button" id="google-auth" disabled>正在检查 Google 登录…</button>
-        <p class="login-help">员工账号由商户管理员创建，请使用分配的邮箱和密码。</p>
+        <p class="login-help">员工账号由商户创建，也可使用分配的邮箱登录。</p>
         <div class="auth-demo" hidden>
           <label>选择离线演示视角
             <select id="demo-role" class="fx-select">
