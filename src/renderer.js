@@ -593,6 +593,7 @@ function pageWrap(node) {
 }
 
 function renderContent() {
+  document.body.dataset.chatAccount=state.activeId||'';
   if (window.HaituoWebChannels) window.HaituoWebChannels.onBeforeRender();
   if (window.HaituoSignal) window.HaituoSignal.onBeforeRender();
   content.innerHTML = '';

@@ -331,7 +331,7 @@
     const providerUsage = document.getElementById('provider-usage');
     if (providerUsage) providerUsage.textContent = session;
     const shotBilling = document.getElementById('shot-billing');
-    if (shotBilling) shotBilling.textContent = '本地模拟（不扣账户余额）· ' + usage.chars + ' 字符 / ' + usage.cost.toFixed(2) + ' 模拟额度';
+    if (shotBilling) shotBilling.textContent = !access.get()?.demo?'按服务端字符账本结算':'本地模拟（不扣账户余额）· ' + usage.chars + ' 字符 / ' + usage.cost.toFixed(2) + ' 模拟额度';
   }
 
   function runPanelTranslation(text, manualId) {
@@ -793,6 +793,7 @@
 
   function renderEngine() {
     if (!els.engine || !els.engineNote) return;
+    if(!access.get()?.demo){if(els.engineWrap)els.engineWrap.hidden=true;return;}
     if (!['translate', 'edit'].includes(studio.mode)) {
       if (els.engineWrap) els.engineWrap.hidden = true;
       return;
@@ -886,7 +887,7 @@
       return;
     }
 
-    setSideHead('OCR + TRANSLATE', '识别与译文', '原图 · 演示引擎');
+    setSideHead('OCR + TRANSLATE', '识别与译文', access.get()?.demo?'原图 · 演示引擎':'本机识别 · 商业翻译');
     if (!studio.translation) {
       els.sideBody.innerHTML = '<div class="shot-empty">等待翻译结果…</div>';
       return;
@@ -898,6 +899,7 @@
       return;
     }
     const tr = studio.translation;
+    if(tr.live){els.sideBody.innerHTML='<p class="shot-meta-pill">'+esc(tr.provider.name)+'</p>'+linesHtml(tr.pairs,true);return}
     els.sideBody.innerHTML = `<div class="shot-result-meta">
         <span class="shot-meta-pill is-accent">${esc(tr.provider.name)} · 演示</span>
         <span class="shot-meta-pill">${tr.pairs.length} 行</span>
@@ -910,6 +912,7 @@
 
   function updateBillingUI() {
     if (!els.billing) return;
+    if(!access.get()?.demo){els.billing.textContent='按服务端字符账本结算';return}
     els.billing.textContent = '本地模拟（不扣账户余额）· ' + usage.chars + ' 字符 / ' + usage.cost.toFixed(2) + ' 模拟额度';
   }
 
@@ -1505,6 +1508,19 @@
     if (studio.translation && !force) return true;
     studio.loading = 'translate';
     renderSide();
+    if(!access.get()?.demo){
+      const source=studio.ocr.lines.join('\n');
+      const accountId=studio.accountId;
+      try{
+        if(!accountId)throw Error('请先打开一个聊天账号再截图翻译');
+        if(source.length>20000)throw Error('截图文字超过 20000 字，请分区识别');
+        const r=await window.haituo.commercialTranslation.draft({accountId,text:source,kind:'screenshot',chatId:'screenshot'});
+        if(!valid())return false;
+        if(!r.ok)throw Error('翻译失败，请检查后台模型与字符额度');
+        studio.translation={live:true,provider:{name:r.provider||'本机缓存'},pairs:[{from:source,to:r.text}]};
+      }catch(e){if(!valid())return false;studio.translation={error:e.message}}
+      studio.loading='';return !studio.translation.error;
+    }
     const chain = resolveChain(studio.manualEngine);
     if (!chain.length) {
       studio.loading = '';
@@ -1729,6 +1745,7 @@
       || !validPng(record.image)) return false;
     operationRevision += 1;
     studio.activeShotId = record.id;
+    studio.accountId=document.body.dataset.chatAccount;
     studio.demo = Boolean(demo);
     studio.sourceImage = record.image;
     studio.image = null;
@@ -1904,7 +1921,7 @@
           <select class="fx-select" id="ss-default-mode">${modes}</select>
           <small>双击选区直接执行默认模式；单次可在选区工具条内切换。</small>
         </label>
-        <div class="fx-hotkey"><span>全局快捷键</span><kbd>Alt</kbd><kbd>Shift</kbd><kbd>S</kbd></div>
+        <div class="fx-hotkey"><span>全局快捷键</span><button class="hp-ghost" data-platform-page="appsettings">应用设置 → 快捷键</button></div>
         <button class="hp-primary" type="button" data-screenshot-open>开始截屏</button>
         <p class="fx-note">结果留在主窗口内；OCR 始终读取未标注原图，涂鸦与马赛克不会遮挡识别。</p>
       </div>
@@ -1926,6 +1943,7 @@
     const chosen = MODE_IDS.has(mode) ? mode : getDefaultMode();
     const api = window.haituo && window.haituo.screenshot;
     if (!api || !api.start) {
+      if(!access.get()?.demo){toast('截屏服务未启动');return false;}
       toast('预览环境：打开演示截屏');
       return openDemoStudio(chosen);
     }
@@ -2089,6 +2107,7 @@
       studio.open = false;
       els.root.hidden = true;
       const api = window.haituo && window.haituo.screenshot;
+      api?.onError?.(toast);
       if (api && api.onResult) {
         api.onResult((payload) => {
           const identity = access.get();

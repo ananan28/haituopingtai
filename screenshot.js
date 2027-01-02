@@ -12,7 +12,28 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const access = require('./runtime-access');
 
-const HOTKEY = 'Alt+Shift+S';
+let HOTKEY = 'Alt+Shift+S';
+const keys=['Alt+Shift+S','Alt+Shift+A','CommandOrControl+Shift+Y','CommandOrControl+Shift+J'];
+let triple=true;
+function trigger(){void openOverlay().then(r=>{if(!r.ok)mainWindow()?.webContents.send('screenshot:error',r.error)})}
+function mac(){return typeof process!=='undefined' && process.platform==='darwin'}
+function permission(){return mac()?require('electron').systemPreferences.getMediaAccessStatus('screen'):'unknown'}
+function file(){return path.join(app.getPath('userData'),'chat-shortcuts.json')}
+function settings(){return {ok:true,keys,hotkey:HOTKEY,hotkeyRegistered,triple,mac:mac(),permission:permission()}}
+function configure(event,v){
+ if(!mainAllowed(event))return denied();
+ if(!v)return settings();
+ if(v.openPrivacy && mac())return require('electron').shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').then(settings);
+ if(!keys.includes(v.hotkey)||typeof v.triple!=='boolean')return denied('不支持的快捷键');
+ const replace=v.hotkey!==HOTKEY||!hotkeyRegistered;
+ try{
+  if(replace&&!globalShortcut.register(v.hotkey,trigger))return denied('快捷键被占用，请换一个');
+  require('node:fs').writeFileSync(file(),JSON.stringify({hotkey:v.hotkey,triple:v.triple}),{mode:0o600});
+ }catch{if(replace)globalShortcut.unregister(v.hotkey);return denied('无法保存快捷键')}
+ if(replace&&hotkeyRegistered)globalShortcut.unregister(HOTKEY);
+ HOTKEY=v.hotkey;hotkeyRegistered=true;triple=v.triple;return settings();
+}
+
 const MODES = new Set(['copy', 'extract', 'translate', 'edit']);
 const MAX_PNG_URL = 24 * 1024 * 1024;
 const MAX_IMAGE_SIDE = 16384;
@@ -86,16 +107,28 @@ function decodePng(dataUrl) {
 
 async function grabPrimaryDisplay(session) {
   if (!sessionValid(session)) throw new Error('截屏会话已失效');
-  const display = screen.getPrimaryDisplay();
+  const display = screen.getDisplayNearestPoint && screen.getCursorScreenPoint ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) : screen.getPrimaryDisplay();
   const size = display.size;
   const scale = display.scaleFactor || 1;
   const width = Math.round(size.width * scale);
   const height = Math.round(size.height * scale);
   if (!safeImageSize(width, height)) throw new Error('屏幕尺寸超出安全范围');
-  const sources = await desktopCapturer.getSources({
+  let sources;
+  try { sources = await desktopCapturer.getSources({
     types: ['screen'],
     thumbnailSize: { width, height }
-  });
+  }); } catch(error){
+    if(!mac())throw error;
+    sources=[];
+  }
+  if(mac()&&!sources.some(s=>!s.thumbnail.isEmpty())){
+    const win=mainWindow();
+    if(win && sessionValid(session)){
+      const answer=await require('electron').dialog.showMessageBox(win,{type:'warning',message:'无法读取屏幕',detail:'请在系统设置 → 隐私与安全性 → 屏幕与系统音频录制中允许海拓商业版，然后完全退出并重新打开。已允许时请检查当前安装版本的授权。',buttons:['打开系统设置','取消'],cancelId:1});
+      if(answer.response===0)await require('electron').shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    }
+    throw Error('无法读取屏幕，请检查 macOS 屏幕录制权限');
+  }
   if (!sessionValid(session)) throw new Error('截屏会话已失效');
   const source = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
   if (!source || source.thumbnail.isEmpty()) throw new Error('未能捕获屏幕画面');
@@ -210,6 +243,8 @@ function completeCapture(event, payload) {
 }
 
 function register() {
+  ipcMain.handle('screenshot:shortcuts',configure);
+  try{const s=JSON.parse(require('node:fs').readFileSync(file(),'utf8'));if(keys.includes(s.hotkey))HOTKEY=s.hotkey;triple=s.triple!==false}catch{}
   ipcMain.handle('screenshot:start', (event, mode) => {
     if (!mainAllowed(event)) return denied();
     if (mode !== undefined && !MODES.has(mode)) return denied('截屏模式无效');
@@ -242,7 +277,7 @@ function register() {
     ? { ok: true, hotkeyRegistered, hotkey: HOTKEY, defaultMode } : denied());
 
   try {
-    hotkeyRegistered = globalShortcut.register(HOTKEY, () => { void openOverlay(); });
+    hotkeyRegistered = globalShortcut.register(HOTKEY, trigger);
   } catch {
     hotkeyRegistered = false;
   }
@@ -264,4 +299,4 @@ function init(options) {
   register();
 }
 
-module.exports = { init, openOverlay, HOTKEY };
+module.exports = { init, openOverlay, HOTKEY, tripleEnabled:()=>triple };

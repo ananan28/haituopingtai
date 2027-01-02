@@ -153,7 +153,7 @@ async function readResult(outPath) {
 
 // 识别不含任何标注的原图，保证涂鸦 / 马赛克不会遮挡 OCR。
 async function recognize(dataUrl) {
-  if (process.platform !== 'win32') {
+  if (!['win32','darwin'].includes(process.platform)) {
     return { ok: false, error: '当前系统不支持内置 OCR（仅 Windows）' };
   }
   if (active) return { ok: false, error: 'OCR 正忙，请稍后重试' };
@@ -171,7 +171,10 @@ async function recognize(dataUrl) {
       throw new Error('PNG 数据块不完整');
     }
     await fs.writeFile(imagePath, imageBytes);
-    await runPowerShell(['-ImagePath', imagePath, '-OutPath', outPath]);
+    if(process.platform==='darwin'){
+      await new Promise((resolve,reject)=>execFile(path.join(process.resourcesPath,'ht-vision'),[imagePath,outPath],
+       {timeout:TIMEOUT_MS,maxBuffer:MAX_STDIO_BYTES},err=>err?reject(Error('Apple Vision 文字识别失败，请重新框选')):resolve()));
+    }else await runPowerShell(['-ImagePath', imagePath, '-OutPath', outPath]);
     const raw = await readResult(outPath).catch((err) => {
       if (err.code === 'ENOENT') return '';
       throw err;

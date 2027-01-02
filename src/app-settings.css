@@ -97,3 +97,25 @@ html[data-theme="light"] .platform-notice {
   background: #efeafd;
   color: #5b4bb0;
 }
+
+/* Desktop surfaces share one high-contrast palette. */
+html[data-theme=dark]{
+ color-scheme:dark;--bg:#28364a;--bg-panel:#35465e;--bg-sidebar:#2d3c52;--border:#576b87;--text:#fafcff;--text-dim:#d3deef;--accent:#b8ceff;--accent-soft:#425a80;--bar:#32435b;--rail:#30415a;--embed:#28364a;--select:#425e85;--selected:#fff;--focus:#9fc5ff;--hover:#40546e
+}
+html[data-theme=light]{
+ color-scheme:light;--bg:#f2f5fa;--bg-panel:white;--bg-sidebar:#f9fbff;--border:#c8d3e3;--text:#14243d;--text-dim:#415571;--accent:#204fae;--accent-soft:#e3edff;--bar:#fff;--rail:#f9fbff;--embed:#f2f5fa;--select:#dceaff;--selected:#103775;--focus:#2763ce;--hover:#eaf1fd
+}
+html[data-theme] body{font-size:15px;line-height:1.5;-webkit-font-smoothing:auto}
+html[data-theme] :is(.app,.auth-view,.platform-page,.webch-host,.content,.em,.webch-loading){background:var(--bg);color:var(--text)}
+html[data-theme] :is(.titlebar,.acct-rail,.rail-features,.acct-rail-head,.page-tabs,.fx-rail,.fx-rail-bottom,.fx-rail-top,.acct-bar,.em-head,.webch-bar,.user-menu,.context-menu,.auth-card,.modal,.fx-panel,.shot-side,.shot-toolbar,.platform-card,.platform-metrics section,.as-seg,.cat-card,.config-body,.config-form,.modal-header,.modal-footer,.fx-block,.fx-select,.fx-input,.app input:not([type=checkbox]),.app select,.app textarea,.auth-form input,.hp-ghost){background:var(--bg-panel)!important;border-color:var(--border)!important;color:var(--text)!important}
+html[data-theme] :is(.rail-account,.page-tab,.acct-chip,.as-seg-btn,.fx-rail-btn,.bar-icon,.mini-add,.user-trigger,.win-btn){background:transparent;color:var(--text);opacity:1;font-size:14px}
+html[data-theme] :is(.rail-account,.page-tab,.acct-chip,.as-seg-btn,.fx-rail-btn,.bar-icon,.hp-ghost,.cat-card):hover{background:var(--hover)!important;color:var(--text)!important}
+html[data-theme] :is(.rail-account,.page-tab,.acct-chip,.as-seg-btn,.fx-rail-btn).is-active{background:var(--select)!important;color:var(--selected)!important;box-shadow:inset 0 0 0 1px var(--focus);opacity:1}
+html[data-theme] :is(.rail-account-copy strong,.acct-name,.platform-page h1,.platform-page h2,.hp-toggle-copy strong,.auth-title,.auth-form label,.cat-name,.fx-block-title,.platform-card label,.page-tab,.user-name,.em-title strong,.as-seg-btn,.rail-account-more){color:var(--text)!important;opacity:1;font-weight:600}
+html[data-theme] :is(.rail-account-copy strong,.acct-name,.hp-toggle-copy strong,.page-tab,.cat-name,.as-seg-btn){font-size:15px}
+html[data-theme] :is(.platform-page p,.platform-head p,.platform-card p,.hp-toggle-copy small,.rail-account-copy small,.acct-sub,.platform-page small,.fx-note,.webch-bar,.em-title small,.auth-terms,.cfg-note,.cat-coming,.as-status,.acct-rail-head,.shot-meta-pill){color:var(--text-dim)!important;font-size:14px;opacity:1;line-height:1.5}
+html[data-theme] :is(.platform-notice,.demo-badge,.page-tab-badge,.role-badge,.shot-meta-pill){background:var(--accent-soft)!important;color:var(--selected)!important;border-color:var(--border)}
+html[data-theme] :is(.hp-primary,#auth-submit,.hp-toggle input:checked + .hp-switch){background:#2656bc!important;color:white!important}
+html[data-theme] :is(button,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+html[data-theme] .as-shortcuts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+html[data-theme] .as-shortcuts select{padding:8px;border-radius:8px;font-size:15px}

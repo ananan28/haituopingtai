@@ -44,7 +44,7 @@ function identity(user, isDemo) {
   return Object.freeze({
     id: user.id, email: user.email, role, label: LABELS[role], demo: isDemo, revision: generation,
     scope: isDemo ? 'demo:' + role : 'server:' + user.id,
-    permissions: Object.freeze((RULES[role] || []).slice()),
+    permissions: Object.freeze((RULES[role] || []).concat(!isDemo && role==='staff' && Array.isArray(user.accounts) ? ['screenshot'] : [])),
     ...(!isDemo && Array.isArray(user.accounts) ? {accounts:Object.freeze(user.accounts.map(a=>Object.freeze({...a})))} : {}),
     accountIds: Object.freeze(isDemo ? (role === 'staff' ? ['demo:wa-lea'] : ACCOUNT_IDS.map((id) => 'demo:' + id)) : serverAccounts)
   });

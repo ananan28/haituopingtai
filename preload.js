@@ -76,6 +76,8 @@ contextBridge.exposeInMainWorld('haituo', {
     }
   },
   screenshot: {
+    shortcuts:v=>ipcRenderer.invoke('screenshot:shortcuts',v),
+    onError:cb=>ipcRenderer.on('screenshot:error',(_,message)=>cb(message)),
     start: (mode) => ipcRenderer.invoke('screenshot:start', mode),
     setDefault: (mode) => ipcRenderer.invoke('screenshot:setDefault', mode),
     status: () => ipcRenderer.invoke('screenshot:status'),

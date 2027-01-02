@@ -64,6 +64,7 @@ class ChannelRuntime extends EventEmitter {
       visible: false, requestedVisible: false, hostVisible: window.isVisible?.() !== false, bounds: null, state: 'loading', cleanups: [] };
     const listen = (name, fn) => { wc.on(name, fn); entry.cleanups.push(() => wc.removeListener(name, fn)); };
     this.entries.set(id, entry);
+    this.bindDraft?.(entry);
     view.setVisible(false);
     wc.setBackgroundThrottling?.(true);
     listen('did-finish-load', () => { entry.state = 'ready'; });

@@ -32,6 +32,13 @@ jobs:
           cache: npm
       - run: test "$(uname -m)" = arm64
       - run: npm ci
+      - name: Compile and check on-device Vision OCR
+        run: |
+          mkdir -p build-tools
+          xcrun swiftc -O scripts/vision.swift -o build-tools/ht-vision
+          codesign --force --sign - build-tools/ht-vision
+          build-tools/ht-vision assets/channel-icons/discord.png /tmp/ocr-test.json
+          node -e "if(!require('/tmp/ocr-test.json').ok)process.exit(1)"
       - name: Use the official core Electron runtime
         run: npm install --no-save --package-lock=false electron@45.8.2
       - name: Import signed official Signal 8.39.3 core

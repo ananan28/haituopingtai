@@ -258,7 +258,8 @@ async function run() {
   check('merchant draft and appearance persist reentry', await js(`return document.querySelector('#em-input').value.includes('retained draft')&&getComputedStyle(document.querySelector('.em-bubble')).backgroundColor==='rgb(34, 51, 68)';`));
   await win.webContents.session.flushStorageData();
   await win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  await wait(`HaituoAccess.get()?.role==='owner'&&document.querySelector('#app-view').classList.contains('is-active')`);
+  await wait(`!document.querySelector("#demo-login").disabled && document.querySelector("#auth-view").classList.contains("is-active")`);
+  await login("owner");
   await logout();
   await login('user');
   await js(`selectAccount('demo:wa-lea');`);
