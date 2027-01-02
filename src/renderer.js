@@ -2214,6 +2214,42 @@ demoLogin.addEventListener('click', async () => {
   } finally { demoLogin.disabled = false; }
 });
 
+const signupLink=document.getElementById('create-merchant');
+const googleLogin=document.getElementById('google-auth');
+signupLink?.addEventListener('click',async()=>{
+  try{
+    const result=await window.haituo.auth.registerMerchant();
+    if(!result.ok)throw Error();
+    setAuthMessage('请在浏览器完成注册和邮箱验证，然后返回登录。');
+  }catch{setAuthMessage('无法打开浏览器，请从官网下载页注册。')}
+});
+async function checkGoogle(){
+  if(!googleLogin)return;
+  try{
+    const result=await window.haituo.auth.googleStatus();
+    if(!result.ok)throw Error();
+    googleLogin.disabled=!result.enabled;
+    googleLogin.textContent=result.enabled?'使用 Google 继续':'Google 登录暂未开通';
+  }catch{googleLogin.textContent='Google 服务状态未知，点击重试';googleLogin.disabled=false}
+}
+checkGoogle();
+googleLogin?.addEventListener('click',async()=>{
+  if(authenticating||authSubmit.disabled)return;
+  if(googleLogin.textContent.includes('重试'))return checkGoogle();
+  setAuthMessage('');
+  showPassword(false);
+  passwordInput.value='';
+  authenticating=authSubmit.disabled=demoLogin.disabled=googleLogin.disabled=true;
+  googleLogin.textContent='请在浏览器完成授权…';
+  try{
+    const result=await Access.google();
+    if(result.ok && result.user && !result.user.demo && !result.user.local)showApp();
+    else setAuthMessage(result.error||'未完成 Google 登录');
+  }finally{
+    authenticating=authSubmit.disabled=demoLogin.disabled=false;
+    checkGoogle();
+  }
+});
 authForm.addEventListener('submit', async e => {
   e.preventDefault();
   if (authenticating || authSubmit.disabled) return;

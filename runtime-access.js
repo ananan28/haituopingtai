@@ -77,8 +77,9 @@ async function restore() {
 async function authenticate(method, email, password) {
   if (demo || local) return denied('请先退出本机工作区或离线演示，再使用服务器账号');
   if (busy) return denied('认证处理中，请稍候');
-  if (!['signIn', 'signUp'].includes(method) || typeof email !== 'string' || email.length > 320
-    || typeof password !== 'string' || password.length < 6 || password.length > 1024) return denied('邮箱或密码格式无效');
+  if (method === 'google' && current) return denied('请先退出当前账号');
+  if (method !== 'google' && (!['signIn', 'signUp'].includes(method) || typeof email !== 'string' || email.length > 320
+    || typeof password !== 'string' || password.length < 6 || password.length > 1024)) return denied('邮箱或密码格式无效');
   busy = true;
   current = null;
   allowRestore = false;
@@ -87,12 +88,12 @@ async function authenticate(method, email, password) {
   try {
     const result = await auth[method](email, password);
     if (stamp !== generation) return denied('身份已切换');
-    if (method === 'signIn' && result.ok && result.user && ROLES.includes(result.user.role)) {
+    if (method !== 'signUp' && result.ok && result.user && ROLES.includes(result.user.role)) {
       current = identity(result.user, false);
       allowRestore = true;
       auth.resumeRefresh();
     }
-    return method === 'signIn' ? { ...result, user: current, ok: Boolean(current) } : result;
+    return method !== 'signUp' ? { ...result, user: current, ok: Boolean(current) } : result;
   } finally { busy = false; }
 }
 

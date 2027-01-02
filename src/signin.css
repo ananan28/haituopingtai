@@ -44,3 +44,10 @@ html[data-theme=light] #auth-view{--paper:#fffcf6;--primary-ink:#24262c;--second
 #auth-view .win-btn:hover{color:var(--primary-ink);background:#85858526!important}
 #auth-view .win-close:hover{background:#bd2736!important;color:white}
 @media(max-height:690px){.login-intro{margin-bottom:26px}.login-art h1{top:21%}.login-art .flight{bottom:5%}}
+#auth-view .signup-line{font-size:15px;color:var(--secondary-ink);margin:16px 0;text-align:center}
+#auth-view #create-merchant{background:none;color:var(--gold);border:0;font:inherit;font-weight:650;cursor:pointer;padding:4px}
+#auth-view #create-merchant:hover{text-decoration:underline}
+#auth-view #google-auth{font:inherit;font-size:15px;color:var(--primary-ink);border:1px solid var(--edge);background:var(--field);border-radius:10px;height:44px;cursor:pointer}
+#auth-view #google-auth:disabled{color:var(--secondary-ink);cursor:default}
+#auth-view .login-help{margin-top:14px}
+@media(max-height:710px){#auth-view .auth-card{padding:36px 0 14px}.login-intro{margin-bottom:15px}#auth-view .login-field+label{margin-top:14px}#auth-view .signup-line{margin:10px 0}}

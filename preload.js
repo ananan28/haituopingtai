@@ -36,6 +36,9 @@ contextBridge.exposeInMainWorld('haituo', {
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),
     signUp: (email, password) => ipcRenderer.invoke('auth:signup', email, password),
+    registerMerchant: () => ipcRenderer.invoke('auth:register-merchant'),
+    googleStatus: () => ipcRenderer.invoke('auth:google-status'),
+    google: () => ipcRenderer.invoke('auth:google'),
     signIn: (email, password) => ipcRenderer.invoke('auth:signin', email, password),
     signOut: () => ipcRenderer.invoke('auth:signout'),
     enterDemo: (role) => ipcRenderer.invoke('auth:demo', role),

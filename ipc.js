@@ -25,6 +25,12 @@ function registerIpc({testPreview=false}={}) {
 
   handle('auth:status', () => ({ configured: auth.isConfigured(),preview }));
   handle('auth:signup', (email, password) => preview ? access.authenticate('signUp', email, password) : blocked);
+  handle('auth:register-merchant',async()=>{
+    await require('electron').shell.openExternal('https://haituo-commercial-web-preview.generouscheetah256.chatgpt.site/console.html#register');
+    return {ok:true};
+  });
+  handle('auth:google-status',async()=>({ok:true,enabled:await require('./src/google-auth').enabled()}));
+  handle('auth:google',()=>access.authenticate('google'));
   handle('auth:signin', (email, password) => access.authenticate('signIn', email, password));
   handle('auth:signout', () => access.signOut());
   handle('auth:session', () => access.restore());

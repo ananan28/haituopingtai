@@ -216,6 +216,28 @@ async function signUp(email, password) {
   return { ok: true, user: data.user ? data.user.email : null, needsEmailConfirm };
 }
 
+async function google() {
+  if(!client?.__haituoCommercial)return {ok:false,error:NOT_CONFIGURED};
+  try {
+    const provider=require('./src/google-auth');
+    if(!await provider.enabled())return {ok:false,error:'Google 登录暂未开通，请使用邮箱'};
+    const cfg=loadConfig();
+    const temp=createClient(cfg.url,cfg.anonKey,{
+      auth:{flowType:'pkce',persistSession:false,detectSessionInUrl:false,autoRefreshToken:false},
+      realtime:{transport:WebSocket}
+    });
+    const {data,error}=await provider.exchange(temp,url=>require('electron').shell.openExternal(url));
+    if(error||!data?.session)throw Error('OAuth');
+    const user=data.user;
+    const identity=await fetchIdentity(temp,user.id);
+    if(!identity)return {ok:false,error:'未找到可用的商业版账号，请联系管理员'};
+    await beginFreshAuth();
+    const result=await client.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+    if(result.error||result.data?.user?.id!==user.id)throw Error('Session');
+    return {ok:true,user:{id:user.id,email:user.email,...identity}};
+  }catch{return {ok:false,error:'Google 授权未完成或已超时，请使用邮箱或重试'}}
+}
+
 async function signIn(email, password) {
   if (!client) return { ok: false, error: NOT_CONFIGURED };
   try { await beginFreshAuth(); }
@@ -281,4 +303,4 @@ function resumeRefresh() {
   if (client) client.auth.startAutoRefresh();
 }
 
-module.exports = { init, isConfigured, getClient, loadConfig, signUp, signIn, signOut, getSession, onAuthStateChange, fetchRole, fetchStaffAccount, fetchIdentity, pauseRefresh, resumeRefresh, clearLocalSession };
+module.exports = { init, isConfigured, getClient, loadConfig, google, signUp, signIn, signOut, getSession, onAuthStateChange, fetchRole, fetchStaffAccount, fetchIdentity, pauseRefresh, resumeRefresh, clearLocalSession };

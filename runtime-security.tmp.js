@@ -484,7 +484,7 @@ test('race: server invalidation during pending login must discard late identity'
   const before = f.access.revision(); f.access.invalidate(); d.resolve(session('owner'));
   const result = await pending;
   denied(result); check(f.access.revision() > before); check(f.access.current() === null);
-}, [['runtime-access.js', 'if (demo || local) return;'], ['runtime-access.js', "if (method === 'signIn' && result.ok"]]);
+}, [['runtime-access.js', 'if (demo || local) return;'], ['runtime-access.js', "if (method !== 'signUp' && result.ok"]]);
 test('race: newer verification denial must stop older authorize and backend mutation', async () => {
   const d = deferred(); let n = 0;
   const f = ipcFixture(runtime({ getSession: () => ++n === 1 ? d.promise : Promise.resolve({ ok: false, user: null, error: 'revoked' }) }));
