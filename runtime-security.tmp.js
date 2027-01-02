@@ -49,6 +49,7 @@ function clock() {
   };
 }
 function load(file, deps, globals = {}) {
+  deps={ './commercial-bridge':{register:()=>{}},'./commercial-config':{url:'',publishableKey:'',isCommercial:()=>false},...deps };
   const module = { exports: {} };
   const context = vm.createContext({
     module, exports: module.exports, __dirname: ROOT, __filename: path.join(ROOT, file),
@@ -269,7 +270,7 @@ const EXPECTED = {
     'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view'],
   user: [...COMMON, ...TRANSLATE, 'recharge', 'catalog', 'account-edit', 'account-delete',
     'staff:manage', 'quota:allocate', 'password:reset', 'order:view'],
-  staff: [...COMMON, 'translate', 'basic-translate', 'password:reset']
+  staff: [...COMMON, 'translate', 'basic-translate', 'advanced-translate', 'catalog', 'account-edit', 'password:reset']
 };
 const LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 for (const role of Object.keys(EXPECTED)) {
@@ -590,7 +591,7 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
   } });
   equal(exposed.length, 1); equal(exposed[0][0], 'haituo'); const bridge = exposed[0][1];
   const keys = Object.keys(bridge);
-  const allowedGroups = ['brand', 'system', 'auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls', 'channel', 'realtimeConfig', 'appSettings', 'webchannels', 'signal', 'messages', 'runtime'];
+  const allowedGroups = ['brand','commercialTranslation', 'system', 'auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls', 'channel', 'realtimeConfig', 'appSettings', 'webchannels', 'signal', 'messages', 'runtime'];
   check(keys.every((k) => allowedGroups.includes(k)), 'Unexpected bridge group: ' + JSON.stringify(keys));
   for (const g of ['auth', 'staff', 'clipboard', 'ocr', 'screenshot', 'windowControls']) check(keys.includes(g), 'Missing bridge group ' + g);
   const routes = {
@@ -608,7 +609,7 @@ test('preload: exact bridge routes, listener cleanup, no generic IPC escape', as
     equal(invoked.at(-1)[0], channel); check(f.handlers.has(channel));
   }
   // Signal 渠道处理器由 signal/channel.js 注册（非 ipc.js），仅校验桥接通道名。
-  for (const [key, channel] of Object.entries({ 'runtime.snapshot': 'channels:runtime', 'signal.open': 'signal:open', 'signal.setBounds': 'signal:setBounds', 'signal.setVisible': 'signal:setVisible', 'signal.sleep': 'signal:sleep' })) {
+  for (const [key, channel] of Object.entries({ 'commercialTranslation.context':'commercial:context','commercialTranslation.get':'commercial:preferences:get','commercialTranslation.set':'commercial:preferences:set','commercialTranslation.panel':'commercial:panel','commercialTranslation.draft':'commercial:draft','runtime.snapshot': 'channels:runtime', 'signal.open': 'signal:open', 'signal.setBounds': 'signal:setBounds', 'signal.setVisible': 'signal:setVisible', 'signal.sleep': 'signal:sleep' })) {
     const [group, method] = key.split('.'); await bridge[group][method]('arg1', 'arg2');
     equal(invoked.at(-1)[0], channel);
   }

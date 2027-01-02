@@ -13,7 +13,7 @@ const RULES = {
     'staff:manage', 'quota:allocate', 'account:suspend', 'password:reset', 'audit:read', 'order:view'],
   user: [...COMMON, ...TRANSLATE, 'recharge', 'catalog', 'account-edit', 'account-delete',
     'staff:manage', 'quota:allocate', 'password:reset', 'order:view'],
-  staff: [...COMMON, 'translate', 'basic-translate', 'password:reset']
+  staff: [...COMMON, 'translate', 'basic-translate', 'advanced-translate', 'catalog', 'account-edit', 'password:reset']
 };
 const LABELS = { owner: '所有者', admin: '管理员', user: '商户 / 代理', staff: '员工子账号' };
 const ROLES = ['owner', 'admin', 'user', 'staff'];

@@ -54,10 +54,15 @@ function registerIpc() {
   }));
   handle('audit:list', protectedCall('audit:read', () => distribution.listAudit()));
   handle('channel:create', protectedCall('catalog', async (channel,name,guard) => {
-    if(!['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(channel)
+    if(!['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a','discord','teams','zalo'].includes(channel)
       || typeof name!=='string' || !name.trim() || name.length>100) return {ok:false,error:'端口参数无效'};
     const client=auth.getClient();
     if(!client)return {ok:false,error:'平台服务未配置'};
+    if(require('./commercial-config').isCommercial(client)){
+      const normalized=channel==='telegram'?'telegram-k':channel.startsWith('whatsapp')?'whatsapp':channel;
+      const {data,error}=await client.functions.invoke('commercial-api',{body:{action:'port_save',payload:{channel:normalized,name:name.trim()}}});
+      if(!guard()||error||!data?.ok)return{ok:false,error:'聊天账号登记失败，请刷新核对'};return{ok:true,port:data.id};
+    }
     const {data,error}=await client.rpc('create_channel_port',{p_channel:channel,p_name:name.trim()});
     if(!guard() || error)return {ok:false,error:'端口创建未确认，请刷新账号列表核对'};
     return {ok:true,port:data};

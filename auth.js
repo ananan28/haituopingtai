@@ -13,8 +13,8 @@ let sessionStorage = null;
 // 读取配置：来自环境变量（含 .env 里声明的）
 function loadConfig() {
   return {
-    url: (process.env.SUPABASE_URL || '').trim(),
-    anonKey: (process.env.SUPABASE_ANON_KEY || '').trim()
+    url: (process.env.SUPABASE_URL || require('./commercial-config').url).trim(),
+    anonKey: (process.env.SUPABASE_ANON_KEY || require('./commercial-config').publishableKey).trim()
   };
 }
 
@@ -128,6 +128,7 @@ function init(sessionFile, safeStorage) {
     // Electron 主进程（Node 20）没有原生 WebSocket，须显式提供 ws
     realtime: { transport: WebSocket }
   });
+  Object.defineProperty(client,'__haituoCommercial',{value:cfg.url.replace(/\/$/,'')===require('./commercial-config').url});
   configured = true;
   return { configured: true };
 }
@@ -174,6 +175,14 @@ async function fetchStaffAccount(c, userId) {
 
 // 身份 = 服务器核验的角色 + （子账号）被分配的渠道账号。任一缺失 fail-closed。
 async function fetchIdentity(c, userId) {
+  if (require('./commercial-config').isCommercial(c)) {
+    try {
+      const {data,error}=await c.functions.invoke('commercial-api',{body:{action:'client_context'}});
+      const role=({admin:'admin',merchant:'user',staff:'staff'})[data?.role];
+      if(error || !role || !Array.isArray(data.ports))return null;
+      return {role,accountIds:data.ports.map(p=>p.id),accounts:data.ports.map(p=>({id:p.id,name:p.name,channel:p.channel}))};
+    } catch { return null; }
+  }
   const role = await module.exports.fetchRole(c, userId);
   if (!role) return null;
   if (role === 'staff') {

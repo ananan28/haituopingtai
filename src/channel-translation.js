@@ -1,7 +1,7 @@
 'use strict';
 const {storageToken}=require('./channel-identity');
 const {sourceHash}=require('./translation-store');
-const PLATFORMS=new Set(['signal','telegram','telegram-k','telegram-a']);
+const PLATFORMS=new Set(['signal','telegram','telegram-k','telegram-a','discord','teams','zalo']);
 // The caller supplies a binding from its verified sender registry, never from IPC data.
 function createChannelTranslation({access,store,translate}){
  const pending=new Map();
@@ -10,6 +10,8 @@ function createChannelTranslation({access,store,translate}){
   if(!identity||identity.demo||!access.can('account')||!binding||!PLATFORMS.has(binding.channel)||binding.scope!==identity.scope||!identity.accountIds.includes(binding.accountId))throw new Error('Channel translation denied');
   if(!value||typeof value!=='object'||['accountId','scope','platform','portId'].some(key=>Object.hasOwn(value,key)))throw new Error('Renderer identity rejected');
   for(const [key,max] of [['chatId',512],['lang',64],['sourceText',100000]])if(typeof value[key]!=='string'||!value[key].trim()||value[key].length>max||value[key].includes('\0'))throw new Error('Invalid translation '+key);
+  const language=require('../commercial-preferences').explicit(binding.scope,binding.accountId,value.chatId).receiveLanguage;
+  if(language)value={...value,lang:language};
   const sourceRevision=sourceHash(value.sourceText);
   const address={accountId:storageToken(binding.scope,binding.channel+'-account',binding.accountId),platform:binding.channel,portId:binding.accountId,
    chatId:value.chatId,lang:value.lang,sourceHash:sourceRevision};

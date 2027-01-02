@@ -22,7 +22,7 @@ function install({window,document,ipc,adapter={}}){
    const messageId=root.getAttribute('data-message-id');
    const description=adapter.describe ? adapter.describe(root,source,config) : {key:messageId,sourceText:source.textContent,payload:{messageId,lang:config.lang}};
    if(!description)continue;
-   const signature=description.key+'\0'+(adapter.describe ? description.sourceText : source.innerHTML);
+   const signature=description.key+'\0'+config.lang+'\0'+(adapter.describe ? description.sourceText : source.innerHTML);
    if(records.get(root)?.signature===signature)continue;
    for(const old of root.querySelectorAll(slotSelector))old.remove();
    const slot=document.createElement('div');slot.setAttribute(attr,'');slot.style.cssText='font-size:inherit;opacity:.85;padding:4px 0;white-space:pre-wrap;user-select:none;';slot.textContent='翻译中…';
@@ -45,6 +45,7 @@ function install({window,document,ipc,adapter={}}){
   observer.observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:adapter.attributeFilter||['data-message-id']});
   document.addEventListener('copy',copy,true);scan();
  }).catch(()=>{});
+ ipc.on?.('translation:preferences-changed',(_event,value)=>{if(config&&typeof value?.receiveLanguage==='string'){config={...config,lang:value.receiveLanguage};scan();}});
  window.addEventListener('pagehide',dispose,{once:true});return dispose;
 }
 module.exports={install};

@@ -108,7 +108,7 @@ function createView(accountId, channel) {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : channel.startsWith('telegram') ? {preload:path.join(__dirname,'telegram-preload.js'),sandbox:false} : {})
+      ...(channel.startsWith('whatsapp') ? { preload: path.join(__dirname, 'wa-preload.js'),sandbox:false } : channel.startsWith('telegram') ? {preload:path.join(__dirname,'telegram-preload.js'),sandbox:false} : ['discord','teams','zalo'].includes(channel) ? {preload:path.join(__dirname,'chat-preload.js'),sandbox:false} : {})
     }
   });
 

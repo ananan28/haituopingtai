@@ -135,7 +135,7 @@ function mount({ electron, runtime, profiles, access, translationStore, translat
   handle('caisheng:get-translation-config', () => ({ ...translationPolicy, nativeTheme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', darkTheme: nativeTheme.shouldUseDarkColors }));
   handle('caisheng:translate', () => { throw new Error('商业版平台翻译服务尚未接入，本机渠道不调用旧版免费翻译或个人 API'); });
   let channelTranslate;
-  handle('signal:translation:config', () => ({ enabled:!access.current()?.local && access.can('translate') && Boolean(getTranslationClient()),lang:'zh-CN' }));
+  handle('signal:translation:config', entry => ({ enabled:!access.current()?.local && access.can('translate') && Boolean(getTranslationClient()),lang:require('../commercial-preferences').get(access.current().scope,entry.accountId).receiveLanguage }));
   handle('signal:translation:request', async (entry, _event, value) => {
     if(!value || typeof value!=='object' || Object.keys(value).some(key=>!['messageId','lang','sourceRevision'].includes(key)) || typeof value.messageId!=='string' || !value.messageId || value.messageId.length>512)throw new Error('Invalid Signal message translation');
     const message=await entry.client.sqlRead('getMessageById',value.messageId);

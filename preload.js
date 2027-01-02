@@ -12,6 +12,13 @@ const brand = {
 
 contextBridge.exposeInMainWorld('haituo', {
   brand,
+  commercialTranslation:{
+    context:()=>ipcRenderer.invoke('commercial:context'),
+    get:value=>ipcRenderer.invoke('commercial:preferences:get',value),
+    set:value=>ipcRenderer.invoke('commercial:preferences:set',value),
+    panel:visible=>ipcRenderer.invoke('commercial:panel',visible),
+    draft:value=>ipcRenderer.invoke('commercial:draft',value)
+  },
   channel: { create: (channel,name) => ipcRenderer.invoke('channel:create',channel,name) },
   messages: {
     list: (value) => ipcRenderer.invoke('messages:list', value),

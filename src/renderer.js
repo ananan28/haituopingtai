@@ -2086,7 +2086,7 @@ channelForm.addEventListener('submit', async (e) => {
     return;
   }
   if(!Access.get()?.demo && !Access.get()?.local) {
-    if(custom || !['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a'].includes(channel.id)) {
+    if(custom || !['whatsapp','whatsapp-pure','whatsapp-business','signal','telegram','telegram-k','telegram-a','discord','teams','zalo'].includes(channel.id)) {
       showGlobalToast('该渠道尚未接入平台服务'); return;
     }
     const identity=Access.get(),button=channelForm.querySelector('[type="submit"]');

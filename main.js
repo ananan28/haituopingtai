@@ -66,6 +66,7 @@ app.whenReady().then(() => {
   appSettings.init({ getMainWindow: () => mainWin, createWindow, brand: BRAND_NAME });
   auth.init(path.join(app.getPath('userData'), 'session.json'), safeStorage);
   registerIpc();
+  require('./commercial-bridge').register({app,ipcMain:require('electron').ipcMain,BrowserWindow,access,auth,runtime:channelRuntime});
   channelRuntime.bindApp(app, { flush:()=>translationStore.flush(), ipcMain:require('electron').ipcMain,
     authorized:event=>access.trusted(event)&&access.can('account') });
   messages.init({ app, ipcMain: require('electron').ipcMain, access });

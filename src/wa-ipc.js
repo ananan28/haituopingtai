@@ -10,6 +10,7 @@ function register({app,ipcMain,access,resolve,store=init(app),translator=null}){
     if(!entry||!identity||identity.demo||!access.can('account')||identity.scope!==entry.scope||!identity.accountIds?.includes(entry.accountId)
       ||!['whatsapp','whatsapp-pure','whatsapp-business'].includes(entry.channel))throw new Error('Port denied');
     if(!value||typeof value!=='object'||['accountId','platform','scope','portId'].some(k=>Object.hasOwn(value,k)))throw new Error('Renderer identity rejected');
+    if(value.chatId){const lang=require('../commercial-preferences').explicit(identity.scope,entry.accountId,value.chatId).receiveLanguage;if(lang)value.lang=lang;}
     const address={accountId:storageToken(identity.scope,'wa-account',entry.accountId),platform:entry.channel,portId:entry.accountId};
     if(!imported.has(entry)){
       store.importLegacy(address,path.join(app.getPath('userData'),'translation-cache',storageToken(entry.scope,entry.channel,entry.accountId)+'.sqlite'));
@@ -18,7 +19,7 @@ function register({app,ipcMain,access,resolve,store=init(app),translator=null}){
     return{entry,address,revision:access.revision()};
   }
   function snapshot(event,value={}){
-    const c=context(event,value);return{ok:true,...store.loadSnapshot({...value,...c.address}),lang:'zh-CN'};
+    const c=context(event,value);return{ok:true,...store.loadSnapshot({...value,...c.address}),lang:require('../commercial-preferences').get(access.current().scope,c.entry.accountId,value.chatId||'').receiveLanguage};
   }
   const operations={
     'translation:cache:load':snapshot,
