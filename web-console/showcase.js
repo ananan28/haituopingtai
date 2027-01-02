@@ -12,7 +12,7 @@ function sample(i){
  <div class="dialogue"><div>${incoming}<p>${zh}</p></div><div>${reply}<p>${outgoing}</p></div></div>
  <div class="language"><span>自动检测 · ${language}</span><b>⇄</b> 简体中文</div>`
 }
-function siteFoot(){return `<footer class="seafoot"><div class="bound"><a class="word" href="#home">${identity}</a><span>商业版 · 测试预览</span><a href="/admin.html#overview">体验管理后台</a><a href="/preview.html#monitor">管理模板</a><a href="#admin/overview">原型评审</a><a href="/console.html">工作台登录</a></div></footer>`}
+function siteFoot(){return `<footer class="seafoot"><div class="bound"><a class="word" href="#home">${identity}</a><span>商业版 · 测试预览</span><a href="/work.html?role=merchant">五端演练</a><a href="/admin.html#overview">体验管理后台</a><a href="/preview.html#monitor">管理模板</a><a href="#admin/overview">原型评审</a><a href="/console.html">工作台登录</a></div></footer>`}
 function showcase(){return masthead('home')+`<main class="show">
  <section class="sea"><div class="bound"><div class="pitch"><h1>跨越语言<br>让对话自然发生</h1>
  <p>在一个桌面工作台里管理多平台会话。<br>原文与译文相伴，随时用客户熟悉的语言回复。</p>

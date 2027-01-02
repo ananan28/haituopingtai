@@ -2,7 +2,7 @@
 function lineChart(dataA,dataB,labelA='充值收入',labelB='API 成本',unit='$'){
 const w=580,h=212,l=49,r=15,t=19,b=35,hi=Math.max(1,...dataA,...dataB)*1.12,xx=i=>l+i*(w-l-r)/(dataA.length-1),yy=v=>h-b-(v/hi)*(h-t-b);
 const poly=arr=>arr.map((v,i)=>xx(i)+','+yy(v)).join(' ');
-return '<svg class="linechart" role="img" aria-label="'+labelA+'与'+labelB+'七日走势" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="linefade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5785ed" stop-opacity=".26"/><stop offset="1" stop-color="#5785ed" stop-opacity="0"/></linearGradient></defs>'+Array.from({length:5},(_,i)=>{const v=hi*i/4,y=yy(v);return '<line class="chart-grid" x1="'+l+'" y1="'+y+'" x2="'+(w-r)+'" y2="'+y+'"/><text class="chart-axis" text-anchor="end" x="'+(l-6)+'" y="'+(y+3)+'">'+unit+Number(v.toFixed(2))+'</text>'}).join('')+'<polygon points="'+l+','+(h-b)+' '+poly(dataA)+' '+(w-r)+','+(h-b)+'" fill="url(#linefade)"/><polyline points="'+poly(dataA)+'" stroke="#5187e7" stroke-width="3" fill="none" stroke-linejoin="round"/><polyline points="'+poly(dataB)+'" stroke="#50b69a" stroke-width="3" fill="none" stroke-linejoin="round"/>'+dataA.map((v,i)=>'<circle cx="'+xx(i)+'" cy="'+yy(v)+'" r="3.4" fill="#5187e7"><title>'+labelA+' '+unit+v+'</title></circle><text class="chart-axis" x="'+xx(i)+'" y="'+(h-11)+'" text-anchor="middle">'+esc(data.metrics.days[i].date)+'</text>').join('')+'</svg><div class="legend"><span><i style="background:#5187e7"></i>'+labelA+'</span><span><i style="background:#50b69a"></i>'+labelB+'</span></div>'}
+return '<svg class="linechart" role="img" aria-label="'+labelA+'与'+labelB+'七日走势" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="linefade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5785ed" stop-opacity=".26"/><stop offset="1" stop-color="#5785ed" stop-opacity="0"/></linearGradient></defs>'+Array.from({length:5},(_,i)=>{const v=hi*i/4,y=yy(v);return '<line class="chart-grid" x1="'+l+'" y1="'+y+'" x2="'+(w-r)+'" y2="'+y+'"/><text class="chart-axis" text-anchor="end" x="'+(l-6)+'" y="'+(y+3)+'">'+unit+Number(v.toFixed(2))+'</text>'}).join('')+'<polygon points="'+l+','+(h-b)+' '+poly(dataA)+' '+(w-r)+','+(h-b)+'" fill="url(#linefade)"/><polyline points="'+poly(dataA)+'" stroke="#5187e7" stroke-width="3" fill="none" stroke-linejoin="round"/><polyline points="'+poly(dataB)+'" stroke="#50b69a" stroke-width="3" fill="none" stroke-linejoin="round"/>'+dataA.map((v,i)=>'<circle cx="'+xx(i)+'" cy="'+yy(v)+'" r="3.4" fill="#5187e7"><title>'+labelA+' '+unit+v+'</title></circle><text class="chart-axis" x="'+xx(i)+'" y="'+(h-11)+'" text-anchor="middle">'+esc((data.me.role==='admin'?data.metrics.days:data.week)[i].date)+'</text>').join('')+'</svg><div class="legend"><span><i style="background:#5187e7"></i>'+labelA+'</span><span><i style="background:#50b69a"></i>'+labelB+'</span></div>'}
 function donut(items,center,sub){let n=items.reduce((s,x)=>s+x[1],0),acc=0;const bg=items.map((x,i)=>{let st=acc;acc+=x[1]/(n||1)*100;return colors[i%colors.length]+' '+st+'% '+acc+'%'}).join(',');return '<div class="donutwrap"><div class="donut" style="background:conic-gradient('+bg+')"><div class="donutcenter"><b>'+center+'</b><span>'+sub+'</span></div></div><div class="donutlist">'+items.map((x,i)=>'<div class="donutrow"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(x[0])+'</span><b>'+pct(x[1],n)+'%</b></div>').join('')+'</div></div>'}
 function barList(items){let max=Math.max(...items.map(x=>x[1]),1);return '<div class="bars">'+items.map((x,i)=>'<div class="barrow"><span>'+esc(x[0])+'</span><div class="track"><div class="fill" style="width:'+(x[1]/max*100)+'%;background:'+colors[i%colors.length]+'"></div></div><b style="text-align:right">'+esc(x[2]??x[1])+'</b></div>').join('')+'</div>'}
 const colors=['#5187e7','#50b69a','#f0ac52','#8b79e7','#db6e87','#46abcd'],pct=(v,n)=>Math.round(v*100/(n||1));
@@ -45,14 +45,16 @@ render=function(){
  return centerRender()
 };
 shell=function(me,nav,title,body){
- if(me.role!=='admin')return originalFrame(me,nav,title,body);
- const unread=notices().filter(x=>!x.seen),group=adminGroups.find(([,g])=>Object.hasOwn(g,page))[0];
- if(beforeAlerts&&prefs().sound&&unread.some(v=>!beforeAlerts.has(v.id)))beep();
+ const isAdmin=me.role==='admin',ws=!isAdmin&&typeof roleMenus!=='undefined'&&roleMenus[me.role];
+ if(!isAdmin&&!ws)return originalFrame(me,nav,title,body);
+ const sections=ws||adminGroups;
+ const unread=isAdmin?notices().filter(x=>!x.seen):[],group=sections.find(([,g])=>Object.hasOwn(g,page))[0];
+ if(isAdmin&&beforeAlerts&&prefs().sound&&unread.some(v=>!beforeAlerts.has(v.id)))beep();
  beforeAlerts=new Set(unread.map(v=>v.id));
- const links=adminGroups.map(([label,items])=>`<details data-fold="${label}" ${!foldedSections.has(label)||label===group?'open':''}><summary>${label}</summary>${nav.filter(([k])=>items[k]).map(([k,,v])=>`<button class="${k===page?'active':''}" data-page="${k}">${icon(({alerts:'notifications',monitor:'usage',routing:'agents',settings:'operations',finance:'coins'})[k]||k)}${v}${k==='alerts'&&unread.length?'<em>'+unread.length+'</em>':''}</button>`).join('')}</details>`).join('');
- return `<div class="hub ${darkMode?'night':''}"><aside class="side"><a class="logo" href="/">${brandMark}</a><nav>${links}</nav><footer><span>${esc(me.name)}</span><button id="logout">${sampleMode?'退出演练':'退出'}</button></footer></aside>
- <div class="stage"><header class="cap"><button id="hamb" aria-label="展开或关闭导航">☰</button><span class="crumb">管理中心　/　${group}</span><div class="actions"><button id="refresh" title="更新当前页面">↻ 刷新</button><button id="tone">${darkMode?'浅色':'深色'}</button><button data-go="alerts">${icon('notifications')} ${unread.length}</button><a href="${sampleMode?'/console.html':'/admin.html'}">${sampleMode?'登录工作台':'进入演练'}</a></div></header>
- <main><div class="row heading"><div><h1>${esc(title)}</h1><div class="muted">${sampleMode?'独立演练 · 刷新浏览器重置，不连接业务库':'商业测试库 · '+esc(syncTime)+' 同步'} </div></div>${sampleMode?'<button id="reset-demo">重置演练</button>':'<span class="tag">管理员</span>'}</div>${body}</main></div></div>`
+ const links=sections.map(([label,items])=>`<details data-fold="${label}" ${!foldedSections.has(label)||label===group?'open':''}><summary>${label}</summary>${nav.filter(([k])=>items[k]).map(([k,,v])=>`<button class="${k===page?'active':''}" data-page="${k}">${icon(({alerts:'notifications',monitor:'usage',routing:'agents',settings:'operations',finance:'coins'})[k]||k)}${v}${ws?roleBadge(k):''}${k==='alerts'&&unread.length?'<em>'+unread.length+'</em>':''}</button>`).join('')}</details>`).join('');
+ return `<div class="hub ${ws?'business':''} ${darkMode?'night':''}"><aside class="side"><a class="logo" href="/">${brandMark}</a>${ws?roleSwitcher(me.role):sampleMode?'<a class="demo-entry" href="/work.html?role=merchant">体验五个业务端 →</a>':''}<nav>${links}</nav><footer><span>${esc(me.name)}</span><button id="logout">${sampleMode?'退出演练':'退出'}</button></footer></aside>
+ <div class="stage"><header class="cap"><button id="hamb" aria-label="展开或关闭导航">☰</button><span class="crumb">${isAdmin?'管理中心':roles[me.role]}　/　${group}</span><div class="actions"><button id="refresh" title="更新当前页面">↻ 刷新</button><button id="tone">${darkMode?'浅色':'深色'}</button>${ws?roleTools(me.role):`<button data-go="alerts">${icon('notifications')} ${unread.length}</button><a href="${sampleMode?'/console.html':'/admin.html'}">${sampleMode?'登录工作台':'进入演练'}</a>`}</div></header>
+ <main class="${ws?'content':''}"><div class="row heading"><div><h1>${esc(title)}</h1><div class="muted">${sampleMode?ws?'跨端演练 · 同一标签内切换角色可联动，刷新重置':'独立演练 · 刷新浏览器重置，不连接业务库':'商业测试库 · '+esc(syncTime)+' 同步'} </div></div>${sampleMode?'<button id="reset-demo">重置演练</button>':`<span class="tag">${esc(roles[me.role])}</span>`}</div>${body}</main></div></div>`
 };
 function block(title,body,action=''){return `<section class="card"><div class="row panel-title"><h2>${title}</h2>${action}</div>${body}</section>`}
 function alertRows(all){
@@ -156,12 +158,13 @@ async function enableTone(){
  audio||=new C();await audio.resume();soundEnabled=true
 }
 bind=function(){
- centerBind();if(data.me.role!=='admin')return;
+ centerBind();if(data.me.role!=='admin'&&!$('.business'))return;
  const on=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=e=>fn(b.dataset,b,e));
  document.querySelectorAll('[data-fold]').forEach(el=>el.ontoggle=()=>{if(el.isConnected)el.open?foldedSections.delete(el.dataset.fold):foldedSections.add(el.dataset.fold)});
  on('#hamb',()=>$('.hub').classList.toggle('expanded'));
  on('#tone',()=>{darkMode=!darkMode;try{localStorage.setItem('ht.center.dark',darkMode?'1':'0')}catch{}$('.hub').classList.toggle('night',darkMode);$('#tone').textContent=darkMode?'浅色':'深色'});
  on('#reset-demo',()=>location.reload());
+ if(data.me.role!=='admin')return;
  on('[data-target]',d=>{if(d.target==='support')thread=d.detail;if(d.target==='monitor')focusAPI=d.detail;jump(d.target)});
  on('[data-ack]',d=>run(()=>api('admin_prefs',{...prefs(),seen:[...new Set([...prefs().seen,...(d.ack==='all'?notices().map(v=>v.id):[d.ack])])].slice(-260)})));
  on('[data-monitor]',d=>{monitorTab=d.monitor;render()});on('[data-line]',d=>{focusAPI=d.line;render()});
